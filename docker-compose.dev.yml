@@ -1,0 +1,14 @@
+name: project-sifu-dev
+
+services:
+  project-sifu-dev:
+    image: project-sifu-dev:local
+    build:
+      context: .
+    restart: unless-stopped
+    networks:
+      - proxy-tier
+
+networks:
+  proxy-tier:
+    external: true

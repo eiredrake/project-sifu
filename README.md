@@ -1,18 +1,69 @@
 # Project Sifu
 
-Project Sifu is a new project. Its purpose, features, and technology choices have not been documented yet.
+Project Sifu is a modular solo tabletop RPG for desktop and mobile browsers. This
+milestone includes the landing screen and its offline app shell. The engine and
+game screens are planned for the next milestone.
 
 ## Getting started
 
-Setup and run instructions will be added when the application is created.
+Use npm with Node.js 20.19+ on the 20.x line, 22.13+ on the 22.x line, or 24 and newer.
+
+| Action | Command |
+| --- | --- |
+| Install the locked dependencies | `npm ci` |
+| Start the development server | `npm run dev` |
+| Type-check and bundle the app | `npm run build` |
+| Preview the build locally | `npm run preview` |
+| Run ESLint | `npm run lint` |
+| Run the full test suite once | `npm test` |
+
+To check offline behavior, build the app and open the local preview with the
+browser online. Wait for the service worker to activate and cache the shell.
+Switch the browser to offline mode and reload the page. The service worker is
+enabled in the built app.
+
+## Android PWA testing
+
+Build and start DEV from the repository root with Docker Desktop running.
+
+```powershell
+docker compose -f docker-compose.dev.yml up -d --build
+```
+
+Run the same command after app changes to rebuild and recreate the DEV
+container as needed. The image runs the type-checked production bundle so the
+service worker is enabled. Nginx serves it on port 80 inside the existing
+`proxy-tier` Docker network. The app has no published host port.
+
+For Android HTTPS, the existing Workshop pattern uses a proxied Cloudflare DNS
+record and an Nginx Proxy Manager host. The Sifu DEV hostname is pending. Point
+the approved hostname at the same Cloudflare origin as Workshop TEST and add a
+separate proxy host forwarding to `http://project-sifu-dev:80`. Select the
+existing wildcard Cloudflare Origin certificate and enable Force SSL, as on
+Workshop TEST. Once the route is live, open the approved HTTPS hostname in Chrome
+on Android.
+
+Nginx requires revalidation for the landing HTML, manifest, and service worker.
+If an updated service worker is waiting, close all tabs and installed app windows
+for the DEV site, then reopen it.
+
+## Source layout
+
+- `src/app/` contains the React app shell and browser entry point.
+- `src/engine/` is reserved for the plain TypeScript game engine, independent of
+  React and browser APIs.
 
 ## VS Code tasks
 
-The Tentacles toolbar tasks are configured in `.vscode/tasks.json`. The DEV run, DEV build, and test buttons become runnable once the corresponding `dev`, `build`, and `test` npm scripts are added to the workspace root `package.json`. Release PROD and Deploy PROD are deferred.
+| Tentacles toolbar task | Command |
+| --- | --- |
+| Tentacles: Run DEV | `npm run dev` |
+| Tentacles: Build DEV | `npm run build` |
+| Tentacles: Run Tests | `npm test` |
+
+Release PROD and Deploy PROD are deferred.
 
 ## Project guidance
 
 - [AI collaborator instructions](AGENTS.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
-
-Update these documents as the project's decisions and tooling become clear.
