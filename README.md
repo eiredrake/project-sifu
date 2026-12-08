@@ -49,9 +49,11 @@ for the DEV site, then reopen it.
 
 ## Source layout
 
-- `src/app/` contains the React app shell and browser entry point.
+- `src/ui/` contains the React app shell, browser entry point, and service worker.
+- [`api/`](api/README.md) is reserved for a future server API. The browser app
+  runs offline without it.
 - `src/engine/` is reserved for the plain TypeScript game engine, independent of
-  React and browser APIs.
+  React, browser APIs, and networking.
 
 ## VS Code tasks
 

@@ -26,7 +26,7 @@ function offlineShell(): Plugin {
           'sifu-192.png',
           'sifu-512.png',
         ].sort();
-        const worker = await readFile(new URL('./src/app/service-worker.js', import.meta.url), 'utf8');
+        const worker = await readFile(new URL('./src/ui/service-worker.js', import.meta.url), 'utf8');
         const revision = createHash('sha256').update(worker);
         for (const name of assets) {
           revision.update(JSON.stringify(name));
