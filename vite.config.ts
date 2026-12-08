@@ -40,4 +40,7 @@ function offlineShell(): Plugin {
   };
 }
 
-export default defineConfig({ plugins: [react(), offlineShell()] });
+export default defineConfig({
+  plugins: [react(), offlineShell()],
+  server: { port: 5177, strictPort: true },
+});

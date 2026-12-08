@@ -1,0 +1,36 @@
+import type { TextRegion } from './screenRegions'
+
+/** An instruction the active module asks the engine to carry out. */
+export type ModuleRequest =
+  | {
+    /** Sends text to a named area of the UI. */
+    readonly type: 'showText';
+
+    /** The area that receives the text. */
+    readonly target: TextRegion;
+
+    /** The text supplied by the module. */
+    readonly text: string;
+
+    /** How the UI interprets the text. */
+    readonly format: 'plain' | 'markdown';
+
+    /** Whether to add to the area's contents or replace them. */
+    readonly display: 'append' | 'replace';
+  }
+  | {
+      /** Offers a button the player can select to start a roll. */
+      readonly type: 'requestRoll';
+
+      /** The module-defined ID returned with the roll result. */
+      readonly actionId: string;
+
+      /** The text displayed on the button. */
+      readonly label: string | null;
+
+      /** The dice to roll when the player selects the button. */
+      readonly diceExpression: string;
+
+      /** Controls whether the player sees a given roll, who controls */
+      readonly mode: 'optional' | 'required' | 'automatic';
+    };

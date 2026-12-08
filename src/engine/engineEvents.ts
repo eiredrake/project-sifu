@@ -1,0 +1,34 @@
+import type { TextRegion } from './screenRegions';
+
+/** An outcome or request produced by the game engine. */
+export type EngineEvent =
+  | {
+      /** Confirms that the player entered a room. */
+      readonly type: 'roomEntered';
+
+      /** The ID of the room the player entered. */
+      readonly roomId: string;
+    }
+  | {
+      /** Asks the player to roll a die. */
+      readonly type: 'rollRequested';
+
+      /** The dice expression the module asks the player to roll, such as '1d6'. */
+      readonly diceExpression: string;
+    }
+    | {
+      /** Delivers module-authored text to the UI. */
+      readonly type: 'textOutput';
+      readonly target: TextRegion;
+      readonly text: string;
+      readonly format: 'plain' | 'markdown';
+      readonly display: 'append' | 'replace';
+    }
+    | {
+      /** Tells the UI it can offer the player an optional roll. */
+      readonly type: 'rollOffered';
+      readonly actionId: string;
+      readonly label: string | null;
+      readonly diceExpression: string;
+    }    
+    ;
