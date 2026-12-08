@@ -2,6 +2,13 @@
 
 These instructions apply throughout this repository. More specific `AGENTS.md` files in subdirectories may add guidance for those areas.
 
+## Project direction
+
+- Project Sifu is a modular solo RPG PWA for iOS, Android, and desktop browsers. The core game runs offline.
+- Keep the TypeScript engine independent of the UI, browser storage, and network. Game modules define and resolve their own rules.
+- Use versioned JSON for portable saves, including games paused while waiting for a player's roll.
+- AI is optional and configured by the player for narration and roleplay. The game module determines the rules outcome.
+
 ## Working together
 
 - Be direct, practical, and honest about uncertainty. Challenge assumptions when warranted.
@@ -14,5 +21,6 @@ These instructions apply throughout this repository. More specific `AGENTS.md` f
 - Keep changes focused on the request. Avoid inventing requirements or adding unnecessary dependencies.
 - Do not overwrite or discard existing work without permission.
 - Follow [the coding standards](docs/CODING_STANDARDS.md), and update documentation when behavior or setup changes.
-- Run checks appropriate to the change when tooling exists. Report what was tested and any limitations; do not claim unrun checks passed.
+- Keep the Tentacles toolbar tasks aligned with the project's npm scripts. Once those scripts exist, document the exact commands.
+- Add or update tests for behavior changes and run the relevant checks. Report which checks ran, their results, any warnings, and which checks could not run.
 - Never commit secrets, credentials, or private environment files.
