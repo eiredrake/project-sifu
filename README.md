@@ -55,6 +55,22 @@ for the DEV site, then reopen it.
 - `src/engine/` is reserved for the plain TypeScript game engine, independent of
   React, browser APIs, and networking.
 
+## Menu and appearance
+
+Open **Settings** from the **Menu** to choose System, Light, or Dark and save a palette for
+each appearance. The default is Dark with Green & Gold. System follows the
+device preference, and the browser remembers both palette choices and the mode.
+
+The app resolves the appearance before sending the active module an
+`appearanceChanged` request. Modules can reply with `setContentColors` to
+supply six-digit hex colors for the surface, text, and accent of module-authored
+content. The app replaces these overrides when the appearance or module changes.
+The Storeroom Demo illustrates this with different narration colors in Light
+and Dark. Its session resumes if unloaded and loaded again from **Switch Module**.
+
+The menu bundles four Font Awesome Free Solid icons locally. See the
+[Font Awesome Free license](public/font-awesome-free-license.txt).
+
 ## VS Code tasks
 
 | Tentacles toolbar task | Command |

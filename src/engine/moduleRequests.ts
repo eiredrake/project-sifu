@@ -1,7 +1,13 @@
-import type { TextRegion } from './screenRegions'
+import type { TextRegion } from './screenRegions';
+import type { ModuleColors } from './moduleAppearance';
 
 /** An instruction the active module asks the engine to carry out. */
 export type ModuleRequest =
+  | {
+      /** Overrides colors within module-authored content. */
+      readonly type: 'setContentColors';
+      readonly colors: ModuleColors;
+    }
   | {
     /** Sends text to a named area of the UI. */
     readonly type: 'showText';

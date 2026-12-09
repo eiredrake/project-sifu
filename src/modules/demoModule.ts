@@ -3,12 +3,21 @@ import type { EngineRequest } from '../engine/engineRequests';
 import type { ModuleRequest } from '../engine/moduleRequests';
 
 /**
- * Supplies narration when the player enters the demo storeroom.
+ * Supplies the storeroom theme, narration, and roll offer.
  *
- * @param request - The engine's room request.
- * @returns A narration request, or an empty list when there's nothing to show.
+ * @param request - The engine request to handle.
+ * @returns The demo instructions for the request.
  */
 function handleRequest(request: EngineRequest): readonly ModuleRequest[] {
+  if (request.type === 'appearanceChanged') {
+    return [{
+      type: 'setContentColors',
+      colors: request.appearance === 'light'
+        ? { surface: '#f0e5fa', text: '#301c46', accent: '#764c94' }
+        : { surface: '#282039', text: '#f1dcff', accent: '#ba91d8' },
+    }];
+  }
+
   if (request.type === 'rollCompleted' && request.actionId === 'search-storeroom') {
     const [face] = request.faces;
     if (face === undefined) {

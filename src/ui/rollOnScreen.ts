@@ -9,7 +9,7 @@ let diceBoxReady: Promise<DiceBox> | undefined;
  */
 export async function rollOnScreen(diceExpression: string): Promise<number[]> {
   diceBoxReady ??= import('@3d-dice/dice-box').then(async ({ default: DiceBox }) => {
-    const diceBox = new DiceBox('#dice-tray', { assetPath: '/assets/', scale: 10 });
+    const diceBox = new DiceBox({ container: '#dice-tray', assetPath: '/assets/', scale: 10 });
     await diceBox.init();
     return diceBox;
   }).catch((error: unknown) => {

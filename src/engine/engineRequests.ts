@@ -1,7 +1,13 @@
 import type { GameState } from './gameState';
+import type { Appearance } from './moduleAppearance';
 
 /** A request the engine sends to the active module. */
 export type EngineRequest =
+  | {
+      /** Supplies the resolved appearance on activation and when it changes. */
+      readonly type: 'appearanceChanged';
+      readonly appearance: Appearance;
+    }
   | {
       /** Asks what to show as the player enters the destination room. */
       readonly type: 'enteringRoom';

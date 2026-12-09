@@ -23,6 +23,7 @@ function offlineShell(): Plugin {
         const assets = [
           ...Object.keys(bundle).filter((name) => !name.endsWith('.map')),
           'manifest.webmanifest',
+          'font-awesome-free-license.txt',
           'sifu-192.png',
           'sifu-512.png',
         ].sort();
