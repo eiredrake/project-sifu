@@ -1,0 +1,23 @@
+import type DiceBox from '@3d-dice/dice-box';
+
+let diceBoxReady: Promise<DiceBox> | undefined;
+
+/**
+ * Animates a roll in the dice tray and returns the individual die values.
+ * @param diceExpression - Dice notation supported by Dice Box, such as '1d6'.
+ * @returns The die values after the animation settles.
+ */
+export async function rollOnScreen(diceExpression: string): Promise<number[]> {
+  diceBoxReady ??= import('@3d-dice/dice-box').then(async ({ default: DiceBox }) => {
+    const diceBox = new DiceBox('#dice-tray', { assetPath: '/assets/', scale: 10 });
+    await diceBox.init();
+    return diceBox;
+  }).catch((error: unknown) => {
+    diceBoxReady = undefined;
+    throw error;
+  });
+
+  const diceBox = await diceBoxReady;
+  const diceResults = await diceBox.roll(diceExpression);
+  return diceResults.map((die) => die.value);
+}

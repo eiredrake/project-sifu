@@ -9,6 +9,21 @@ import type { ModuleRequest } from '../engine/moduleRequests';
  * @returns A narration request, or an empty list when there's nothing to show.
  */
 function handleRequest(request: EngineRequest): readonly ModuleRequest[] {
+  if (request.type === 'rollCompleted' && request.actionId === 'search-storeroom') {
+    const [face] = request.faces;
+    if (face === undefined) {
+      throw new Error('The storeroom search needs one die result.');
+    }
+  
+    return [{
+      type: 'showText',
+      target: 'narration',
+      text: face >= 4 ? 'You find a ration behind a jar of mustard.' : 'You find nothing useful.',
+      format: 'plain',
+      display: 'append',
+    }];
+  }
+
   if (request.type === 'roomEntered' && request.roomId === 'storeroom') {
     return [{
       type: 'requestRoll',
@@ -36,5 +51,4 @@ function handleRequest(request: EngineRequest): readonly ModuleRequest[] {
 export const demoModule : GameModule = {
   roomIds: ['storeroom'],
   handleRequest: handleRequest,
-  searchDiceExpression: '1d6',
 };

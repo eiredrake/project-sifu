@@ -8,7 +8,7 @@ test ('entering a valid room updates the player location and emits an event', ()
   const result = enterRoom(
     startingState, 
     { type: 'enterRoom', roomId: 'storeroom'},
-    { roomIds: ['storeroom'], searchDiceExpression: '1d6'},
+    { roomIds: ['storeroom']},
   );
 
   expect(result.state.currentRoomId).toBe("storeroom");
@@ -22,7 +22,7 @@ test('rejects a room that the active module does not define', () => {
   expect(() =>
     enterRoom(startingState, 
       { type: 'enterRoom', roomId: 'attic'}, 
-      { roomIds: ['storeroom'], searchDiceExpression: '1d6'}),
+      { roomIds: ['storeroom']}),
   ).toThrow(RangeError);
 
   expect(startingState.currentRoomId).toBeNull();
