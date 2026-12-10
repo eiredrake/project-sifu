@@ -1,8 +1,15 @@
 import type { TextRegion } from './screenRegions';
+import type { EnterRoomCommand } from './commands';
 import type { ModuleColors } from './moduleAppearance';
 
 /** An instruction the active module asks the engine to carry out. */
 export type ModuleRequest =
+  | EnterRoomCommand
+  | {
+      readonly type: 'offerAction';
+      readonly actionId: string;
+      readonly label: string;
+    }
   | {
       /** Overrides colors within module-authored content. */
       readonly type: 'setContentColors';
@@ -39,4 +46,9 @@ export type ModuleRequest =
 
       /** Controls whether the player sees a given roll, who controls */
       readonly mode: 'optional' | 'required' | 'automatic';
-    };
+    }
+  | {
+    /** Replaces the active module's session data with its next state. */
+    readonly type: 'replaceModuleState';
+    readonly moduleState: unknown;
+  };

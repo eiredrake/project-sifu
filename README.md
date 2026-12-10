@@ -66,10 +66,29 @@ The app resolves the appearance before sending the active module an
 supply six-digit hex colors for the surface, text, and accent of module-authored
 content. The app replaces these overrides when the appearance or module changes.
 The Storeroom Demo illustrates this with different narration colors in Light
-and Dark. Its session resumes if unloaded and loaded again from **Switch Module**.
+and Dark.
 
 The menu bundles four Font Awesome Free Solid icons locally. See the
 [Font Awesome Free license](public/font-awesome-free-license.txt).
+
+## Installed modules
+
+Project Sifu seeds Storeroom Demo and Neighborhood Watch once per browser
+origin, using its private `modules/` directory. The picker discovers manifest
+files at runtime. You can choose a module from **Switch Module** or set
+**Settings > Startup module** to Last used, Show module picker, or a named module.
+A missing or broken startup package opens the picker with an explanation.
+Opening a different module starts its session. The startup choice remembers
+which module to open, while game saves are a separate feature.
+
+A trusted local package is a JSON file with a `manifest` object (stable `id`,
+display `name`, `version`, and an `entryPoint` filename) and a `source` string
+containing one self-contained ES module. Its default export supplies `roomIds`
+and `handleRequest`. The engine sends `sessionStarted` to let the package
+initialize state, enter a room, and offer actions or rolls. Install the
+[discovery test package](tests/fixtures/discovery-module.json) from the picker
+to try this without rebuilding. Local packages run with the app's access to
+this site. Install only packages you trust.
 
 ## VS Code tasks
 

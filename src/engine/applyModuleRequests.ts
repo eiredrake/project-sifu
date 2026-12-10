@@ -1,0 +1,47 @@
+import type { EngineEvent } from './engineEvents';
+import type { GameState } from './gameState';
+import type { ModuleRequest } from './moduleRequests';
+
+/** A transition in the shared game engine. */
+export type EngineResult = { readonly state: GameState; readonly events: readonly EngineEvent[] };
+
+/**
+ * Applies text, state, action, and roll requests shared by engine transitions.
+ * @param result - The state and events accumulated so far.
+ * @param requests - The module's instructions in order.
+ * @returns The updated transition.
+ */
+export function applyModuleRequests(
+  result: EngineResult,
+  requests: readonly ModuleRequest[],
+): EngineResult {
+  let { state } = result;
+  const events = [...result.events];
+  for (const request of requests) {
+    switch (request.type) {
+      case 'showText':
+        events.push({ ...request, type: 'textOutput' });
+        break;
+      case 'replaceModuleState':
+        state = { ...state, moduleState: request.moduleState };
+        break;
+      case 'offerAction':
+        events.push({ ...request, type: 'actionOffered' });
+        break;
+      case 'requestRoll': {
+        const { actionId, label, diceExpression, mode } = request;
+        if (mode === 'optional') {
+          events.push({ type: 'rollOffered', actionId, label, diceExpression });
+        } else if (mode === 'required') {
+          if (state.pendingRoll !== null) {
+            throw new Error('Finish the pending roll before starting another.');
+          }
+          state = { ...state, pendingRoll: { actionId, diceExpression } };
+          events.push({ type: 'rollRequested', diceExpression, label });
+        }
+        break;
+      }
+    }
+  }
+  return { state, events };
+}

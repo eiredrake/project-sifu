@@ -1,0 +1,6 @@
+{
+  "id": "storeroom-demo",
+  "name": "Storeroom Demo",
+  "version": "1.0.0",
+  "entryPoint": "module.js"
+}

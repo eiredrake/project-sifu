@@ -4,6 +4,8 @@ import { faRightLeft } from '@fortawesome/free-solid-svg-icons/faRightLeft';
 import { faStore } from '@fortawesome/free-solid-svg-icons/faStore';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Appearance } from '../engine/moduleAppearance';
+import { ModulePicker, type ModulePickerProps } from './ModulePicker';
+import type { StartupChoice } from './moduleStartup';
 import { palettes, type ThemePreferences } from './theme';
 
 const entries = [
@@ -18,9 +20,10 @@ type AppMenuProps = {
   readonly preferences: ThemePreferences;
   readonly appearance: Appearance;
   readonly onThemeChange: (preferences: ThemePreferences) => void;
-  readonly hasDemo: boolean;
-  readonly isRolling: boolean;
-  readonly onToggleDemo: () => void;
+  readonly picker: ModulePickerProps;
+  readonly startup: StartupChoice;
+  readonly onStartupChange: (choice: StartupChoice) => void;
+  readonly onRefreshModules: () => void;
 };
 
 /**
@@ -39,11 +42,15 @@ function MenuIcon({ definition }: { definition: typeof faBars }): ReactElement {
 
 /**
  * Renders the keyboard-accessible menu disclosure and its related panels.
- * @param props - Current theme and demo controls.
+ * @param props - Current theme, startup setting, and module controls.
  * @returns The header containing the menu.
  */
 export function AppMenu(props: AppMenuProps): ReactElement {
-  const { preferences, appearance, onThemeChange, hasDemo, isRolling, onToggleDemo } = props;
+  const {
+    preferences, appearance, onThemeChange, picker, startup, onStartupChange, onRefreshModules,
+  } = props;
+  const missingStartup = startup.startsWith('module:') &&
+    !picker.modules.some((module) => startup === 'module:' + module.id);
   const [view, setView] = useState<View | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstEntry = useRef<HTMLButtonElement>(null);
@@ -106,7 +113,12 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                 className="menu-entry"
                 ref={entry.id === 'modules' ? firstEntry : undefined}
                 key={entry.id}
-                onClick={() => setView(entry.id)}
+                onClick={() => {
+                  setView(entry.id);
+                  if (entry.id === 'modules') {
+                    onRefreshModules();
+                  }
+                }}
               >
                 <MenuIcon definition={entry.icon} />
                 <span><strong>{entry.title}</strong><small>{entry.description}</small></span>
@@ -118,17 +130,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
           <section aria-labelledby="menu-panel-title">
             <button type="button" onClick={() => setView('menu')}>Back to menu</button>
             <h2 id="menu-panel-title" tabIndex={-1} ref={heading}>{page.title}</h2>
-            {view === 'modules' && (
-              <div>
-                <p>
-                  <strong>Storeroom Demo</strong>{' '}
-                  <span role="status">{hasDemo ? 'Active' : 'Unloaded'}</span>
-                </p>
-                <button type="button" disabled={isRolling} onClick={onToggleDemo}>
-                  {hasDemo ? 'Unload demo' : 'Load demo'}
-                </button>
-              </div>
-            )}
+            {view === 'modules' && <ModulePicker {...picker} />}
             {view === 'store' && <p>The Module Store is coming in a future release.</p>}
             {view === 'settings' && (
               <fieldset className="theme-settings">
@@ -175,6 +177,31 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                 <small aria-live="polite">Showing {appearance === 'light'
                   ? palettes.light[preferences.light]
                   : palettes.dark[preferences.dark]}</small>
+              </fieldset>
+            )}
+            {view === 'settings' && (
+              <fieldset className="theme-settings">
+                <legend>Modules</legend>
+                <label>
+                  Startup module
+                  <select
+                    value={startup}
+                    onChange={(event) => {
+                      const choice = event.target.value;
+                      if (choice === 'last-used' || choice === 'picker' ||
+                          picker.modules.some((module) => choice === 'module:' + module.id)) {
+                        onStartupChange(choice as StartupChoice);
+                      }
+                    }}
+                  >
+                    <option value="last-used">Last used</option>
+                    <option value="picker">Show module picker</option>
+                    {missingStartup && <option value={startup} disabled>Unavailable module</option>}
+                    {picker.modules.map(({ id, name }) => (
+                      <option key={id} value={'module:' + id}>{name}</option>
+                    ))}
+                  </select>
+                </label>
               </fieldset>
             )}
             {view === 'settings' && <p><a href="/font-awesome-free-license.txt">Icon license</a></p>}

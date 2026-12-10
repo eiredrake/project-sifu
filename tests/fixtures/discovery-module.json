@@ -1,0 +1,9 @@
+{
+  "manifest": {
+    "id": "discovery-test",
+    "name": "Discovery Test",
+    "version": "1.0.0",
+    "entryPoint": "probe.mjs"
+  },
+  "source": "export default {\n  roomIds: [\"test-room\"],\n  handleRequest(request) {\n    if (request.type === \"sessionStarted\") {\n      return [{ type: \"offerAction\", actionId: \"open\", label: \"Open the test room\" }];\n    }\n    if (request.type === \"actionSelected\" && request.actionId === \"open\") {\n      return [{ type: \"enterRoom\", roomId: \"test-room\" }];\n    }\n    if (request.type === \"enteringRoom\") {\n      return [{ type: \"showText\", target: \"narration\", format: \"plain\",\n        display: \"replace\", text: \"This package was loaded from private storage.\" }];\n    }\n    return [];\n  }\n};"
+}

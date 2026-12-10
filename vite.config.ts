@@ -1,9 +1,55 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
 import type { Plugin } from 'vite';
+
+const starterSources = [
+  { manifest: 'src/modules/storeroom.manifest.json', entry: 'src/modules/demoModule.ts' },
+  {
+    manifest: 'src/modules/neighborhoodWatch/package.manifest.json',
+    entry: 'src/modules/neighborhoodWatch/module.ts',
+  },
+];
+
+/** Bundles starter ES modules into installable packages shipped with the offline shell. */
+function bundleStarterPackages(): Plugin {
+  const id = 'virtual:sifu-starter-packages';
+  const resolvedId = '\0' + id;
+  return {
+    name: 'sifu-starter-packages',
+    resolveId(source) {
+      return source === id ? resolvedId : undefined;
+    },
+    async load(source) {
+      if (source !== resolvedId) {
+        return;
+      }
+      const packages = await Promise.all(starterSources.map(async ({ manifest, entry }) => {
+        // Vite resolves virtual-module watch files during dev import analysis.
+        this.addWatchFile(normalizePath(resolve(manifest)));
+        const result = await build({
+          entryPoints: [entry],
+          bundle: true,
+          format: 'esm',
+          target: 'es2022',
+          write: false,
+          metafile: true,
+        });
+        for (const input of Object.keys(result.metafile.inputs)) {
+          this.addWatchFile(normalizePath(resolve(input)));
+        }
+        return {
+          manifest: JSON.parse(await readFile(manifest, 'utf8')),
+          source: result.outputFiles[0].text,
+        };
+      }));
+      return 'export const starterPackages = ' + JSON.stringify(packages) + ';';
+    },
+  };
+}
 
 /**
  * Generates a production service worker from the emitted shell files.
@@ -42,6 +88,6 @@ function offlineShell(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), offlineShell()],
+  plugins: [react(), bundleStarterPackages(), offlineShell()],
   server: { port: 5177, strictPort: true },
 });

@@ -240,7 +240,7 @@ a {
   visibility: hidden;
 }
 
-#dice-tray[data-visible="true"] {
+main:has([data-dice-visible="true"]) #dice-tray {
   visibility: visible;
 }
 
@@ -265,4 +265,24 @@ a {
   font-size: 2rem;
   font-weight: 700;
   box-shadow: 0 0 20px var(--dice-glow), 0 4px 14px var(--shadow);
+}
+
+.module-list,
+.package-input {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 26rem;
+}
+
+.module-list button {
+  text-align: start;
+}
+
+.package-input,
+.theme-settings + .theme-settings {
+  margin-block-start: 0.75rem;
+}
+
+.package-input input {
+  width: 100%;
 }

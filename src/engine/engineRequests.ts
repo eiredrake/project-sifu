@@ -32,4 +32,14 @@ export type EngineRequest =
   
       /** The current state after clearing the pending roll. */
       readonly state: GameState;
+    }
+    | {
+      /** Asks the active module how a new game begins. */
+      readonly type: 'sessionStarted';
+      readonly state: GameState;
+    }
+  | {
+      readonly type: 'actionSelected';
+      readonly actionId: string;
+      readonly state: GameState;
     };

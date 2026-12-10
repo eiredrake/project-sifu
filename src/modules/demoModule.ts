@@ -9,6 +9,14 @@ import type { ModuleRequest } from '../engine/moduleRequests';
  * @returns The demo instructions for the request.
  */
 function handleRequest(request: EngineRequest): readonly ModuleRequest[] {
+  if (request.type === 'sessionStarted') {
+    return [{ type: 'offerAction', actionId: 'enter-storeroom', label: 'Enter Storeroom' }];
+  }
+
+  if (request.type === 'actionSelected' && request.actionId === 'enter-storeroom') {
+    return [{ type: 'enterRoom', roomId: 'storeroom' }];
+  }
+
   if (request.type === 'appearanceChanged') {
     return [{
       type: 'setContentColors',
@@ -30,7 +38,7 @@ function handleRequest(request: EngineRequest): readonly ModuleRequest[] {
       text: face >= 4 ? 'You find a ration behind a jar of mustard.' : 'You find nothing useful.',
       format: 'plain',
       display: 'append',
-    }];
+    }, { type: 'offerAction', actionId: 'enter-storeroom', label: 'Enter Storeroom' }];
   }
 
   if (request.type === 'roomEntered' && request.roomId === 'storeroom') {
@@ -61,3 +69,4 @@ export const demoModule : GameModule = {
   roomIds: ['storeroom'],
   handleRequest: handleRequest,
 };
+export default demoModule;

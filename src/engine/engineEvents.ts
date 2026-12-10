@@ -3,6 +3,11 @@ import type { TextRegion } from './screenRegions';
 /** An outcome or request produced by the game engine. */
 export type EngineEvent =
   | {
+      readonly type: 'actionOffered';
+      readonly actionId: string;
+      readonly label: string;
+    }
+  | {
       /** Confirms that the player entered a room. */
       readonly type: 'roomEntered';
 
@@ -12,6 +17,7 @@ export type EngineEvent =
   | {
       /** Asks the player to roll a die. */
       readonly type: 'rollRequested';
+      readonly label: string | null;
 
       /** The dice expression the module asks the player to roll, such as '1d6'. */
       readonly diceExpression: string;

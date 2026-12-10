@@ -1,4 +1,4 @@
-import type { EngineEvent } from './engineEvents';
+import { applyModuleRequests, type EngineResult } from './applyModuleRequests';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
 import { fromFormula } from '@diegesis/dice-notation';
@@ -17,7 +17,7 @@ export function submitRoll(
   state: GameState,
   faces: readonly number[],
   gameModule: GameModule,
-): { readonly state: GameState; readonly events: readonly EngineEvent[] } {
+): EngineResult {
   const { pendingRoll } = state;
 
   if (pendingRoll === null) {
@@ -63,12 +63,5 @@ export function submitRoll(
     state: nextState,
   }) ?? [];
 
-  const events: EngineEvent[] = [];
-  for (const request of requests) {
-    if (request.type === 'showText') {
-      events.push({ ...request, type: 'textOutput' });
-    }
-  }
-
-  return { state: nextState, events };
+  return applyModuleRequests({ state: nextState, events: [] }, requests);
 }

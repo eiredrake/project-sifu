@@ -1,50 +1,35 @@
-import type { EnterRoomCommand } from "./commands";
-import type { EngineEvent } from './engineEvents';
-import type  {GameModule } from './gameModule';
+import { applyModuleRequests, type EngineResult } from './applyModuleRequests';
+import type { EnterRoomCommand } from './commands';
+import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
 
+/**
+ * Changes rooms and applies the active module's entry instructions in order.
+ * @param state - The session before entering the destination.
+ * @param command - The module-defined destination.
+ * @param gameModule - The active module.
+ * @returns The new state and the events for the UI.
+ */
 export function enterRoom(
   state: GameState,
   command: EnterRoomCommand,
   gameModule: GameModule,
-):{readonly state: GameState, readonly events: readonly EngineEvent[]} {
-
+): EngineResult {
   const { roomId } = command;
-
-  if( typeof roomId !== 'string' || roomId.trim() === '') {
-    throw new TypeError('roomId must be a non-blank string');
+  if (typeof roomId !== 'string' || !roomId.trim()) {
+    throw new TypeError('roomId must be a non-blank string.');
+  }
+  if (!gameModule.roomIds.includes(roomId)) {
+    throw new RangeError(`Unknown room ID: ${roomId}`);
   }
 
-  if(!gameModule.roomIds.includes(roomId)) {
-    throw new RangeError('Unknown room ID: ${roomId}');
-  }
-
-  const moduleRequests =
-  gameModule.handleRequest?.({ type: 'enteringRoom', roomId, state }) ?? [];
-  const events: EngineEvent[] = [];
-
-  for (const request of moduleRequests) {
-    if (request.type === 'showText') {
-      events.push({ ...request, type: 'textOutput' });
-    }
-  }
-
-  const nextState = { ...state, currentRoomId: roomId };
-  events.push({ type: 'roomEntered', roomId });
-  
-  const roomEnteredRequests =
-    gameModule.handleRequest?.({ type: 'roomEntered', roomId, state: nextState }) ?? [];
-  
-  for (const request of roomEnteredRequests) {
-    if (request.type === 'requestRoll' && request.mode === 'optional') {
-      events.push({
-        type: 'rollOffered',
-        actionId: request.actionId,
-        label: request.label,
-        diceExpression: request.diceExpression,
-      });
-    }
-  }
-  
-  return { state: nextState, events };
+  const before = applyModuleRequests(
+    { state, events: [] },
+    gameModule.handleRequest?.({ type: 'enteringRoom', roomId, state }) ?? [],
+  );
+  const nextState = { ...before.state, currentRoomId: roomId };
+  return applyModuleRequests(
+    { state: nextState, events: [...before.events, { type: 'roomEntered', roomId }] },
+    gameModule.handleRequest?.({ type: 'roomEntered', roomId, state: nextState }) ?? [],
+  );
 }
