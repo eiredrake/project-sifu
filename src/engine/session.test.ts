@@ -1,21 +1,30 @@
 import { expect, test } from 'vitest';
-import { demoModule } from '../modules/demoModule';
+import type { GameModule } from './gameModule';
 import { neighborhoodWatchModule } from '../modules/neighborhoodWatch/module';
 import { selectAction, startSession } from './session';
 import { submitRoll } from './submitRoll';
 
-/** Verifies that the storeroom module supplies its own initial choice. */
-function opensStoreroom(): void {
-  const opened = startSession(demoModule);
+/** Verifies that a module supplies its own initial choice. */
+function opensModuleWithActions(): void {
+  const gameModule: GameModule = {
+    roomIds: ['test-room'],
+    handleRequest(request) {
+      if (request.type === 'sessionStarted') {
+        return [{ type: 'offerAction', actionId: 'enter', label: 'Enter test room' }];
+      }
+      if (request.type === 'actionSelected' && request.actionId === 'enter') {
+        return [{ type: 'enterRoom', roomId: 'test-room' }];
+      }
+      return [];
+    },
+  };
+  const opened = startSession(gameModule);
   expect(opened.state.currentRoomId).toBeNull();
   expect(opened.events).toContainEqual({
-    type: 'actionOffered', actionId: 'enter-storeroom', label: 'Enter Storeroom',
+    type: 'actionOffered', actionId: 'enter', label: 'Enter test room',
   });
-  const entered = selectAction(opened.state, 'enter-storeroom', demoModule);
-  expect(entered.state.currentRoomId).toBe('storeroom');
-  expect(entered.events).toContainEqual(expect.objectContaining({
-    type: 'rollOffered', diceExpression: '1d6',
-  }));
+  const entered = selectAction(opened.state, 'enter', gameModule);
+  expect(entered.state.currentRoomId).toBe('test-room');
 }
 
 /** Verifies that Neighborhood Watch installs initial data before entering its first room. */
@@ -31,5 +40,5 @@ function opensNeighborhoodWatch(): void {
   expect(completed.state.moduleState).toMatchObject({ discoveredLocations: { AA: 'Store' } });
 }
 
-test('Storeroom Demo offers an action that the engine sends back to the module', opensStoreroom);
+test('sends a module-authored action back to its module', opensModuleWithActions);
 test('Neighborhood Watch supplies its state, starting room, and required roll', opensNeighborhoodWatch);

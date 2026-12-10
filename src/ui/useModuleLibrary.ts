@@ -63,7 +63,7 @@ export function useModuleLibrary() {
           return;
         }
         setModules(installed);
-        const target = getStartupTarget(readStartupChoice());
+        const target = getStartupTarget(readStartupChoice(), installed.map(({ id }) => id));
         if (target === null) {
           return;
         }

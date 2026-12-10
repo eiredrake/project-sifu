@@ -1,3 +1,4 @@
+import { retiredDemoId } from './moduleDefaults';
 import type { GameModule } from '../engine/gameModule';
 
 export type ModuleManifest = {
@@ -14,6 +15,9 @@ type ModulePackage = {
 
 const manifestFile = 'manifest.json';
 const seedMarker = '.starters-installed';
+const retiredMarker = '.retired-starter';
+// Version 1 did not record package provenance. Match its original entry point byte-for-byte.
+const legacyDemoHash = '8c2d2bd94250e452b2ad2014c2523001426ee00376b3a97d33e09b6b467cb83f';
 const moduleLock = 'sifu:module-installation';
 
 /**
@@ -150,14 +154,19 @@ export async function installModule(value: unknown): Promise<ModuleManifest> {
 export async function seedModules(values: readonly unknown[]): Promise<void> {
   const root = await openModulesDirectory();
   await navigator.locks.request(moduleLock, async () => {
-    if (await hasFile(root, seedMarker) && await readText(root, seedMarker) === '1') {
+    const seedVersion = await hasFile(root, seedMarker) ? await readText(root, seedMarker) : '';
+    if (seedVersion === '2') {
       return;
     }
 
-    for (const value of values) {
-      await writePackage(root, parsePackage(value));
+    if (seedVersion === '1') {
+      await retireLegacyDemo(root);
+    } else {
+      for (const value of values) {
+        await writePackage(root, parsePackage(value));
+      }
     }
-    await writeText(root, seedMarker, '1');
+    await writeText(root, seedMarker, '2');
   });
 }
 
@@ -174,6 +183,50 @@ async function readManifest(directory: FileSystemDirectoryHandle): Promise<Modul
   return manifest;
 }
 
+/**
+ * Hides the unchanged package shipped by the v1 installer, leaving its files and saves intact.
+ * @param root - The private modules directory. The caller holds the installation lock.
+ */
+async function retireLegacyDemo(root: FileSystemDirectoryHandle): Promise<void> {
+  let directory: FileSystemDirectoryHandle;
+  let source: string;
+  try {
+    directory = await root.getDirectoryHandle(retiredDemoId);
+    const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
+    if (manifest.id !== retiredDemoId || manifest.name !== 'Storeroom Demo' || manifest.version !== '1.0.0' ||
+        manifest.entryPoint !== 'module.js') {
+      return;
+    }
+    source = await readText(directory, manifest.entryPoint);
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError ||
+        (error instanceof DOMException &&
+          (error.name === 'NotFoundError' || error.name === 'TypeMismatchError'))) {
+      return;
+    }
+    throw error;
+  }
+
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+  const hash = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  if (hash === legacyDemoHash) {
+    await writeText(directory, retiredMarker, '1');
+  }
+}
+
+/**
+ * Reads a manifest for a package that remains available to play.
+ * @param directory - The installed package directory.
+ * @returns The manifest if the package is still active.
+ */
+async function readInstalledManifest(directory: FileSystemDirectoryHandle): Promise<ModuleManifest> {
+  if (directory.name === retiredDemoId && await hasFile(directory, retiredMarker) &&
+      await readText(directory, retiredMarker) === '1') {
+    throw new Error('This bundled starter module has been retired.');
+  }
+  return readManifest(directory);
+}
+
 /** Discovers valid installed manifests in OPFS and sorts them by display name. */
 export async function discoverModules(): Promise<readonly ModuleManifest[]> {
   const root = await openModulesDirectory();
@@ -181,7 +234,7 @@ export async function discoverModules(): Promise<readonly ModuleManifest[]> {
   for await (const directory of root.values()) {
     if (directory.kind === 'directory') {
       try {
-        manifests.push(await readManifest(await root.getDirectoryHandle(directory.name)));
+        manifests.push(await readInstalledManifest(await root.getDirectoryHandle(directory.name)));
       } catch {
         // An incomplete or invalid package must not hide other installations.
       }
@@ -204,7 +257,7 @@ export async function loadModule(id: string): Promise<{
   }
   const root = await openModulesDirectory();
   const directory = await root.getDirectoryHandle(id);
-  const manifest = await readManifest(directory);
+  const manifest = await readInstalledManifest(directory);
   const source = await readText(directory, manifest.entryPoint);
   const entryUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   try {

@@ -7,7 +7,6 @@ import { defineConfig, normalizePath } from 'vite';
 import type { Plugin } from 'vite';
 
 const starterSources = [
-  { manifest: 'src/modules/storeroom.manifest.json', entry: 'src/modules/demoModule.ts' },
   {
     manifest: 'src/modules/neighborhoodWatch/package.manifest.json',
     entry: 'src/modules/neighborhoodWatch/module.ts',

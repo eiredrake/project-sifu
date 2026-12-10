@@ -65,19 +65,20 @@ The app resolves the appearance before sending the active module an
 `appearanceChanged` request. Modules can reply with `setContentColors` to
 supply six-digit hex colors for the surface, text, and accent of module-authored
 content. The app replaces these overrides when the appearance or module changes.
-The Storeroom Demo illustrates this with different narration colors in Light
-and Dark.
 
 The menu bundles four Font Awesome Free Solid icons locally. See the
 [Font Awesome Free license](public/font-awesome-free-license.txt).
 
 ## Installed modules
 
-Project Sifu seeds Storeroom Demo and Neighborhood Watch once per browser
-origin, using its private `modules/` directory. The picker discovers manifest
-files at runtime. You can choose a module from **Switch Module** or set
+Project Sifu seeds Neighborhood Watch into the browser?s private `modules/`
+directory on a fresh install and opens it by default. The picker discovers
+manifest files at runtime. You can choose a module from **Switch Module** or set
 **Settings > Startup module** to Last used, Show module picker, or a named module.
-A missing or broken startup package opens the picker with an explanation.
+Upgrades hide the original bundled Storeroom Demo and redirect its startup
+selection to Neighborhood Watch. The migration leaves existing module files
+and saves in place. Other missing or broken startup packages open the picker
+with an explanation.
 Opening a different module starts its session. The startup choice remembers
 which module to open, while game saves are a separate feature.
 
