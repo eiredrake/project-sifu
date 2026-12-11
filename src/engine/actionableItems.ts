@@ -1,0 +1,20 @@
+/** Shared action identifiers and their default display labels. */
+export const itemActionLabels = {
+  examine: 'Examine', 'pick-up': 'Pick Up', open: 'Open', close: 'Close',
+  attack: 'Attack', 'talk-to': 'Talk To', 'run-away': 'Run Away', edit: 'Edit',
+} as const;
+
+export type ItemActionType = keyof typeof itemActionLabels;
+
+/** An inline narration phrase and the available actions for its instance. */
+export type ActionableItem = {
+  readonly id: string;
+  readonly phrase: string;
+  readonly actions: readonly ItemActionType[];
+  readonly directEdit?: boolean;
+};
+
+/** Checks whether a value is a shared action identifier. */
+export function isItemActionType(value: unknown): value is ItemActionType {
+  return typeof value === 'string' && Object.hasOwn(itemActionLabels, value);
+}

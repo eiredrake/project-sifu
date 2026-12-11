@@ -3,8 +3,20 @@ import { enterRoom } from './enterRoom';
 import type { EngineRequest } from './engineRequests';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
+import { isItemActionType, type ItemActionType } from './actionableItems';
 
-type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'sessionRestored' | 'actionSelected' | 'formSubmitted' }>;
+type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'sessionRestored' |
+  'actionSelected' | 'formSubmitted' | 'performAction' }>;
+
+/** Routes one selected item action to the active module. */
+export function performAction(
+  state: GameState, itemId: string, actionType: ItemActionType, gameModule: GameModule,
+): EngineResult {
+  if (typeof itemId !== 'string' || !itemId.trim() || !isItemActionType(actionType)) {
+    throw new TypeError('Expected a nonblank item ID and a supported action type.');
+  }
+  return runSessionRequest(gameModule, { type: 'performAction', itemId, actionType, state });
+}
 
 /**
  * Handles startup and action instructions, including room transitions in request order.

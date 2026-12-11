@@ -202,7 +202,8 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0'].includes(manifest.version) ||
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0']
+          .includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
     }
@@ -218,7 +219,13 @@ async function upgradeNeighborhoodWatch(
               ? '7bed8cf5ba7417fa83b9cfa18a3709409cae26706cecc7fced6659db50dc7f36'
               : manifest.version === '1.5.0'
                 ? '8ec2c13bf916ca9cf9c724d1d580d1051dd8fc8764aee2fbf48ce73779efd1d6'
-                : '7e576a4a8cb9675f1726bc19a6c9611114e04006ce96214fa0346873096e4099';
+                : manifest.version === '1.6.0'
+                  ? '7e576a4a8cb9675f1726bc19a6c9611114e04006ce96214fa0346873096e4099'
+                  : manifest.version === '1.7.0'
+                    ? '7b6ccd1e5a753cc2abbf15c368fa9151e460bf4ba7e744a9393eb6a07f427a28'
+                    : manifest.version === '1.8.0'
+                      ? 'e3406bb3887507ae0a9edbf0a8a5bbe6ccca472a95c870386c07d08736bb2b67'
+                      : '9151193819cc379afe87fa0dc771f33c65602d40ec5c62652bb29ee2dd944bf6';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

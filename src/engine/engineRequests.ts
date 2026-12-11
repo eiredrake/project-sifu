@@ -1,9 +1,12 @@
 import type { GameState } from './gameState';
+import type { ItemActionType, itemActionLabels } from './actionableItems';
 import type { Appearance } from './moduleAppearance';
 import type { ModulePreferences } from './modulePreferences';
 
 /** A request the engine sends to the active module. */
 export type EngineRequest =
+  | { readonly type: 'performAction'; readonly itemId: string;
+      readonly actionType: ItemActionType; readonly state: GameState }
   | {
       readonly type: 'formSubmitted';
       readonly actionId?: string;
@@ -26,6 +29,7 @@ export type EngineRequest =
   | {
       /** Asks what to offer after the player has entered the room. */
       readonly type: 'roomEntered';
+      readonly actionTypes: typeof itemActionLabels;
       readonly roomId: string;
       readonly state: GameState;
     }

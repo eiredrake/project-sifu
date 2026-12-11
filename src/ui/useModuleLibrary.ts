@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { starterPackages } from 'virtual:sifu-starter-packages';
 import type { EngineResult } from '../engine/applyModuleRequests';
-import { restoreSession, startSession } from '../engine/session';
+import { restoreSession, startSession, submitForm } from '../engine/session';
 import {
   importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
   type GameLibrary, type SavedGame,
@@ -234,6 +234,21 @@ export function useModuleLibrary() {
     });
   }
 
+  /** Submits a view prompt against the latest saved state for the selected game. */
+  async function submitViewPrompt(
+    game: SavedGame, formId: string, values: Readonly<Record<string, string>>,
+  ): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(game.moduleId);
+      commit((current) => {
+        const existing = current.games.find(({ id }) => id === game.id);
+        if (!existing) throw new Error('That game is no longer available.');
+        const { state } = submitForm(existing.snapshot.state, formId, values, gameModule);
+        return replaceGame(current, { ...existing, snapshot: { ...existing.snapshot, state } });
+      });
+    });
+  }
+
   /**
    * Saves a startup preference without interrupting the current game.
    * @param choice - The selected startup preference.
@@ -250,6 +265,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
+    submitViewPrompt,
   };
 }
 

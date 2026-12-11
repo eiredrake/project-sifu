@@ -5,6 +5,14 @@ import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
 import { createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
 import type { ModulePreferences } from '../../engine/modulePreferences';
+import { gearTable, type GearInstance } from './gear';
+import { locationEdit, locationName } from './locationNames';
+
+/** Reads visible gear, including the shovel in saves from before instance IDs. */
+function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
+  return scene.visibleGear ?? (scene.visibleLoot
+    ? [{ id: `${scene.locationId}:snow-shovel`, gearId: 'snow-shovel' }] : []);
+}
 
 const renameAction = { type: 'offerAction', actionId: 'rename-character', label: 'Rename Character' } as const;
 type Direction = 'North' | 'East' | 'South' | 'West';
@@ -117,19 +125,45 @@ function selectStart(
   ];
 }
 
+const carWarning = 'A car skids sideways toward you.';
+
+/** Returns the scene history, with a fallback for saves predating the log. */
+function sceneHistory(scene: NeighborhoodWatchScene): readonly string[] {
+  return scene.log ?? [carWarning, scene.dodgeOutcome, scene.gearMessage].filter(
+    (message): message is string => Boolean(message),
+  );
+}
+
+/** Sends a module message to the Scene Log. */
+function logText(text: string, display: 'replace' | 'append' = 'append', logDivider = false): ModuleRequest {
+  return { type: 'showText', target: 'sceneLog', format: 'plain', display, text, logDivider };
+}
+
+/** Restores the saved log for this scene, replacing the previous location's log. */
+function showSceneLog(
+  scene?: NeighborhoodWatchScene, earlier: readonly (readonly string[])[] = [],
+): readonly ModuleRequest[] {
+  if (!scene && !earlier.length) return [logText('Visit 1', 'replace', true)];
+  return [...earlier, scene ? sceneHistory(scene) : []].flatMap((messages, index) => [
+    logText(`Visit ${index + 1}`, index === 0 ? 'replace' : 'append', true),
+    ...messages.map((message) => logText(message)),
+  ]);
+}
+
 function roadScene(locationId: LocationId): NeighborhoodWatchScene {
   return {
     locationId, locationType: 'Road',
     description: 'Ice glitters across the road. A car skids sideways toward you, while three snowmen watch from the bank.',
-    visibleLoot: 'A shovel sticks out of the snowbank.',
+    visibleGear: [{ id: `${locationId}:snow-shovel`, gearId: 'snow-shovel' }],
     hiddenLoot: 'A sealed emergency kit is buried beneath the snow.',
     hiddenThreat: 'The buried snow shifts under the snowmen.',
     searched: false, revealed: false, dodgeResolved: false,
+    log: [carWarning],
     temperatureFahrenheit: 18, snowDepthInches: 8, weather: 'Clear',
   };
 }
 
-function sceneDescription(scene: NeighborhoodWatchScene, preferences: ModulePreferences): string {
+function sceneDescription(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string): string {
   const temperature = preferences.temperature === 'celsius'
     ? `${Math.round((scene.temperatureFahrenheit - 32) * 5 / 9)}°C`
     : `${scene.temperatureFahrenheit}°F`;
@@ -137,26 +171,25 @@ function sceneDescription(scene: NeighborhoodWatchScene, preferences: ModulePref
     ? `${Math.round(scene.snowDepthInches * 2.54)} cm`
     : `${scene.snowDepthInches} inches`;
   return [
-    `Current Location: ${scene.locationType}, location ${scene.locationId[0]}:${scene.locationId[1]}\nTemperature: ${temperature.replace('°', ' °')}\nWeather: ${scene.weather ?? 'Clear'}`,
+    `Current Location: ${name} Rename location\nTemperature: ${temperature.replace('°', ' °')}\nWeather: ${scene.weather ?? 'Clear'}`,
     `Ice glitters across the road. Snow lies ${depth} deep, and three snowmen watch from the bank.`,
-    scene.visibleLoot && (scene.shovelInspected
-      ? 'The [snow shovel](action:inspect-shovel) is half buried, with its handle exposed.'
-      : 'A [snow shovel](action:inspect-shovel) sticks out of the snowbank.'),
-    scene.dodgeResolved ? scene.dodgeOutcome ?? 'The car has passed.' : 'A car skids sideways toward you.',
-    scene.revealed && [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean).join(' '),
-    scene.searched && !scene.revealed && 'You find nothing concealed.',
-    scene.dodgeResolved && 'You can travel:',
+    ...visibleGear(scene).map(({ gearId }) => `A ${gearTable[gearId].name} sticks out of the snowbank.`),
   ].filter(Boolean).join('\n\n');
 }
 
-function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences): ModuleRequest {
-  return { type: 'showText', target: 'narration', format: 'markdown', display: 'replace',
-    text: sceneDescription(scene, preferences) };
+const defaultUnits: ModulePreferences = { measurements: 'us', temperature: 'fahrenheit' };
+
+function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string): ModuleRequest {
+  return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
+    text: sceneDescription(scene, preferences, name),
+    actionableItems: [locationEdit(scene.locationId), ...visibleGear(scene).map(({ id, gearId }) => ({
+      id, phrase: gearTable[gearId].name, actions: ['examine', 'pick-up'],
+    } as const))] };
 }
 
-function sceneRequests(scene: NeighborhoodWatchScene, preferences: ModulePreferences = { measurements: 'us', temperature: 'fahrenheit' }): readonly ModuleRequest[] {
+function sceneRequests(scene: NeighborhoodWatchScene, name: string): readonly ModuleRequest[] {
   return [
-    sceneText(scene, preferences),
+    sceneText(scene, defaultUnits, name),
     ...(scene.searched ? [] : [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
       label: 'Roll 1d10 to Dodge', diceExpression: '1d10', mode: 'required' as const }]),
@@ -164,17 +197,14 @@ function sceneRequests(scene: NeighborhoodWatchScene, preferences: ModulePrefere
 }
 
 /** Builds the current location heading and module-defined travel actions. */
-function locationRequests(session: NeighborhoodWatchState): readonly ModuleRequest[] {
+function locationRequests(session: NeighborhoodWatchState, restoreLog = true): readonly ModuleRequest[] {
   const location = session.currentLocationId;
-  const type = session.discoveredLocations[location] ?? 'Unknown area';
+  const name = locationName(session, location);
   const exits = exitsFor(location);
   const scene = session.scenes?.[location];
   return [
-    ...(scene ? sceneRequests(scene) : [{ type: 'showText' as const, target: 'narration' as const, format: 'plain' as const, display: 'replace' as const,
-      text: [
-        `Current Location: ${type}, ${location[0]}:${location[1]}.`,
-        'You can travel:',
-      ].filter(Boolean).join('\n') }]),
+    ...(scene ? sceneRequests(scene, name) : [locationHeading(session, location)]),
+    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location]) : []),
     ...(scene && !scene.dodgeResolved ? [] : exits.map(({ direction, target }) => {
       const obstruction = session.exits?.[connectionKey(location, target)];
       const blocked = obstruction && !obstruction.cleared;
@@ -184,6 +214,13 @@ function locationRequests(session: NeighborhoodWatchState): readonly ModuleReque
           description: label } : {}) };
     })),
   ];
+}
+
+/** Displays the header for a location without authored scene content. */
+function locationHeading(session: NeighborhoodWatchState, id: LocationId): ModuleRequest {
+  return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
+    text: `Current Location: ${locationName(session, id)} Rename location`,
+    actionableItems: [locationEdit(id)] };
 }
 
 /** Generates a sparse door obstruction only when the full map remains connected. */
@@ -203,8 +240,6 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
 export const neighborhoodWatchModule: GameModule = {
-  canActDuringRoll: (actionId, state) =>
-    actionId === 'inspect-shovel' && state.pendingRoll?.actionId === 'dodge-car',
   roomIds: locationIds,
   gameViews,
   setupStatus(state) {
@@ -230,20 +265,58 @@ export const neighborhoodWatchModule: GameModule = {
   },
 
   handleRequest(request) {
-    if (request.type === 'actionSelected' && request.actionId === 'inspect-shovel') {
+    if (request.type === 'performAction' && request.actionType === 'edit') {
+      const session = request.state.moduleState as NeighborhoodWatchState;
+      const id = locationIds.find((id) => id === request.itemId);
+      if (!id || !session?.discoveredLocations[id]) throw new Error('Discover this location first.');
+      return [{ type: 'requestForm', form: {
+        id: `rename-location:${id}`, presentation: 'prompt', title: 'Rename Location', submitLabel: 'Save',
+        fields: [{ id: 'name', kind: 'text', label: 'Location name', value: locationName(session, id) }],
+      } }];
+    }
+    if (request.type === 'formSubmitted' && request.formId.startsWith('rename-location:')) {
+      const session = request.state.moduleState as NeighborhoodWatchState;
+      const id = locationIds.find((id) => `rename-location:${id}` === request.formId);
+      if (!id || !session?.discoveredLocations[id]) throw new Error('Discover this location first.');
+      const name = request.values.name?.trim();
+      if (!name || name.length > 100 || /[\r\n]/.test(name)) {
+        throw new Error('Enter a location name of 1 to 100 characters on one line.');
+      }
+      return [{ type: 'replaceModuleState', moduleState: {
+        ...session, locationNames: { ...session.locationNames, [id]: name },
+      } }];
+    }
+    if (request.type === 'performAction') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const scene = session?.scenes?.[session.currentLocationId];
-      if (!session || !scene?.visibleLoot) return [];
-      const inspected = { ...scene, shovelInspected: true };
-      const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: inspected } };
+      const item = scene && visibleGear(scene).find(({ id }) => id === request.itemId);
+      if (!session || !scene || request.state.currentRoomId !== scene.locationId || !item ||
+          !['examine', 'pick-up'].includes(request.actionType) ||
+          session.inventory.some(({ instanceId }) => instanceId === item.id)) {
+        throw new Error('That item action is no longer available.');
+      }
+      const pickedUp = request.actionType === 'pick-up';
+      const definition = gearTable[item.gearId];
+      const message = pickedUp ? `You pick up the ${definition.name}.` : definition.examination;
+      const updatedScene = { ...scene,
+        visibleGear: visibleGear(scene).filter(({ id }) => !pickedUp || id !== item.id),
+        log: [...sceneHistory(scene), message] };
+      const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: updatedScene },
+        inventory: pickedUp ? [...session.inventory,
+          { itemId: item.gearId, instanceId: item.id, quantity: 1 }] : session.inventory };
       return [{ type: 'replaceModuleState', moduleState: updated },
-        ...(request.state.pendingRoll ? [] : locationRequests(updated))];
+        ...(request.state.pendingRoll
+          ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId))] : []
+          : locationRequests(updated, false).filter((request) => pickedUp || request.type !== 'showText')),
+        ...(scene.log ? [logText(message)] : showSceneLog(updatedScene))];
     }
     if (request.type === 'preferencesChanged') {
       const session = request.state?.moduleState as NeighborhoodWatchState | undefined;
       const locationId = request.state?.currentRoomId as LocationId | null | undefined;
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
-      return scene ? [sceneText(scene, request.preferences)] : [];
+      return scene ? [sceneText(scene, request.preferences, locationName(session!, scene.locationId)),
+        ...(scene.log ? [] : showSceneLog(scene))] : session && locationId && session.discoveredLocations[locationId]
+          ? [locationHeading(session, locationId)] : [];
     }
 
     if (request.type === 'sessionStarted') {
@@ -357,9 +430,11 @@ export const neighborhoodWatchModule: GameModule = {
       const locationType = nextSession.discoveredLocations[locationId];
       const scene = locationType === 'Road' ? roadScene(locationId) : undefined;
     
-      const updated = scene
+      const discovered = scene
           ? { ...nextSession, scenes: { ...nextSession.scenes, [locationId]: scene } }
           : nextSession;
+      const updated = { ...discovered, locationNames: { ...discovered.locationNames,
+        [locationId]: locationName(discovered, locationId) } };
       return [
         { type: 'replaceModuleState', moduleState: updated },
         {
@@ -381,12 +456,15 @@ export const neighborhoodWatchModule: GameModule = {
       const face = request.faces[0];
       if (!session || !locationId || !scene || face === undefined) return [];
       if (request.actionId === 'search-scene' && !scene.searched) {
-        const nextScene = { ...scene, searched: true, revealed: face >= 4 };
+        const message = face >= 4
+          ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean).join(' ')
+          : 'You find nothing concealed.';
+        const nextScene = { ...scene, searched: true, revealed: face >= 4,
+          log: [...sceneHistory(scene), message] };
         return [
           { type: 'replaceModuleState', moduleState: { ...session, scenes: { ...session.scenes, [locationId]: nextScene } } },
-          { type: 'showText', target: 'narration', format: 'plain', display: 'append',
-            text: nextScene.revealed ? `${scene.hiddenLoot} ${scene.hiddenThreat}` : 'You find nothing concealed.' },
-          ...locationRequests({ ...session, scenes: { ...session.scenes, [locationId]: nextScene } }),
+          ...locationRequests({ ...session, scenes: { ...session.scenes, [locationId]: nextScene } }, false),
+          ...(scene.log ? [logText(message)] : showSceneLog(nextScene)),
         ];
       }
       if (request.actionId === 'dodge-car' && !scene.dodgeResolved) {
@@ -397,12 +475,14 @@ export const neighborhoodWatchModule: GameModule = {
           flaws: severe ? [...(fields.flaws ?? []), 'Broken limb'] : fields.flaws };
         const outcome = severe ? 'The car hits you. You suffer a major wound and a broken limb.'
           : minor ? 'You are clipped by the car and suffer a minor wound.' : 'You dodge cleanly.';
-        const nextScene = { ...scene, dodgeResolved: true, dodgeOutcome: outcome };
+        const nextScene = { ...scene, dodgeResolved: true, dodgeOutcome: outcome,
+          log: [...sceneHistory(scene), outcome] };
         const updated = { ...session, character: { ...session.character, fields: nextFields },
           scenes: { ...session.scenes, [locationId]: nextScene } };
         return [
           { type: 'replaceModuleState', moduleState: updated },
-          ...locationRequests(updated),
+          ...locationRequests(updated, false),
+          ...(scene.log ? [logText(outcome)] : showSceneLog(nextScene)),
         ];
       }
       return [];
@@ -411,7 +491,17 @@ export const neighborhoodWatchModule: GameModule = {
     if (request.type === 'roomEntered') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session || request.roomId !== session.currentLocationId) return [];
-      if (session.discoveredLocations[session.currentLocationId]) return locationRequests(session);
+      const id = session.currentLocationId;
+      if (session.discoveredLocations[id]) {
+        const scene = session.scenes?.[id];
+        const updated = { ...session,
+          earlierVisits: { ...session.earlierVisits, [id]: [
+            ...(session.earlierVisits?.[id] ?? []), scene ? sceneHistory(scene) : [],
+          ] },
+          ...(scene ? { scenes: { ...session.scenes, [id]: { ...scene, log: [] } } } : {}),
+        };
+        return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
+      }
     }
 
     if (request.type !== 'roomEntered') {
@@ -430,7 +520,7 @@ export const neighborhoodWatchModule: GameModule = {
 
     if (Object.hasOwn(discoveredLocations, request.roomId)) {
       const scene = (session as NeighborhoodWatchState).scenes?.[request.roomId as LocationId];
-      return scene ? sceneRequests(scene) : [];
+      return scene ? sceneRequests(scene, locationName(session as NeighborhoodWatchState, scene.locationId)) : [];
     }
 
     const locationId = request.roomId as LocationId;
@@ -440,7 +530,8 @@ export const neighborhoodWatchModule: GameModule = {
       const key = connectionKey(locationId, exit.target);
       if (!Object.hasOwn(exits, key)) exits[key] = null;
     }
-    return [{ type: 'replaceModuleState', moduleState: { ...neighborhoodState, exits } }, {
+    return [{ type: 'replaceModuleState', moduleState: { ...neighborhoodState, exits } },
+      logText('', 'replace'), {
       type: 'requestRoll',
       mode: 'required',
       actionId: 'discover-location',

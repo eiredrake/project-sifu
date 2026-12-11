@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import type { EngineEvent } from '../engine/engineEvents';
 import type { GameModule } from '../engine/gameModule';
@@ -8,7 +8,11 @@ import type { GameState } from '../engine/gameState';
 import { getModuleColors, type Appearance } from '../engine/moduleAppearance';
 import type { ModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { ModuleForm } from '../engine/moduleForm';
-import { selectAction, submitForm } from '../engine/session';
+import { performAction, selectAction, submitForm } from '../engine/session';
+import { NarrationItem } from './NarrationItem';
+import { EditButton } from './EditButton';
+import { TextPrompt } from './TextPrompt';
+import type { ActionableItem } from '../engine/actionableItems';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
 import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
@@ -22,9 +26,28 @@ type ActionOffer = Extract<EngineEvent, { type: 'actionOffered' }>;
 type RollOffer = Extract<EngineEvent, { type: 'rollOffered' }>;
 type RollPrompt = Extract<EngineEvent, { type: 'rollRequested' }>;
 type Narration = Extract<EngineEvent, { type: 'textOutput' }>;
+
+/** Replaces marked phrases with controls while rendering the surrounding text literally. */
+function renderNarrationParagraph(
+  text: string, items: readonly ActionableItem[], renderItem: (item: ActionableItem) => ReactElement,
+): (string | ReactElement)[] {
+  const matches = items.map((item) => ({
+    item, start: item.directEdit ? text.lastIndexOf(item.phrase) : text.indexOf(item.phrase),
+  }))
+    .filter(({ start }) => start >= 0).sort((first, second) => first.start - second.start);
+  const parts: (string | ReactElement)[] = [];
+  let offset = 0;
+  for (const { item, start } of matches) {
+    if (start < offset) continue;
+    parts.push(text.slice(offset, start), renderItem(item));
+    offset = start + item.phrase.length;
+  }
+  return [...parts, text.slice(offset)];
+}
 type PlayState = {
   readonly state: GameState;
   readonly narration: readonly Narration[];
+  readonly sceneLog: readonly Narration[];
   readonly actions: readonly ActionOffer[];
   readonly map: ModuleMap | null;
   readonly form: ModuleForm | undefined;
@@ -49,14 +72,18 @@ type ModuleGameProps = {
  */
 function present(result: EngineResult): PlayState {
   let narration: Narration[] = [];
+  let sceneLog: Narration[] = [];
   let map: ModuleMap | null = null;
   let form: ModuleForm | undefined;
   let rollOffer: RollOffer | undefined;
   let rollPrompt: RollPrompt | undefined;
   const actions: ActionOffer[] = [];
   for (const event of result.events) {
-    if (event.type === 'textOutput' && event.target === 'narration') {
+    if (event.type === 'textOutput' &&
+        (event.target === 'narration' || event.target === 'locationDescription')) {
       narration = event.display === 'append' ? [...narration, event] : [event];
+    } else if (event.type === 'textOutput' && event.target === 'sceneLog') {
+      sceneLog = event.display === 'append' ? [...sceneLog, event] : event.text ? [event] : [];
     } else if (event.type === 'actionOffered') {
       actions.push(event);
     } else if (event.type === 'mapRequested') {
@@ -69,7 +96,7 @@ function present(result: EngineResult): PlayState {
       rollPrompt = event;
     }
   }
-  return { state: result.state, narration, actions, map, form, rollOffer, rollPrompt };
+  return { state: result.state, narration, sceneLog, actions, map, form, rollOffer, rollPrompt };
 }
 
 /**
@@ -85,12 +112,22 @@ export function ModuleGame({
   [initial, gameModule, preferences]);
   const play = useMemo(() => present(preferenceResult), [preferenceResult]);
   const [rollInput, setRollInput] = useState('');
+  const [prompt, setPrompt] = useState<ModuleForm>();
+  const [promptError, setPromptError] = useState('');
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
   const [settledFaces, setSettledFaces] = useState<readonly number[] | null>(null);
-  const { state, narration, actions, map, form, rollOffer, rollPrompt } = play;
+  const { state, narration, sceneLog, actions, map, form, rollOffer, rollPrompt } = play;
   const pending = state.pendingRoll;
+  const logViewport = useRef<HTMLDivElement>(null);
+  const latestDivider = sceneLog.reduce((last, entry, index) => entry.logDivider ? index : last, -1);
+  const currentRoomId = state.currentRoomId;
+
+  useEffect(() => {
+    const viewport = logViewport.current;
+    if (viewport) viewport.scrollTop = viewport.scrollHeight;
+  }, [currentRoomId, latestDivider, sceneLog.length]);
 
   const colors = useMemo(() => {
     try {
@@ -221,17 +258,56 @@ export function ModuleGame({
   const areControlsDisabled = disabled || isRolling;
   return (
     <div data-dice-visible={isRolling || settledFaces !== null}>
-      <section className="module-content" style={contentStyle} aria-label="Narration" aria-live="polite">
-        {narration.flatMap(({ text, format }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
+      <section className="module-content" style={contentStyle} aria-label="Location Description" aria-live="polite">
+        {narration.flatMap(({ text, actionableItems }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
           <p className="module-text" key={`${index}:${paragraphIndex}`}>
-            {format === 'markdown' ? paragraph.split(/\[([^\]]+)\]\(action:([\w-]+)\)/g)
-              .map((part, partIndex, parts) => partIndex % 3 === 0 ? part : partIndex % 3 === 1
-                ? <button type="button" className="narration-action" key={partIndex}
-                  disabled={areControlsDisabled || Boolean(pending &&
-                    !gameModule.canActDuringRoll?.(parts[partIndex + 1], state))}
-                  onClick={() => handleAction(parts[partIndex + 1])}>{part}</button>
-                : null) : paragraph}
+            {renderNarrationParagraph(paragraph, actionableItems ?? [], (item) =>
+              item.directEdit ? <EditButton key={item.id} label={item.phrase} disabled={areControlsDisabled}
+                onClick={() => {
+                  try {
+                    const result = performAction(state, item.id, 'edit', gameModule);
+                    const event = result.events.find((event) => event.type === 'formRequested');
+                    if (event?.form.presentation === 'prompt') {
+                      setPromptError('');
+                      setPrompt(event.form);
+                    }
+                  } catch (error) {
+                    setPlayError(error instanceof Error ? error.message : 'Could not open the editor.');
+                  }
+                }} /> : <NarrationItem key={item.id} item={item} disabled={areControlsDisabled}
+                onSelect={(id, action) => {
+                  try {
+                    applyResult(performAction(state, id, action, gameModule));
+                  } catch (error) {
+                    setPlayError(error instanceof Error ? error.message : 'Could not use that item.');
+                  }
+                }} />)}
           </p>))}
+      </section>
+      {prompt && <TextPrompt form={prompt} error={promptError} disabled={areControlsDisabled}
+        onCancel={() => setPrompt(undefined)} onSave={(data) => {
+          try {
+            const result = submitForm(state, prompt.id, Object.fromEntries(
+              [...data].map(([key, value]) => [key, String(value)]),
+            ), gameModule);
+            onSave({ ...initial, state: result.state });
+            setPrompt(undefined);
+          } catch (error) {
+            setPromptError(error instanceof Error ? error.message : 'Could not save the edit.');
+          }
+        }} />}
+      <section className="module-content scene-log" aria-label="Scene Log" role="log"
+        hidden={sceneLog.length === 0}>
+        {sceneLog.length > 0 && <h2>Scene Log</h2>}
+        <div className="scene-log-viewport" ref={logViewport} tabIndex={0}
+          aria-label="Scene Log history">
+          {sceneLog.slice(0, Math.max(0, latestDivider)).map(({ text, logDivider }, index) =>
+            <p className={logDivider ? 'scene-visit-divider' : 'module-text'} key={index}>{text}</p>)}
+          <div className="scene-current-visit">
+            {sceneLog.slice(Math.max(0, latestDivider)).map(({ text, logDivider }, index) =>
+              <p className={logDivider ? 'scene-visit-divider' : 'module-text'} key={index}>{text}</p>)}
+          </div>
+        </div>
       </section>
 
       {map && <MapGrid map={map} disabled={areControlsDisabled || Boolean(pending || form)}

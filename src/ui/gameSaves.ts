@@ -1,6 +1,7 @@
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { isModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { GameModule } from '../engine/gameModule';
+import { isItemActionType } from '../engine/actionableItems';
 
 export type SavedGame = {
   readonly id: string;
@@ -131,7 +132,14 @@ function validEvent(event: unknown): boolean {
       return typeof event.roomId === 'string';
     case 'textOutput':
       return typeof event.text === 'string' &&
-        ['narration', 'status', 'dicePrompt', 'questLog', 'gameLog'].includes(String(event.target)) &&
+        (event.actionableItems === undefined || (Array.isArray(event.actionableItems) &&
+          event.actionableItems.every((item: unknown) => isRecord(item) &&
+            typeof item.id === 'string' && Boolean(item.id.trim()) &&
+            typeof item.phrase === 'string' && Boolean(item.phrase.trim()) &&
+            Array.isArray(item.actions) && item.actions.length > 0 &&
+            item.actions.every(isItemActionType)))) &&
+        ['narration', 'locationDescription', 'sceneLog', 'status', 'dicePrompt', 'questLog', 'gameLog']
+          .includes(String(event.target)) &&
         (event.format === 'plain' || event.format === 'markdown') &&
         (event.display === 'append' || event.display === 'replace');
     case 'mapRequested':

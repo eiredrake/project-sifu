@@ -1,10 +1,35 @@
 import { expect, test, vi } from 'vitest';
 import { enterRoom } from '../../engine/enterRoom';
-import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { startRoll } from '../../engine/startRoll';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule } from './module';
 import { createNeighborhoodWatchSession } from './state';
+
+test('routes each gear choice once and transfers the specific instance atomically', () => {
+  const original = neighborhoodWatchModule;
+  const entered = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, original);
+  const road = submitRoll(entered.state, [1], original);
+  const handler = vi.fn(original.handleRequest);
+  const module = { ...original, handleRequest: handler };
+  const id = 'AA:snow-shovel';
+  const examined = performAction(road.state, id, 'examine', module);
+  expect(handler).toHaveBeenCalledExactlyOnceWith({
+    type: 'performAction', itemId: id, actionType: 'examine', state: road.state,
+  });
+  expect(examined.state.moduleState).toMatchObject({ scenes: { AA: { visibleGear: [{ id }] } } });
+  handler.mockClear();
+  const pickedUp = performAction(examined.state, id, 'pick-up', module);
+  expect(handler).toHaveBeenCalledExactlyOnceWith({
+    type: 'performAction', itemId: id, actionType: 'pick-up', state: examined.state,
+  });
+  expect(pickedUp.state.moduleState).toMatchObject({
+    scenes: { AA: { visibleGear: [] } },
+    inventory: expect.arrayContaining([{ itemId: 'snow-shovel', instanceId: id, quantity: 1 }]),
+  });
+  expect(() => performAction(pickedUp.state, id, 'pick-up', module)).toThrow('no longer available');
+  expect(pickedUp.state.pendingRoll).toEqual(road.state.pendingRoll);
+});
 
 test('entering AA requests a d10 and a roll of 4 discovers a Store', () => {
   const session = createNeighborhoodWatchSession();

@@ -2,6 +2,7 @@ import { applyModuleRequests, type EngineResult } from './applyModuleRequests';
 import type { EnterRoomCommand } from './commands';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
+import { itemActionLabels } from './actionableItems';
 
 /**
  * Changes rooms and applies the active module's entry instructions in order.
@@ -30,6 +31,7 @@ export function enterRoom(
   const nextState = { ...before.state, currentRoomId: roomId };
   return applyModuleRequests(
     { state: nextState, events: [...before.events, { type: 'roomEntered', roomId }] },
-    gameModule.handleRequest?.({ type: 'roomEntered', roomId, state: nextState }) ?? [],
+    gameModule.handleRequest?.({ type: 'roomEntered', roomId, state: nextState,
+      actionTypes: itemActionLabels }) ?? [],
   );
 }

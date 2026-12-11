@@ -1,6 +1,11 @@
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { GameViews } from '../engine/gameViews';
+import type { GameModule } from '../engine/gameModule';
+import type { ModuleForm } from '../engine/moduleForm';
+import { performAction } from '../engine/session';
+import { EditButton } from './EditButton';
+import { TextPrompt } from './TextPrompt';
 import { exportGame, type SavedGame } from './gameSaves';
 import { MenuIcon } from './MenuIcon';
 import { loadModule } from './moduleStorage';
@@ -53,6 +58,9 @@ export function GameMenus({
 }: GameMenusProps): ReactElement {
   const [page, setPage] = useState<Page>('game');
   const [views, setViews] = useState<GameViews>();
+  const [gameModule, setGameModule] = useState<GameModule>();
+  const [selectedTile, setSelectedTile] = useState<string>();
+  const [prompt, setPrompt] = useState<ModuleForm>();
   const [viewError, setViewError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const fallbackId = useId();
@@ -67,6 +75,7 @@ export function GameMenus({
     setViewError('');
     void loadModule(moduleId).then(({ gameModule }) => {
       if (!current) return;
+      setGameModule(gameModule);
       setViews(gameModule.gameViews);
       if (!gameModule.gameViews) setViewError('This module does not provide a character or map view.');
     }).catch((error: unknown) => {
@@ -87,6 +96,7 @@ export function GameMenus({
     }
   }
 
+  const tile = view?.grid?.cells.find(({ label }) => label === selectedTile);
   return (
     <section aria-labelledby={titleId} className="game-menu">
       <button type="button" className="menu-back" aria-label="Back" onClick={() => {
@@ -148,14 +158,36 @@ export function GameMenus({
                 {view.grid && (
                   <ul className="module-map" aria-label="Location grid"
                     style={{ '--map-columns': view.grid.columns } as CSSProperties}>
-                    {view.grid.cells.map(({ label, description, current }) => (
+                    {view.grid.cells.map(({ label, description, current, displayName }) => (
                       <li key={label} aria-current={current ? 'location' : undefined}
-                        title={description} aria-label={label + ': ' + description}>
-                        {label}
+                        title={displayName ?? description}>
+                        <button type="button" className="view-map-cell"
+                          aria-label={label + ': ' + (displayName ?? description)}
+                          aria-pressed={selectedTile === label} onClick={() => setSelectedTile(label)}>
+                          {displayName ?? label}
+                        </button>
                       </li>
                     ))}
                   </ul>
                 )}
+                {tile && <p>{tile.label} · {tile.displayName ?? tile.description}{' '}
+                  {tile.edit && <EditButton label={tile.edit.phrase} disabled={disabled} onClick={() => {
+                    if (!gameModule || !tile.edit) return;
+                    try {
+                      const result = performAction(game.snapshot.state, tile.edit.id, 'edit', gameModule);
+                      const event = result.events.find((event) => event.type === 'formRequested');
+                      if (event?.form.presentation === 'prompt') setPrompt(event.form);
+                    } catch (error) {
+                      setViewError(error instanceof Error ? error.message : 'Could not open the editor.');
+                    }
+                  }} />}
+                </p>}
+                {prompt && <TextPrompt form={prompt} disabled={disabled} error={library.notice || undefined}
+                  onCancel={() => setPrompt(undefined)} onSave={(data) => {
+                    void library.submitViewPrompt(game, prompt.id, Object.fromEntries(
+                      [...data].map(([key, value]) => [key, String(value)]),
+                    )).then((ok) => { if (ok) setPrompt(undefined); });
+                  }} />}
                 <dl>{view.fields.map(({ label, value }, index) => (
                   <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
                 ))}</dl>

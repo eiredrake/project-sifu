@@ -1,6 +1,8 @@
 /** Regions that accept text from a module's showText request. */
 export type TextRegion =
   | 'narration'
+  | 'locationDescription'
+  | 'sceneLog'
   | 'status'
   | 'dicePrompt'
   | 'questLog'

@@ -1,4 +1,5 @@
 import type { ModuleMap } from './controls/mapgrid/mapModel';
+import type { ActionableItem } from './actionableItems';
 import type { ModuleForm } from './moduleForm';
 import type { TextRegion } from './screenRegions';
 import type { EnterRoomCommand } from './commands';
@@ -30,6 +31,8 @@ export type ModuleRequest =
 
     /** The text supplied by the module. */
     readonly text: string;
+    readonly actionableItems?: readonly ActionableItem[];
+      readonly logDivider?: boolean;
 
     /** How the UI interprets the text. */
     readonly format: 'plain' | 'markdown';

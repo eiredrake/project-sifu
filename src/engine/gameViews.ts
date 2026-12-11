@@ -1,11 +1,13 @@
 import type { GameState } from './gameState';
+import type { ActionableItem } from './actionableItems';
 
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
   readonly fields: readonly { readonly label: string; readonly value: string | number }[];
   readonly grid?: {
     readonly columns: number;
-    readonly cells: readonly { readonly label: string; readonly description: string; readonly current: boolean }[];
+    readonly cells: readonly { readonly label: string; readonly description: string;
+      readonly current: boolean; readonly displayName?: string; readonly edit?: ActionableItem }[];
   };
   readonly data: unknown;
 };

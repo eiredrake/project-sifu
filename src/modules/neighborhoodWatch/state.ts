@@ -1,6 +1,7 @@
 import type { CharacterInventory, CharacterSheet } from '../../engine/character.ts';
 import type { LocationType } from './locationTypes';
 import type { GameState } from '../../engine/gameState';
+import type { GearInstance } from './gear';
 import type { LocationId } from './map';
 
 type StartingStats = {
@@ -25,6 +26,9 @@ export type NeighborhoodWatchScene = {
   readonly dodgeOutcome?: string;
   readonly weather?: string;
   readonly shovelInspected?: boolean;
+  readonly visibleGear?: readonly GearInstance[];
+  readonly gearMessage?: string;
+  readonly log?: readonly string[];
   readonly temperatureFahrenheit: number;
   readonly snowDepthInches: number;
 };
@@ -35,10 +39,12 @@ export type NeighborhoodWatchState = {
   readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
-  readonly inventory: CharacterInventory;
+  readonly inventory: readonly (CharacterInventory[number] & { readonly instanceId?: string })[];
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
   readonly scenes?: Readonly<Partial<Record<LocationId, NeighborhoodWatchScene>>>;
+  readonly locationNames?: Readonly<Partial<Record<LocationId, string>>>;
+  readonly earlierVisits?: Readonly<Partial<Record<LocationId, readonly (readonly string[])[]>>>;
   readonly exits?: Readonly<Record<string, TravelObstruction | null>>;
 };
 

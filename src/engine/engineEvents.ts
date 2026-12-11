@@ -1,6 +1,7 @@
 import type { ModuleMap } from './controls/mapgrid/mapModel';
 import type { ModuleForm } from './moduleForm';
 import type { TextRegion } from './screenRegions';
+import type { ActionableItem } from './actionableItems';
 
 /** An outcome or request produced by the game engine. */
 export type EngineEvent =
@@ -33,6 +34,8 @@ export type EngineEvent =
       readonly type: 'textOutput';
       readonly target: TextRegion;
       readonly text: string;
+      readonly actionableItems?: readonly ActionableItem[];
+      readonly logDivider?: boolean;
       readonly format: 'plain' | 'markdown';
       readonly display: 'append' | 'replace';
     }

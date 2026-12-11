@@ -242,6 +242,68 @@ a {
   white-space: pre-line;
 }
 
+.module-content.scene-log {
+  border-inline-start-color: color-mix(in srgb, #26395f 70%, var(--border));
+  background: color-mix(in srgb, #26395f 10%, var(--surface));
+}
+
+.scene-log h2 {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.95em;
+}
+
+.scene-log-viewport {
+  max-block-size: 9rem;
+  overflow-y: auto;
+}
+
+.scene-current-visit {
+  min-block-size: 9rem;
+  display: flow-root;
+}
+
+.scene-visit-divider {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.25rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.edit-button {
+  min-height: 2rem;
+  padding: 0.2rem 0.45rem;
+  vertical-align: middle;
+}
+
+.edit-button svg {
+  width: 0.9em;
+  height: 0.9em;
+  fill: currentColor;
+}
+
+.text-prompt {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  width: min(28rem, calc(100vw - 3rem));
+}
+
+.text-prompt::backdrop {
+  background: var(--shadow);
+}
+
+.view-map-cell {
+  display: block;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .module-content .narration-action {
   min-height: 0;
   padding: 0;
@@ -250,6 +312,24 @@ a {
   color: inherit;
   font-weight: 600;
   text-decoration: underline dotted;
+}
+
+.module-content .narration-item {
+  position: relative;
+}
+
+.module-content .narration-item-options {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  white-space: nowrap;
 }
 
 .roll-controls button svg {

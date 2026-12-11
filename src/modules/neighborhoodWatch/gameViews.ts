@@ -1,5 +1,6 @@
 import type { GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
+import { locationEdit, locationName } from './locationNames';
 import { locationTypeByRoll } from './locationTypes';
 import type { LocationType } from './locationTypes';
 import { locationIds } from './map';
@@ -52,6 +53,14 @@ function readState(state: GameState): NeighborhoodWatchState {
       !isRecord(session.discoveredLocations) ||
       !Object.entries(session.discoveredLocations).every(([room, type]) =>
         rooms.includes(room) && allowedTypes.includes(type)) ||
+      (session.locationNames !== undefined && (!isRecord(session.locationNames) ||
+        !Object.entries(session.locationNames).every(([id, name]) =>
+          rooms.includes(id) && typeof name === 'string' && name.trim() === name &&
+          name.length > 0 && name.length <= 100 && !/[\r\n]/.test(name)))) ||
+      (session.earlierVisits !== undefined && (!isRecord(session.earlierVisits) ||
+        !Object.entries(session.earlierVisits).every(([id, visits]) =>
+          rooms.includes(id) && Array.isArray(visits) && visits.every((visit: unknown) =>
+            Array.isArray(visit) && visit.every((message: unknown) => typeof message === 'string'))))) ||
       (state.currentRoomId !== null && state.currentRoomId !== session.currentLocationId) ||
       (session.selectedStartId !== undefined && (!rooms.includes(session.selectedStartId) ||
         !session.isCharacterCreated || state.currentRoomId !== null)) ||
@@ -94,7 +103,8 @@ export const gameViews: GameViews = {
     };
   },
   map(state) {
-    const locations = readState(state).discoveredLocations;
+    const session = readState(state);
+    const locations = session.discoveredLocations;
     const discovered = Object.entries(locations) as [LocationId, LocationType][];
     return {
       fields: [
@@ -107,6 +117,7 @@ export const gameViews: GameViews = {
           label: id,
           description: locations[id] ?? 'Undiscovered',
           current: state.currentRoomId === id,
+          ...(locations[id] ? { displayName: locationName(session, id), edit: locationEdit(id) } : {}),
         })),
       },
       data: { currentLocation: state.currentRoomId, discoveredLocations: locations },
