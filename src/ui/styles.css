@@ -238,6 +238,27 @@ a {
   margin-block: 0.4rem;
 }
 
+.module-content .module-text {
+  white-space: pre-line;
+}
+
+.module-content .narration-action {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline dotted;
+}
+
+.roll-controls button svg {
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.4em;
+  fill: currentColor;
+}
+
 .roll-controls {
   display: flex;
   flex-wrap: wrap;

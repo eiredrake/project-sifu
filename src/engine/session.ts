@@ -60,7 +60,7 @@ export function selectAction(state: GameState, actionId: string, gameModule: Gam
   if (typeof actionId !== 'string' || !actionId.trim()) {
     throw new TypeError('actionId must be a non-blank string.');
   }
-  if (state.pendingRoll !== null) {
+  if (state.pendingRoll !== null && !gameModule.canActDuringRoll?.(actionId, state)) {
     throw new Error('Finish the pending roll before selecting another action.');
   }
   return runSessionRequest(gameModule, { type: 'actionSelected', actionId, state });

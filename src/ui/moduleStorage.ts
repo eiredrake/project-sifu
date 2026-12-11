@@ -202,7 +202,7 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'].includes(manifest.version) ||
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0'].includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
     }
@@ -216,7 +216,9 @@ async function upgradeNeighborhoodWatch(
             ? '3c46c40424ff1ea068ee99ea4222c703f788ee80a21f5d2188f3262406cd0b2f'
             : manifest.version === '1.4.0'
               ? '7bed8cf5ba7417fa83b9cfa18a3709409cae26706cecc7fced6659db50dc7f36'
-              : '8ec2c13bf916ca9cf9c724d1d580d1051dd8fc8764aee2fbf48ce73779efd1d6';
+              : manifest.version === '1.5.0'
+                ? '8ec2c13bf916ca9cf9c724d1d580d1051dd8fc8764aee2fbf48ce73779efd1d6'
+                : '7e576a4a8cb9675f1726bc19a6c9611114e04006ce96214fa0346873096e4099';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||
@@ -342,6 +344,8 @@ export async function loadModule(id: string): Promise<{
           ? gameModule.formControls.bind(gameModule) : undefined,
         roomIds: gameModule.roomIds,
         handleRequest: gameModule.handleRequest.bind(gameModule),
+        canActDuringRoll: typeof gameModule.canActDuringRoll === 'function'
+          ? gameModule.canActDuringRoll.bind(gameModule) : undefined,
       },
     };
   } finally {

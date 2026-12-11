@@ -111,6 +111,9 @@ test('keeps starting selections provisional and enters the confirmed room exactl
   expect(created.state.currentRoomId).toBeNull();
   expect(created.events.find((event) => event.type === 'mapRequested')?.map)
     .toMatchObject({ columns: 10, rows: 10, shape: 'square' });
+  const restoredSetup = restoreSession(JSON.parse(JSON.stringify(created)), module);
+  expect(restoredSetup.events.find((event) => event.type === 'mapRequested')?.map)
+    .toMatchObject({ columns: 10, rows: 10, shape: 'square' });
   expect(selectAction(created.state, 'begin', module).state).toBe(created.state);
   const legacy = restoreSession({ state: created.state, events: [
     { type: 'actionOffered', actionId: 'choose-start', label: 'Choose starting location: AA' },
@@ -142,5 +145,9 @@ test('keeps starting selections provisional and enters the confirmed room exactl
   expect(() => selectAction(entered.state, 'begin', module)).toThrow('Finish the pending roll');
   const played = submitRoll(entered.state, [4], module);
   expect(selectAction(played.state, 'begin', module).events).toEqual([]);
-  expect(restoreSession(played, module)).toBe(played);
+  const resumed = restoreSession(played, module);
+  expect(resumed.state).toEqual(played.state);
+  expect(resumed.events).toContainEqual({
+    type: 'actionOffered', actionId: 'travel:BI', label: 'North',
+  });
 });

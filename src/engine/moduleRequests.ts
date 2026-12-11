@@ -11,6 +11,8 @@ export type ModuleRequest =
   | EnterRoomCommand
   | {
       readonly type: 'offerAction';
+      readonly icon?: 'lock' | 'barrier';
+      readonly description?: string;
       readonly actionId: string;
       readonly label: string;
     }

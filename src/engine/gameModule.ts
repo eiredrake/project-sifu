@@ -6,6 +6,8 @@ import type { ModuleRequest } from './moduleRequests';
 
 /** The game content the engine needs to handle room entry */
 export type GameModule = {
+  /** Identifies actions that can be used without interrupting a pending roll. */
+  readonly canActDuringRoll?: (actionId: string, state: GameState) => boolean;
   /** ROom IDs defined by this module. Each ID must be unique within the module */
   readonly gameViews?: GameViews;
   /** Describes the next unfinished setup step, or null once play can begin. */

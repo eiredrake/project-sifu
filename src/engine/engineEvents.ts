@@ -8,6 +8,8 @@ export type EngineEvent =
   | { readonly type: 'formRequested'; readonly form: ModuleForm }
   | {
       readonly type: 'actionOffered';
+      readonly icon?: 'lock' | 'barrier';
+      readonly description?: string;
       readonly actionId: string;
       readonly label: string;
     }

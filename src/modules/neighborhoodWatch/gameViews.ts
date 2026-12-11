@@ -60,9 +60,11 @@ function readState(state: GameState): NeighborhoodWatchState {
       (state.pendingRoll !== null && (state.currentRoomId === null
         ? state.pendingRoll.actionId !== 'random-start' || state.pendingRoll.diceExpression !== '2d10'
         :
-        state.pendingRoll.actionId !== 'discover-location' ||
         state.pendingRoll.diceExpression !== '1d10' ||
-        Object.hasOwn(session.discoveredLocations, state.currentRoomId)))) {
+        (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
+          ? session.discoveredLocations[state.currentRoomId] !== 'Road' ||
+            !['dodge-car', 'search-scene'].includes(state.pendingRoll.actionId)
+          : state.pendingRoll.actionId !== 'discover-location')))) {
     throw new TypeError('Invalid Neighborhood Watch save data.');
   }
 

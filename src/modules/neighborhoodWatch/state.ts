@@ -1,7 +1,7 @@
 import type { CharacterInventory, CharacterSheet } from '../../engine/character.ts';
-import type { LocationId } from './map';
 import type { LocationType } from './locationTypes';
 import type { GameState } from '../../engine/gameState';
+import type { LocationId } from './map';
 
 type StartingStats = {
   readonly health: number;
@@ -22,6 +22,9 @@ export type NeighborhoodWatchScene = {
   readonly searched: boolean;
   readonly revealed: boolean;
   readonly dodgeResolved: boolean;
+  readonly dodgeOutcome?: string;
+  readonly weather?: string;
+  readonly shovelInspected?: boolean;
   readonly temperatureFahrenheit: number;
   readonly snowDepthInches: number;
 };
@@ -36,6 +39,14 @@ export type NeighborhoodWatchState = {
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
   readonly scenes?: Readonly<Partial<Record<LocationId, NeighborhoodWatchScene>>>;
+  readonly exits?: Readonly<Record<string, TravelObstruction | null>>;
+};
+
+export type TravelObstruction = {
+  readonly kind: 'locked-door' | 'roadblock';
+  readonly reason: string;
+  readonly requiredTool?: 'key' | 'lockpick' | 'extinguisher';
+  readonly cleared: boolean;
 };
 
 /** Generates one default name for a new character. */

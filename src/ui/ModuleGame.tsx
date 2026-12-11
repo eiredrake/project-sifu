@@ -14,13 +14,17 @@ import { submitRoll } from '../engine/submitRoll';
 import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
 import { rollOnScreen } from './rollOnScreen';
+import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
+import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
+import { MenuIcon } from './MenuIcon';
 
 type ActionOffer = Extract<EngineEvent, { type: 'actionOffered' }>;
 type RollOffer = Extract<EngineEvent, { type: 'rollOffered' }>;
 type RollPrompt = Extract<EngineEvent, { type: 'rollRequested' }>;
+type Narration = Extract<EngineEvent, { type: 'textOutput' }>;
 type PlayState = {
   readonly state: GameState;
-  readonly narration: readonly string[];
+  readonly narration: readonly Narration[];
   readonly actions: readonly ActionOffer[];
   readonly map: ModuleMap | null;
   readonly form: ModuleForm | undefined;
@@ -44,7 +48,7 @@ type ModuleGameProps = {
  * @returns The current game screen state.
  */
 function present(result: EngineResult): PlayState {
-  let narration: string[] = [];
+  let narration: Narration[] = [];
   let map: ModuleMap | null = null;
   let form: ModuleForm | undefined;
   let rollOffer: RollOffer | undefined;
@@ -52,7 +56,7 @@ function present(result: EngineResult): PlayState {
   const actions: ActionOffer[] = [];
   for (const event of result.events) {
     if (event.type === 'textOutput' && event.target === 'narration') {
-      narration = event.display === 'append' ? [...narration, event.text] : [event.text];
+      narration = event.display === 'append' ? [...narration, event] : [event];
     } else if (event.type === 'actionOffered') {
       actions.push(event);
     } else if (event.type === 'mapRequested') {
@@ -114,10 +118,14 @@ export function ModuleGame({
    * @param result - The module response after an action or roll.
    */
   function applyResult(result: EngineResult): void {
-    const previousText = initial.events.filter((event) => event.type === 'textOutput');
+    const previousText = initial.events.filter((event) => event.type === 'textOutput' &&
+      !(result.events.some((next) => next.type === 'textOutput' && next.target === event.target &&
+        next.display === 'replace')));
     const mapUpdate = result.events.some((event) => event.type === 'mapRequested');
     const previousMap = map && !mapUpdate ? [{ type: 'mapRequested' as const, map }] : [];
-    onSave({ state: result.state, events: [...previousText, ...previousMap, ...result.events] });
+    const previousPrompt = rollPrompt && result.state.pendingRoll === pending && pending
+      ? [rollPrompt] : [];
+    onSave({ state: result.state, events: [...previousText, ...previousMap, ...previousPrompt, ...result.events] });
     setPlayError('');
     setRollInput('');
     setIsManual(false);
@@ -214,7 +222,16 @@ export function ModuleGame({
   return (
     <div data-dice-visible={isRolling || settledFaces !== null}>
       <section className="module-content" style={contentStyle} aria-label="Narration" aria-live="polite">
-        {narration.map((message, index) => <p key={index}>{message}</p>)}
+        {narration.flatMap(({ text, format }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
+          <p className="module-text" key={`${index}:${paragraphIndex}`}>
+            {format === 'markdown' ? paragraph.split(/\[([^\]]+)\]\(action:([\w-]+)\)/g)
+              .map((part, partIndex, parts) => partIndex % 3 === 0 ? part : partIndex % 3 === 1
+                ? <button type="button" className="narration-action" key={partIndex}
+                  disabled={areControlsDisabled || Boolean(pending &&
+                    !gameModule.canActDuringRoll?.(parts[partIndex + 1], state))}
+                  onClick={() => handleAction(parts[partIndex + 1])}>{part}</button>
+                : null) : paragraph}
+          </p>))}
       </section>
 
       {map && <MapGrid map={map} disabled={areControlsDisabled || Boolean(pending || form)}
@@ -254,13 +271,15 @@ export function ModuleGame({
               )}
             </>
           )}
-          {!pending && actions.map(({ actionId, label }) => (
+          {!pending && actions.map(({ actionId, label, icon, description }) => (
             <button
               key={actionId}
               type="button"
+              aria-label={description}
+              title={description}
               disabled={areControlsDisabled}
               onClick={() => handleAction(actionId)}
-            >{label}</button>
+            >{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</button>
           ))}
         </div>
       )}
