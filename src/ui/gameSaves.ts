@@ -1,0 +1,202 @@
+import type { EngineResult } from '../engine/applyModuleRequests';
+import { isModuleMap } from '../engine/moduleMap';
+import type { GameModule } from '../engine/gameModule';
+
+export type SavedGame = {
+  readonly id: string;
+  readonly moduleId: string;
+  readonly title: string;
+  readonly useCharacterTitle: boolean;
+  readonly snapshot: EngineResult;
+};
+
+export type GameLibrary = {
+  readonly games: readonly SavedGame[];
+  readonly active: Readonly<Record<string, string>>;
+};
+
+const storageKey = 'sifu.games.v1';
+const exportFormat = 'sifu.game';
+
+/** Reads version-one game records and their per-module resume selections. */
+export function readGames(): GameLibrary {
+  const value = window.localStorage.getItem(storageKey);
+  if (value === null) return { games: [], active: {} };
+  const parsed: unknown = JSON.parse(value);
+  if (!isRecord(parsed) || !Array.isArray(parsed.games) || !isRecord(parsed.active) ||
+      !Object.values(parsed.active).every((id) => typeof id === 'string') ||
+      !parsed.games.every((game: unknown) => isRecord(game) && typeof game.id === 'string' &&
+        typeof game.moduleId === 'string' && typeof game.title === 'string' &&
+        typeof game.useCharacterTitle === 'boolean' && isRecord(game.snapshot))) {
+    throw new TypeError('The saved game catalog is invalid.');
+  }
+  return parsed as GameLibrary;
+}
+
+/**
+ * Writes the entire library in one storage operation.
+ * @param library - The next library and resume selections.
+ */
+export function writeGames(library: GameLibrary): void {
+  window.localStorage.setItem(storageKey, JSON.stringify(library));
+}
+
+/**
+ * Resolves the last active game for the requested module only.
+ * @param library - The saved library.
+ * @param moduleId - The selected module.
+ * @returns Its saved playthrough, if present.
+ */
+export function resumeTarget(library: GameLibrary, moduleId: string): SavedGame | undefined {
+  return library.games.find((game) => game.moduleId === moduleId && game.id === library.active[moduleId]);
+}
+
+/**
+ * Replaces one saved playthrough.
+ * @param library - The current library.
+ * @param game - The replacement record.
+ * @returns The updated library.
+ */
+export function replaceGame(library: GameLibrary, game: SavedGame): GameLibrary {
+  return { ...library, games: library.games.map((saved) => saved.id === game.id ? game : saved) };
+}
+
+/**
+ * Updates a snapshot, using the first completed character name as its title.
+ * @param game - The stored game.
+ * @param snapshot - The new play state and display events.
+ * @param module - The active game module.
+ * @returns The updated save.
+ */
+export function updateGame(game: SavedGame, snapshot: EngineResult, module: GameModule): SavedGame {
+  const name = game.useCharacterTitle ? module.gameViews?.character(snapshot.state)?.name : undefined;
+  return name ? { ...game, snapshot, title: name, useCharacterTitle: false } : { ...game, snapshot };
+}
+
+/**
+ * Changes the game title independently of the character data.
+ * @param game - The saved playthrough.
+ * @param title - A nonblank user-supplied title.
+ * @returns The updated metadata and original snapshot.
+ */
+export function renameGame(game: SavedGame, title: string): SavedGame {
+  if (typeof title !== 'string' || !title.trim()) {
+    throw new TypeError('Enter a game title.');
+  }
+  return { ...game, title: title.trim(), useCharacterTitle: false };
+}
+
+/**
+ * Checks whether a value can be treated as a JSON object.
+ * @param value - Unknown JSON data.
+ * @returns Whether the value is a record.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Validates the engine envelope and asks the module to validate game data.
+ * @param snapshot - Untrusted snapshot data.
+ * @param module - The installed module that owns the game.
+ * @throws {TypeError} If the data is invalid.
+ */
+export function validateSnapshot(snapshot: unknown, module: GameModule): asserts snapshot is EngineResult {
+  if (!isRecord(snapshot) || !isRecord(snapshot.state) || !Array.isArray(snapshot.events)) {
+    throw new TypeError('Invalid game snapshot.');
+  }
+  const { currentRoomId, pendingRoll } = snapshot.state;
+  if ((currentRoomId !== null && (typeof currentRoomId !== 'string' ||
+        !module.roomIds.includes(currentRoomId))) ||
+      (pendingRoll !== null && (!isRecord(pendingRoll) ||
+        typeof pendingRoll.actionId !== 'string' || !pendingRoll.actionId.trim() ||
+        typeof pendingRoll.diceExpression !== 'string' || !pendingRoll.diceExpression.trim())) ||
+      !snapshot.events.every(validEvent)) {
+    throw new TypeError('Invalid saved room, roll, or game controls.');
+  }
+  module.gameViews?.validate((snapshot as EngineResult).state);
+}
+
+/**
+ * Checks saved display instructions before they can reach the UI.
+ * @param event - Unknown serialized event.
+ * @returns Whether the event can be presented.
+ */
+function validEvent(event: unknown): boolean {
+  if (!isRecord(event)) {
+    return false;
+  }
+  switch (event.type) {
+    case 'roomEntered':
+      return typeof event.roomId === 'string';
+    case 'textOutput':
+      return typeof event.text === 'string' &&
+        ['narration', 'dicePrompt', 'questLog', 'gameLog'].includes(String(event.target)) &&
+        (event.format === 'plain' || event.format === 'markdown') &&
+        (event.display === 'append' || event.display === 'replace');
+    case 'mapRequested':
+      return event.map === null || isModuleMap(event.map);
+    case 'formRequested':
+      return isRecord(event.form) && typeof event.form.id === 'string' &&
+        typeof event.form.title === 'string' && typeof event.form.submitLabel === 'string' &&
+        Array.isArray(event.form.fields) && event.form.fields.every((field: unknown) =>
+          isRecord(field) && typeof field.id === 'string' && typeof field.label === 'string' &&
+          ((field.kind === 'text' && typeof field.value === 'string') ||
+          (field.kind === 'file' && (field.accept === undefined || typeof field.accept === 'string')) ||
+          (field.kind === 'display' && (typeof field.value === 'string' ||
+            (typeof field.value === 'number' && Number.isFinite(field.value))))));
+    case 'actionOffered':
+      return typeof event.actionId === 'string' && typeof event.label === 'string';
+    case 'rollOffered':
+    case 'rollRequested':
+      return typeof event.diceExpression === 'string' &&
+        (event.label === null || typeof event.label === 'string') &&
+        (event.type === 'rollRequested' || typeof event.actionId === 'string');
+    default:
+      return false;
+  }
+}
+
+/**
+ * Creates a portable full-game export without local identity metadata.
+ * @param game - The game to export.
+ * @returns The versioned export document.
+ */
+export function exportGame(game: SavedGame) {
+  return {
+    format: exportFormat, version: 1, moduleId: game.moduleId,
+    title: game.title, snapshot: game.snapshot,
+  };
+}
+
+/**
+ * Validates an import before creating a new, independently named save.
+ * @param data - Parsed export JSON.
+ * @param moduleId - The selected module ID.
+ * @param module - The installed module.
+ * @param games - Existing game metadata.
+ * @param id - A fresh local save ID.
+ * @returns The new record, ready to persist and resume.
+ */
+export function importGame(
+  data: unknown, moduleId: string, module: GameModule, games: readonly SavedGame[], id: string,
+): SavedGame {
+  if (!isRecord(data) || data.format !== exportFormat || data.version !== 1) {
+    throw new TypeError('Choose a version 1 full game export.');
+  }
+  if (data.moduleId !== moduleId) {
+    throw new TypeError('This game belongs to a different module.');
+  }
+  if (!module.gameViews) {
+    throw new Error('This module does not support validating game imports.');
+  }
+  validateSnapshot(data.snapshot, module);
+  const base = (typeof data.title === 'string' && data.title.trim()) ||
+    module.gameViews.character(data.snapshot.state)?.name || 'Imported Game';
+  const titles = new Set(games.filter((game) => game.moduleId === moduleId).map((game) => game.title));
+  let title = base;
+  for (let copy = 1; titles.has(title); copy += 1) {
+    title = copy === 1 ? `Copy of ${base}` : `Copy ${copy} of ${base}`;
+  }
+  return { id, moduleId, title, snapshot: data.snapshot, useCharacterTitle: false };
+}

@@ -1,5 +1,6 @@
 import type { EngineEvent } from './engineEvents';
 import type { GameState } from './gameState';
+import { isModuleMap } from './moduleMap';
 import type { ModuleRequest } from './moduleRequests';
 
 /** A transition in the shared game engine. */
@@ -24,6 +25,15 @@ export function applyModuleRequests(
         break;
       case 'replaceModuleState':
         state = { ...state, moduleState: request.moduleState };
+        break;
+      case 'requestMap':
+        if (request.map !== null && !isModuleMap(request.map)) {
+          throw new TypeError('The module requested an invalid map.');
+        }
+        events.push({ type: 'mapRequested', map: request.map });
+        break;
+      case 'requestForm':
+        events.push({ type: 'formRequested', form: request.form });
         break;
       case 'offerAction':
         events.push({ ...request, type: 'actionOffered' });

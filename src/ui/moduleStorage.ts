@@ -1,4 +1,4 @@
-import { retiredDemoId } from './moduleDefaults';
+import { defaultModuleId, retiredDemoId } from './moduleDefaults';
 import type { GameModule } from '../engine/gameModule';
 
 export type ModuleManifest = {
@@ -155,18 +155,22 @@ export async function seedModules(values: readonly unknown[]): Promise<void> {
   const root = await openModulesDirectory();
   await navigator.locks.request(moduleLock, async () => {
     const seedVersion = await hasFile(root, seedMarker) ? await readText(root, seedMarker) : '';
-    if (seedVersion === '2') {
+    if (seedVersion === '6') {
       return;
     }
 
     if (seedVersion === '1') {
       await retireLegacyDemo(root);
-    } else {
+    } else if (!['2', '3', '4', '5'].includes(seedVersion)) {
       for (const value of values) {
         await writePackage(root, parsePackage(value));
       }
     }
-    await writeText(root, seedMarker, '2');
+    const starter = values.map(parsePackage).find(({ manifest }) => manifest.id === defaultModuleId);
+    if (starter) {
+      await upgradeNeighborhoodWatch(root, starter);
+    }
+    await writeText(root, seedMarker, '6');
   });
 }
 
@@ -181,6 +185,57 @@ async function readManifest(directory: FileSystemDirectoryHandle): Promise<Modul
     throw new Error('The manifest ID does not match its installation directory.');
   }
   return manifest;
+}
+
+/**
+ * Updates the original bundled Neighborhood Watch installation in place.
+ * @param root - The module directory, under the installation lock.
+ * @param starter - The current bundled package.
+ */
+async function upgradeNeighborhoodWatch(
+  root: FileSystemDirectoryHandle,
+  starter: ModulePackage,
+): Promise<void> {
+  let directory: FileSystemDirectoryHandle;
+  let source: string;
+  let expectedHash: string;
+  try {
+    directory = await root.getDirectoryHandle(defaultModuleId);
+    const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
+    if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0'].includes(manifest.version)) {
+      return;
+    }
+    expectedHash = manifest.version === '1.0.0'
+      ? 'bc8792de4fea8b857aba894ed9b3804b62c234661ab2b6acb84cfc6561e9f52d'
+      : manifest.version === '1.1.0'
+        ? '378475f90e37e3c7bd8359489790ace9c299d66e119078ae9c6ab91936f6062b'
+        : manifest.version === '1.2.0'
+          ? '16cf18c5e124357b490e401be7038e5dd3a373a83ec6792ddaeb1faa08451378'
+          : '3c46c40424ff1ea068ee99ea4222c703f788ee80a21f5d2188f3262406cd0b2f';
+    source = await readText(directory, manifest.entryPoint);
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError ||
+        (error instanceof DOMException &&
+          (error.name === 'NotFoundError' || error.name === 'TypeMismatchError'))) {
+      return;
+    }
+    throw error;
+  }
+  if (await sourceHash(source) === expectedHash) {
+    await writeText(directory, starter.manifest.entryPoint, starter.source);
+    await writeText(directory, manifestFile, JSON.stringify(starter.manifest));
+  }
+}
+
+/**
+ * Fingerprints the installed entry point without evaluating it.
+ * @param source - The entry point contents.
+ * @returns The SHA-256 hash as lowercase hexadecimal.
+ */
+async function sourceHash(source: string): Promise<string> {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -207,9 +262,7 @@ async function retireLegacyDemo(root: FileSystemDirectoryHandle): Promise<void> 
     throw error;
   }
 
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
-  const hash = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  if (hash === legacyDemoHash) {
+  if (await sourceHash(source) === legacyDemoHash) {
     await writeText(directory, retiredMarker, '1');
   }
 }
@@ -270,9 +323,19 @@ export async function loadModule(id: string): Promise<{
         typeof gameModule.handleRequest !== 'function') {
       throw new TypeError('The entry must export a game module with roomIds and handleRequest.');
     }
+    const views = gameModule.gameViews;
+    if (views && (typeof views.validate !== 'function' || typeof views.character !== 'function' ||
+        typeof views.map !== 'function' || typeof views.renameCharacter !== 'function')) {
+      throw new TypeError('The module game view API is incomplete.');
+    }
     return {
       manifest,
       gameModule: {
+        gameViews: views,
+        setupStatus: typeof gameModule.setupStatus === 'function'
+          ? gameModule.setupStatus.bind(gameModule) : undefined,
+        formControls: typeof gameModule.formControls === 'function'
+          ? gameModule.formControls.bind(gameModule) : undefined,
         roomIds: gameModule.roomIds,
         handleRequest: gameModule.handleRequest.bind(gameModule),
       },

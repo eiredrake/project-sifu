@@ -1,0 +1,74 @@
+import { expect, test } from 'vitest';
+import { selectAction, startSession, submitForm } from '../engine/session';
+import { neighborhoodWatchModule as module } from '../modules/neighborhoodWatch/module';
+import { exportGame, importGame, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
+
+/** Creates a named save awaiting its first location roll. */
+function makeGame(): SavedGame {
+  const initial = startSession(module);
+  const created = submitForm(initial.state, 'create-character', { name: 'Bubba' }, module);
+  const game = updateGame({
+    id: 'original', moduleId: 'neighborhood-watch', title: 'New Game',
+    useCharacterTitle: true, snapshot: initial,
+  }, created, module);
+  expect(game.title).toBe('Bubba');
+  const arrived = selectAction(game.snapshot.state, 'choose-start', module);
+  return updateGame(game, arrived, module);
+}
+
+test('renames a game and its character independently', () => {
+  const game = renameGame(makeGame(), ' Bubba in Wonderland ');
+  expect(module.gameViews?.character(game.snapshot.state)?.name).toBe('Bubba');
+  const state = module.gameViews!.renameCharacter(game.snapshot.state, '  Morgan  ');
+  const renamed = updateGame(game, { ...game.snapshot, state }, module);
+  expect(renamed.title).toBe('Bubba in Wonderland');
+  expect(module.gameViews?.character(renamed.snapshot.state)?.name).toBe('Morgan');
+  expect(renamed.snapshot.state.pendingRoll).toEqual(game.snapshot.state.pendingRoll);
+});
+
+test('assigns new IDs and successive copy titles within the module', () => {
+  const original = renameGame(makeGame(), 'Bubba in Wonderland');
+  const document = exportGame(original);
+  const copy = importGame(document, original.moduleId, module, [original], 'copy');
+  const another = importGame(document, original.moduleId, module, [original, copy], 'another');
+  expect([copy.id, another.id]).toEqual(['copy', 'another']);
+  expect([copy.title, another.title]).toEqual([
+    'Copy of Bubba in Wonderland', 'Copy 2 of Bubba in Wonderland',
+  ]);
+  expect(module.gameViews?.character(another.snapshot.state)?.name).toBe('Bubba');
+});
+
+test('rejects standalone, malformed, and incompatible documents without modifying saves', () => {
+  const game = makeGame();
+  const existing = [game];
+  const before = structuredClone(existing);
+  const document = exportGame(game);
+  for (const bad of [
+    { ...document, format: 'sifu.character' },
+    { ...document, moduleId: 'different' },
+    { ...document, snapshot: { ...game.snapshot, state: { ...game.snapshot.state, moduleState: {} } } },
+  ]) {
+    expect(() => importGame(bad, game.moduleId, module, existing, 'new')).toThrow();
+  }
+  expect(existing).toEqual(before);
+});
+
+test('resolves the exact selected save and retains its pending roll', () => {
+  const first = makeGame();
+  const second = importGame(exportGame(first), first.moduleId, module, [first], 'other');
+  const library = { games: [first, second], active: { [second.moduleId]: second.id } };
+  expect(resumeTarget(library, second.moduleId)).toBe(second);
+  expect(resumeTarget(library, second.moduleId)?.snapshot.state.pendingRoll)
+    .toEqual({ actionId: 'discover-location', diceExpression: '1d10' });
+  expect(resumeTarget(library, 'other-module')).toBeUndefined();
+});
+
+
+test('identifies the setup step from module state, independent of the saved title', () => {
+  const initial = startSession(module);
+  expect(module.setupStatus?.(initial.state)).toBe('Character creation is incomplete.');
+  const named = submitForm(initial.state, 'create-character', { name: 'Bubba' }, module);
+  expect(module.setupStatus?.(named.state)).toBe('Starting location has not been confirmed.');
+  const ready = renameGame(makeGame(), 'Unfinished game');
+  expect(module.setupStatus?.(ready.snapshot.state)).toBeNull();
+});

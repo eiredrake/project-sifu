@@ -1,94 +1,70 @@
 import { useEffect, useState } from 'react';
 import { starterPackages } from 'virtual:sifu-starter-packages';
+import type { EngineResult } from '../engine/applyModuleRequests';
 import { startSession } from '../engine/session';
+import {
+  importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
+  type GameLibrary, type SavedGame,
+} from './gameSaves';
 import { discoverModules, installModule, loadModule, seedModules } from './moduleStorage';
 import type { ModuleManifest } from './moduleStorage';
 import {
-  getStartupTarget, readStartupChoice, rememberModule, saveStartupChoice,
-  type StartupChoice,
+  getStartupTarget, readStartupChoice, rememberModule, saveStartupChoice, type StartupChoice,
 } from './moduleStartup';
 
-type OpenedModule = Awaited<ReturnType<typeof openSession>>;
+type OpenedGame = Awaited<ReturnType<typeof loadModule>> & { readonly gameId: string };
 
 /**
- * Loads an installed package and starts its session before exposing it to the UI.
- * @param id - The installed module ID.
- * @returns The loaded module and its initial transition.
- */
-async function openSession(id: string) {
-  const loaded = await loadModule(id);
-  return { ...loaded, initial: startSession(loaded.gameModule) };
-}
-
-/**
- * Reports a browser or package error without requiring the caller to know its type.
+ * Describes a failed library operation.
  * @param error - The thrown value.
- * @returns A readable reason for the failure.
+ * @returns A readable notice.
  */
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown error.';
 }
 
-/**
- * Persists a successfully opened ID while keeping its session usable if storage is blocked.
- * @param opened - The completed load and startup.
- * @returns A notice when the preference could not be saved.
- */
-function saveLastUsed(opened: OpenedModule): string {
-  try {
-    rememberModule(opened.manifest.id);
-    return '';
-  } catch {
-    return 'The module opened, but the browser could not save it as last used.';
-  }
-}
-
-/** Manages the installed catalog, startup fallback, and successful module selection. */
+/** Manages the installed catalog, persisted playthroughs, and active selection. */
 export function useModuleLibrary() {
   const [modules, setModules] = useState<readonly ModuleManifest[]>([]);
-  const [opened, setOpened] = useState<OpenedModule | null>(null);
+  const [saved, setSaved] = useState<GameLibrary>({ games: [], active: {} });
+  const [opened, setOpened] = useState<OpenedGame | null>(null);
   const [startup, setStartup] = useState(readStartupChoice);
+  const [startupModule, setStartupModule] = useState<string>();
+  const [isInitializing, setIsInitializing] = useState(true);
   const [isBusy, setIsBusy] = useState(true);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let isCurrent = true;
 
-    /** Seeds and discovers packages, then honors the startup preference. */
+    /** Reads the local catalogs and resumes the configured module's saved playthrough. */
     async function initialize(): Promise<void> {
       try {
         await seedModules(starterPackages);
         const installed = await discoverModules();
-        if (!isCurrent) {
-          return;
-        }
+        const library = readGames();
+        if (!isCurrent) return;
+        setSaved(library);
         setModules(installed);
         const target = getStartupTarget(readStartupChoice(), installed.map(({ id }) => id));
-        if (target === null) {
-          return;
-        }
-        const manifest = installed.find((candidate) => candidate.id === target);
+        if (target === null) return;
+        const manifest = installed.find(({ id }) => id === target);
         if (!manifest) {
-          setNotice(`Startup module "${target}" is missing or has an invalid manifest. Choose a module.`);
+          setNotice(`Startup module "${target}" is missing or invalid. Choose a module.`);
           return;
         }
-        try {
-          const session = await openSession(target);
-          if (isCurrent) {
-            setOpened(session);
-            setNotice(saveLastUsed(session));
-          }
-        } catch (error) {
-          if (isCurrent) {
-            setNotice(`Could not open ${manifest.name} at startup. ${describeError(error)} Choose a module.`);
-          }
+        setStartupModule(target);
+        const game = resumeTarget(library, target);
+        if (game) {
+          const loaded = await loadModule(target);
+          validateSnapshot(game.snapshot, loaded.gameModule);
+          if (isCurrent) setOpened({ ...loaded, gameId: game.id });
         }
       } catch (error) {
-        if (isCurrent) {
-          setNotice(`Could not open module storage. ${describeError(error)}`);
-        }
+        if (isCurrent) setNotice(`Could not open the saved game library. ${describeError(error)}`);
       } finally {
         if (isCurrent) {
+          setIsInitializing(false);
           setIsBusy(false);
         }
       }
@@ -98,7 +74,37 @@ export function useModuleLibrary() {
     return () => { isCurrent = false; };
   }, []);
 
-  /** Refreshes the picker from disk when it opens. */
+  /**
+   * Commits a library mutation before publishing it to the UI.
+   * @param change - Applies a change against the current stored library.
+   */
+  function commit(change: (current: GameLibrary) => GameLibrary): void {
+    const next = change(readGames());
+    writeGames(next);
+    setSaved(next);
+  }
+
+  /**
+   * Runs an operation with a busy state and a player-facing error.
+   * @param operation - The library work to perform.
+   * @returns Whether the operation succeeded.
+   */
+  async function run(operation: () => Promise<void>): Promise<boolean> {
+    if (isBusy) return false;
+    setIsBusy(true);
+    setNotice('');
+    try {
+      await operation();
+      return true;
+    } catch (error) {
+      setNotice(describeError(error));
+      return false;
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  /** Refreshes the module catalog from disk. */
   async function refresh(): Promise<void> {
     try {
       setModules(await discoverModules());
@@ -108,48 +114,118 @@ export function useModuleLibrary() {
   }
 
   /**
-   * Opens a selected package and keeps the existing session if the load fails.
-   * @param id - The installed ID selected by the player.
+   * Installs a trusted package and publishes it to the module catalog immediately.
+   * @param readPackage - Reads the package document from a local file or a download.
    */
-  async function select(id: string): Promise<void> {
-    if (isBusy || opened?.manifest.id === id) {
-      return;
-    }
-    setIsBusy(true);
-    try {
-      const session = await openSession(id);
-      setOpened(session);
-      setNotice(saveLastUsed(session));
-    } catch (error) {
-      const displayName = modules.find((module) => module.id === id)?.name ?? id;
-      setNotice(`Could not open ${displayName}. ${describeError(error)}`);
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  /**
-   * Installs a trusted package selected from the device and refreshes discovery.
-   * @param file - The player's local package file.
-   */
-  async function install(file: File): Promise<void> {
-    if (isBusy) {
-      return;
-    }
-    setIsBusy(true);
-    try {
-      const manifest = await installModule(JSON.parse(await file.text()));
+  async function install(readPackage: () => Promise<unknown>): Promise<boolean> {
+    return run(async () => {
+      const manifest = await installModule(await readPackage());
       setModules(await discoverModules());
       setNotice(`${manifest.name} installed.`);
-    } catch (error) {
-      setNotice(`Could not install module. ${describeError(error)}`);
-    } finally {
-      setIsBusy(false);
-    }
+    });
   }
 
   /**
-   * Saves the startup choice without interrupting the current game.
+   * Creates or resumes one game, then activates it after it is safely stored.
+   * @param moduleId - The selected module.
+   * @param gameId - An existing game, or omitted to create one.
+   */
+  async function activate(moduleId: string, gameId?: string): Promise<boolean> {
+    return run(async () => {
+      const loaded = await loadModule(moduleId);
+      const initial = gameId ? undefined : startSession(loaded.gameModule);
+      const nextId = gameId ?? crypto.randomUUID();
+      commit((current) => {
+        const existing = current.games.find((game) => game.id === nextId && game.moduleId === moduleId);
+        const game = initial ? updateGame({
+          id: nextId, moduleId, title: 'New Game', useCharacterTitle: Boolean(loaded.gameModule.gameViews), snapshot: initial,
+        }, initial, loaded.gameModule) : existing;
+        if (!game) throw new Error('That game is no longer available.');
+        validateSnapshot(game.snapshot, loaded.gameModule);
+        return {
+          games: existing ? current.games : [...current.games, game],
+          active: { ...current.active, [moduleId]: nextId },
+        };
+      });
+      setOpened({ ...loaded, gameId: nextId });
+      try {
+        rememberModule(moduleId);
+      } catch {
+        setNotice('The game opened, but the browser could not save the last-used module.');
+      }
+    });
+  }
+
+  /**
+   * Persists an active gameplay transition.
+   * @param snapshot - The next game and UI presentation state.
+   */
+  function saveProgress(snapshot: EngineResult): void {
+    if (!opened) throw new Error('No game is active.');
+    commit((current) => {
+      const game = current.games.find(({ id }) => id === opened.gameId);
+      if (!game) throw new Error('This save no longer exists.');
+      return replaceGame(current, updateGame(game, snapshot, opened.gameModule));
+    });
+  }
+
+  /**
+   * Imports a full game into the selected module without activating it.
+   * @param moduleId - The selected module.
+   * @param file - The exported game file.
+   */
+  async function loadGameFile(moduleId: string, file: File): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(moduleId);
+      const data: unknown = JSON.parse(await file.text());
+      commit((current) => ({
+        ...current,
+        games: [...current.games, importGame(data, moduleId, gameModule, current.games, crypto.randomUUID())],
+      }));
+      setNotice('Game imported and ready to resume.');
+    });
+  }
+
+  /**
+   * Renames or deletes a playthrough without changing other saves.
+   * @param game - The selected record.
+   * @param title - New title, or omitted for a confirmed deletion.
+   */
+  async function editGame(game: SavedGame, title?: string): Promise<boolean> {
+    return run(async () => {
+      commit((current) => {
+        const existing = current.games.find(({ id }) => id === game.id);
+        if (!existing) throw new Error('That game is no longer available.');
+        if (title !== undefined) return replaceGame(current, renameGame(existing, title));
+        const active = { ...current.active };
+        if (active[existing.moduleId] === existing.id) delete active[existing.moduleId];
+        return { active, games: current.games.filter(({ id }) => id !== existing.id) };
+      });
+      if (title === undefined && opened?.gameId === game.id) setOpened(null);
+    });
+  }
+
+  /**
+   * Applies the module's character-name validation to a selected playthrough.
+   * @param game - The selected record.
+   * @param name - The proposed name.
+   */
+  async function renameCharacter(game: SavedGame, name: string): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(game.moduleId);
+      const views = gameModule.gameViews;
+      if (!views) throw new Error('This module does not provide a character sheet.');
+      commit((current) => {
+        const existing = current.games.find(({ id }) => id === game.id);
+        if (!existing) throw new Error('That game is no longer available.');
+        const state = views.renameCharacter(existing.snapshot.state, name);
+        return replaceGame(current, { ...existing, snapshot: { ...existing.snapshot, state } });
+      });
+    });
+  }
+
+  /**
+   * Saves a startup preference without interrupting the current game.
    * @param choice - The selected startup preference.
    */
   function changeStartup(choice: StartupChoice): void {
@@ -161,5 +237,10 @@ export function useModuleLibrary() {
     }
   }
 
-  return { modules, opened, startup, isBusy, notice, refresh, select, install, changeStartup };
+  return {
+    modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
+    refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
+  };
 }
+
+export type ModuleLibrary = ReturnType<typeof useModuleLibrary>;

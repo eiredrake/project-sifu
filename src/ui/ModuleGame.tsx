@@ -4,9 +4,13 @@ import type { EngineEvent } from '../engine/engineEvents';
 import type { GameModule } from '../engine/gameModule';
 import type { GameState } from '../engine/gameState';
 import { getModuleColors, type Appearance } from '../engine/moduleAppearance';
-import { selectAction } from '../engine/session';
+import type { ModuleMap } from '../engine/moduleMap';
+import type { ModuleForm } from '../engine/moduleForm';
+import { selectAction, submitForm } from '../engine/session';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
+import { ModuleMapView } from './ModuleMapView';
+import { ModuleFormView } from './ModuleFormView';
 import { rollOnScreen } from './rollOnScreen';
 
 type ActionOffer = Extract<EngineEvent, { type: 'actionOffered' }>;
@@ -16,12 +20,15 @@ type PlayState = {
   readonly state: GameState;
   readonly narration: readonly string[];
   readonly actions: readonly ActionOffer[];
+  readonly map: ModuleMap | null;
+  readonly form: ModuleForm | undefined;
   readonly rollOffer: RollOffer | undefined;
   readonly rollPrompt: RollPrompt | undefined;
 };
 
 type ModuleGameProps = {
   readonly initial: EngineResult;
+  readonly onSave: (snapshot: EngineResult) => void;
   readonly gameModule: GameModule;
   readonly appearance: Appearance;
   readonly disabled: boolean;
@@ -31,11 +38,12 @@ type ModuleGameProps = {
 /**
  * Converts the engine transition into controls and module-authored narration.
  * @param result - The next state and the events the module emitted.
- * @param previousNarration - Narration carried over from the same session.
  * @returns The current game screen state.
  */
-function present(result: EngineResult, previousNarration: readonly string[] = []): PlayState {
-  let narration = [...previousNarration];
+function present(result: EngineResult): PlayState {
+  let narration: string[] = [];
+  let map: ModuleMap | null = null;
+  let form: ModuleForm | undefined;
   let rollOffer: RollOffer | undefined;
   let rollPrompt: RollPrompt | undefined;
   const actions: ActionOffer[] = [];
@@ -44,13 +52,17 @@ function present(result: EngineResult, previousNarration: readonly string[] = []
       narration = event.display === 'append' ? [...narration, event.text] : [event.text];
     } else if (event.type === 'actionOffered') {
       actions.push(event);
+    } else if (event.type === 'mapRequested') {
+      map = event.map;
+    } else if (event.type === 'formRequested') {
+      form = event.form;
     } else if (event.type === 'rollOffered') {
       rollOffer = event;
     } else if (event.type === 'rollRequested') {
       rollPrompt = event;
     }
   }
-  return { state: result.state, narration, actions, rollOffer, rollPrompt };
+  return { state: result.state, narration, actions, map, form, rollOffer, rollPrompt };
 }
 
 /**
@@ -59,15 +71,15 @@ function present(result: EngineResult, previousNarration: readonly string[] = []
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, gameModule, appearance, disabled, onRollingChange,
+  initial, onSave, gameModule, appearance, disabled, onRollingChange,
 }: ModuleGameProps): ReactElement {
-  const [play, setPlay] = useState(() => present(initial));
+  const play = useMemo(() => present(initial), [initial]);
   const [rollInput, setRollInput] = useState('');
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
   const [settledFaces, setSettledFaces] = useState<readonly number[] | null>(null);
-  const { state, narration, actions, rollOffer, rollPrompt } = play;
+  const { state, narration, actions, map, form, rollOffer, rollPrompt } = play;
   const pending = state.pendingRoll;
 
   const colors = useMemo(() => {
@@ -96,7 +108,10 @@ export function ModuleGame({
    * @param result - The module response after an action or roll.
    */
   function applyResult(result: EngineResult): void {
-    setPlay(present(result, narration));
+    const previousText = initial.events.filter((event) => event.type === 'textOutput');
+    const mapUpdate = result.events.some((event) => event.type === 'mapRequested');
+    const previousMap = map && !mapUpdate ? [{ type: 'mapRequested' as const, map }] : [];
+    onSave({ state: result.state, events: [...previousText, ...previousMap, ...result.events] });
     setPlayError('');
     setRollInput('');
     setIsManual(false);
@@ -111,6 +126,44 @@ export function ModuleGame({
       applyResult(selectAction(state, actionId, gameModule));
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not complete that action.');
+    }
+  }
+
+  /**
+   * Forwards editable fields to the module and keeps the form open on rejection.
+   * @param formId - The current form ID.
+   * @param data - The editable inputs collected from the form.
+   * @param actionId - The optional module-authored page action.
+   */
+  async function handleForm(formId: string, data: FormData, actionId?: string): Promise<void> {
+    try {
+      const fields = await Promise.all([...data].map(async ([id, value]) =>
+        [id, typeof value === 'string' ? value : await value.text()] as const,
+      ));
+      const values = Object.fromEntries(fields);
+      applyResult(submitForm(state, formId, values, gameModule, actionId));
+    } catch (error) {
+      setPlayError(error instanceof Error ? error.message : 'Could not submit the form.');
+    }
+  }
+
+  /**
+   * Persists edited text on the current form without submitting the page.
+   * @param fieldId - The edited text field.
+   * @param value - Its latest draft value.
+   */
+  function saveDraft(fieldId: string, value: string): void {
+    if (!form) return;
+    try {
+      onSave({
+        ...initial,
+        events: initial.events.map((event) => event.type === 'formRequested' && event.form === form
+          ? { ...event, form: { ...form, fields: form.fields.map((field) =>
+            field.id === fieldId && field.kind === 'text' ? { ...field, value } : field) } }
+          : event),
+      });
+    } catch (error) {
+      setPlayError(error instanceof Error ? error.message : 'Could not save form progress.');
     }
   }
 
@@ -147,6 +200,7 @@ export function ModuleGame({
     }
   }
 
+  const { formControls } = gameModule;
   const rollLabel = pending
     ? rollPrompt?.label ?? `Roll ${pending.diceExpression}`
     : rollOffer?.label;
@@ -158,10 +212,19 @@ export function ModuleGame({
         {narration.map((message, index) => <p key={index}>{message}</p>)}
       </section>
 
+      {map && <ModuleMapView map={map} disabled={areControlsDisabled || Boolean(pending || form)}
+        onActivate={handleAction} />}
       {settledFaces !== null && (
         <output className="dice-result">Rolled {settledFaces.join(', ')}</output>
       )}
-      {!pending && actions.length > 0 && (
+      {form && (
+        <ModuleFormView key={form.id} form={form} disabled={areControlsDisabled}
+          getControls={formControls
+            ? (values) => formControls(form.id, values, state)
+            : undefined}
+          onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
+      )}
+      {!form && !pending && actions.length > 0 && (
         <div className="roll-controls">
           {actions.map(({ actionId, label }) => (
             <button
@@ -173,7 +236,7 @@ export function ModuleGame({
           ))}
         </div>
       )}
-      {rollLabel && !isManual && (
+      {!form && rollLabel && !isManual && (
         <div className="roll-controls">
           <button
             type="button"
@@ -182,7 +245,12 @@ export function ModuleGame({
           >{rollLabel}</button>
           <button type="button" disabled={areControlsDisabled} onClick={() => {
             if (!pending && rollOffer) {
-              setPlay({ ...play, state: startRoll(state, rollOffer) });
+              try {
+                onSave({ ...initial, state: startRoll(state, rollOffer) });
+              } catch (error) {
+                setPlayError(error instanceof Error ? error.message : 'Could not save the roll.');
+                return;
+              }
             }
             setPlayError('');
             setIsManual(true);
@@ -190,7 +258,7 @@ export function ModuleGame({
         </div>
       )}
       {playError && <p role="alert">{playError}</p>}
-      {pending && isManual && (
+      {!form && pending && isManual && (
         <form className="roll-controls" onSubmit={(event) => {
           event.preventDefault();
           handleManualRoll();

@@ -1,9 +1,13 @@
+import type { ModuleMap } from './moduleMap';
+import type { ModuleForm } from './moduleForm';
 import type { TextRegion } from './screenRegions';
 import type { EnterRoomCommand } from './commands';
 import type { ModuleColors } from './moduleAppearance';
 
 /** An instruction the active module asks the engine to carry out. */
 export type ModuleRequest =
+  | { readonly type: 'requestMap'; readonly map: ModuleMap | null }
+  | { readonly type: 'requestForm'; readonly form: ModuleForm }
   | EnterRoomCommand
   | {
       readonly type: 'offerAction';

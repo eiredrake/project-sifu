@@ -86,7 +86,31 @@ function offlineShell(): Plugin {
   };
 }
 
+/**
+ * Retains the regular chunk budget while allowing Dice Box's prebuilt lazy chunks.
+ * The size limit is raised in Vite's reporter, so enforce the normal budget here.
+ */
+function appChunkBudget(): Plugin {
+  const vendorFiles = ['Dice.js', 'world.offscreen.js'];
+  return {
+    name: 'sifu-app-chunk-budget',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        for (const output of Object.values(bundle)) {
+          if (output.type === 'chunk' && Buffer.byteLength(output.code) > 500_000 &&
+              !(output.moduleIds.length === 1 && vendorFiles.some((file) => output.moduleIds[0].endsWith('/node_modules/@3d-dice/dice-box/dist/' + file)))) {
+            this.warn(output.fileName + ' exceeds the 500 kB app chunk budget.');
+          }
+        }
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), bundleStarterPackages(), offlineShell()],
+  build: { chunkSizeWarningLimit: 1500 },
+  plugins: [react(), bundleStarterPackages(), offlineShell(), appChunkBudget()],
   server: { port: 5177, strictPort: true },
 });

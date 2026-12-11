@@ -1,0 +1,25 @@
+/** An action the module exposes on the current form page. */
+export type ModuleFormAction = {
+  readonly id: string;
+  readonly label: string;
+  readonly disabled?: boolean;
+  readonly icon?: 'gold-exclamation';
+};
+
+export type ModuleFormControls = {
+  readonly back?: ModuleFormAction;
+  readonly next?: Omit<ModuleFormAction, 'label' | 'icon'>;
+  readonly primary?: ModuleFormAction;
+};
+
+/** A form authored by the module and rendered by the host. */
+export type ModuleForm = {
+  readonly id: string;
+  readonly title: string;
+  readonly submitLabel: string;
+  readonly fields: readonly (
+    | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string }
+    | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
+    | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number }
+  )[];
+};

@@ -1,7 +1,11 @@
+import type { ModuleMap } from './moduleMap';
+import type { ModuleForm } from './moduleForm';
 import type { TextRegion } from './screenRegions';
 
 /** An outcome or request produced by the game engine. */
 export type EngineEvent =
+  | { readonly type: 'mapRequested'; readonly map: ModuleMap | null }
+  | { readonly type: 'formRequested'; readonly form: ModuleForm }
   | {
       readonly type: 'actionOffered';
       readonly actionId: string;

@@ -4,7 +4,7 @@ import type { EngineRequest } from './engineRequests';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
 
-type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'actionSelected' }>;
+type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'actionSelected' | 'formSubmitted' }>;
 
 /**
  * Handles startup and action instructions, including room transitions in request order.
@@ -53,4 +53,42 @@ export function selectAction(state: GameState, actionId: string, gameModule: Gam
     throw new Error('Finish the pending roll before selecting another action.');
   }
   return runSessionRequest(gameModule, { type: 'actionSelected', actionId, state });
+}
+
+/**
+ * Returns string inputs to the active module for validation and processing.
+ * @param state - The current session state.
+ * @param formId - The ID of the submitted module form.
+ * @param values - Submitted text keyed by field ID.
+ * @param gameModule - The module that owns the form.
+ * @param actionId - The selected page control, if the module supplies explicit controls.
+ * @returns The next state and events.
+ */
+export function submitForm(
+  state: GameState,
+  formId: string,
+  values: Readonly<Record<string, string>>,
+  gameModule: GameModule,
+  actionId?: string,
+): EngineResult {
+  if (typeof formId !== 'string' || !formId.trim()) {
+    throw new TypeError('formId must be a non-blank string.');
+  }
+  if (typeof values !== 'object' || values === null || Array.isArray(values) ||
+      Object.values(values).some((value) => typeof value !== 'string')) {
+    throw new TypeError('values must be field IDs mapped to strings.');
+  }
+  if (actionId !== undefined && (typeof actionId !== 'string' || !actionId.trim())) {
+    throw new TypeError('actionId must be a non-blank string.');
+  }
+  if (actionId !== undefined && gameModule.formControls) {
+    const { back, next, primary } = gameModule.formControls(formId, values, state);
+    const action = [back, next, primary].find((control) => control?.id === actionId);
+    if (!action || action.disabled) {
+      throw new Error('This form action is unavailable.');
+    }
+  }
+  return runSessionRequest(gameModule, {
+    type: 'formSubmitted', state, formId, values, ...(actionId === undefined ? {} : { actionId }),
+  });
 }

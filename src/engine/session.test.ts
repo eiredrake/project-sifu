@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { GameModule } from './gameModule';
 import { neighborhoodWatchModule } from '../modules/neighborhoodWatch/module';
-import { selectAction, startSession } from './session';
+import { selectAction, startSession, submitForm } from './session';
 import { submitRoll } from './submitRoll';
 
 /** Verifies that a module supplies its own initial choice. */
@@ -30,15 +30,39 @@ function opensModuleWithActions(): void {
 /** Verifies that Neighborhood Watch installs initial data before entering its first room. */
 function opensNeighborhoodWatch(): void {
   const opened = startSession(neighborhoodWatchModule);
-  expect(opened.state.currentRoomId).toBe('AA');
-  expect(opened.events).toContainEqual(expect.objectContaining({
+  expect(opened.state.currentRoomId).toBeNull();
+  const created = submitForm(opened.state, 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
+  const entered = selectAction(created.state, 'choose-start', neighborhoodWatchModule);
+  expect(entered.state.currentRoomId).toBe('AA');
+  expect(entered.events).toContainEqual(expect.objectContaining({
     type: 'rollRequested', diceExpression: '1d10',
   }));
-  expect(() => selectAction(opened.state, 'move', neighborhoodWatchModule))
+  expect(() => selectAction(entered.state, 'move', neighborhoodWatchModule))
     .toThrow('Finish the pending roll');
-  const completed = submitRoll(opened.state, [4], neighborhoodWatchModule);
+  const completed = submitRoll(entered.state, [4], neighborhoodWatchModule);
   expect(completed.state.moduleState).toMatchObject({ discoveredLocations: { AA: 'Store' } });
 }
 
 test('sends a module-authored action back to its module', opensModuleWithActions);
 test('Neighborhood Watch supplies its state, starting room, and required roll', opensNeighborhoodWatch);
+
+test('Neighborhood Watch offers only Create Character and enables it for valid drafts', () => {
+  const opened = startSession(neighborhoodWatchModule);
+  const formControls = neighborhoodWatchModule.formControls!;
+  const blank = formControls('create-character', { name: '   ' }, opened.state);
+  expect(blank.primary).toMatchObject({
+    label: 'Create Character', icon: 'gold-exclamation', disabled: true,
+  });
+  expect(blank.back).toBeUndefined();
+  expect(() => submitForm(opened.state, 'create-character', { name: ' ' },
+    neighborhoodWatchModule, 'create-character')).toThrow('This form action is unavailable.');
+
+  const ready = formControls('create-character', { name: 'Morgan' }, opened.state);
+  expect(ready.primary?.disabled).toBe(false);
+  const created = submitForm(opened.state, 'create-character', { name: 'Morgan' },
+    neighborhoodWatchModule, 'create-character');
+  expect(created.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'choose-start',
+  }));
+  expect(formControls('create-character', { name: 'Morgan' }, created.state)).toEqual({});
+});

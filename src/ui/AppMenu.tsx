@@ -1,17 +1,21 @@
+import { faAnglesLeft } from '@fortawesome/free-solid-svg-icons/faAnglesLeft';
 import { faBars } from '@fortawesome/free-solid-svg-icons/faBars';
 import { faGear } from '@fortawesome/free-solid-svg-icons/faGear';
 import { faRightLeft } from '@fortawesome/free-solid-svg-icons/faRightLeft';
 import { faStore } from '@fortawesome/free-solid-svg-icons/faStore';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Appearance } from '../engine/moduleAppearance';
-import { ModulePicker, type ModulePickerProps } from './ModulePicker';
+import { MenuIcon } from './MenuIcon';
+import { GameHome, type GamePickerSelection } from './GameHome';
+import { ModuleStore } from './ModuleStore';
+import type { ModuleLibrary } from './useModuleLibrary';
 import type { StartupChoice } from './moduleStartup';
 import { palettes, type ThemePreferences } from './theme';
 
 const entries = [
-  { id: 'modules', title: 'Switch Module', description: 'Manage the active game module.', icon: faRightLeft },
+  { id: 'modules', title: 'Game Systems', description: 'Browse installed systems and their games.', icon: faRightLeft },
   { id: 'store', title: 'Module Store', description: 'Find new game modules.', icon: faStore },
-  { id: 'settings', title: 'Settings', description: 'Change the app appearance.', icon: faGear },
+  { id: 'settings', title: 'Settings', description: 'Change application wide settings.', icon: faGear },
 ] as const;
 
 type View = 'menu' | typeof entries[number]['id'];
@@ -20,25 +24,10 @@ type AppMenuProps = {
   readonly preferences: ThemePreferences;
   readonly appearance: Appearance;
   readonly onThemeChange: (preferences: ThemePreferences) => void;
-  readonly picker: ModulePickerProps;
-  readonly startup: StartupChoice;
-  readonly onStartupChange: (choice: StartupChoice) => void;
-  readonly onRefreshModules: () => void;
+  readonly library: ModuleLibrary;
+  readonly isRolling: boolean;
+  readonly selection: GamePickerSelection;
 };
-
-/**
- * Draws the locally bundled glyph as a decorative icon.
- * @param props - The Font Awesome Solid icon definition to draw.
- * @returns An SVG hidden from assistive technology.
- */
-function MenuIcon({ definition }: { definition: typeof faBars }): ReactElement {
-  const [width, height, , , paths] = definition.icon;
-  return (
-    <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} focusable="false">
-      {(typeof paths === 'string' ? [paths] : paths).map((path) => <path key={path} d={path} />)}
-    </svg>
-  );
-}
 
 /**
  * Renders the keyboard-accessible menu disclosure and its related panels.
@@ -47,10 +36,11 @@ function MenuIcon({ definition }: { definition: typeof faBars }): ReactElement {
  */
 export function AppMenu(props: AppMenuProps): ReactElement {
   const {
-    preferences, appearance, onThemeChange, picker, startup, onStartupChange, onRefreshModules,
+    preferences, appearance, onThemeChange, library, isRolling, selection,
   } = props;
+  const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
-    !picker.modules.some((module) => startup === 'module:' + module.id);
+    !library.modules.some((module) => startup === 'module:' + module.id);
   const [view, setView] = useState<View | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstEntry = useRef<HTMLButtonElement>(null);
@@ -116,7 +106,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                 onClick={() => {
                   setView(entry.id);
                   if (entry.id === 'modules') {
-                    onRefreshModules();
+                    void library.refresh();
                   }
                 }}
               >
@@ -128,10 +118,19 @@ export function AppMenu(props: AppMenuProps): ReactElement {
         )}
         {page && (
           <section aria-labelledby="menu-panel-title">
-            <button type="button" onClick={() => setView('menu')}>Back to menu</button>
-            <h2 id="menu-panel-title" tabIndex={-1} ref={heading}>{page.title}</h2>
-            {view === 'modules' && <ModulePicker {...picker} />}
-            {view === 'store' && <p>The Module Store is coming in a future release.</p>}
+            <button type="button" className="menu-back" aria-label="Back to menu"
+              onClick={() => setView('menu')}>
+              <MenuIcon definition={faAnglesLeft} />
+            </button>
+            {view !== 'modules' && <h2 id="menu-panel-title" tabIndex={-1} ref={heading}>{page.title}</h2>}
+            {view === 'modules' && (
+              <GameHome library={library} selection={selection} isRolling={isRolling}
+                headingId="menu-panel-title" headingRef={heading} onPlay={() => {
+                  setView(null);
+                  toggle.current?.focus();
+                }} />
+            )}
+            {view === 'store' && <ModuleStore library={library} />}
             {view === 'settings' && (
               <fieldset className="theme-settings">
                 <legend>Theme</legend>
@@ -189,15 +188,15 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                     onChange={(event) => {
                       const choice = event.target.value;
                       if (choice === 'last-used' || choice === 'picker' ||
-                          picker.modules.some((module) => choice === 'module:' + module.id)) {
-                        onStartupChange(choice as StartupChoice);
+                          library.modules.some((module) => choice === 'module:' + module.id)) {
+                        library.changeStartup(choice as StartupChoice);
                       }
                     }}
                   >
                     <option value="last-used">Last used</option>
                     <option value="picker">Show module picker</option>
                     {missingStartup && <option value={startup} disabled>Unavailable module</option>}
-                    {picker.modules.map(({ id, name }) => (
+                    {library.modules.map(({ id, name }) => (
                       <option key={id} value={'module:' + id}>{name}</option>
                     ))}
                   </select>

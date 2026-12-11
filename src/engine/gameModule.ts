@@ -1,9 +1,19 @@
+import type { ModuleFormControls } from './moduleForm';
+import type { GameState } from './gameState';
+import type { GameViews } from './gameViews';
 import type { EngineRequest } from './engineRequests';
 import type { ModuleRequest } from './moduleRequests';
 
 /** The game content the engine needs to handle room entry */
 export type GameModule = {
   /** ROom IDs defined by this module. Each ID must be unique within the module */
+  readonly gameViews?: GameViews;
+  /** Describes the next unfinished setup step, or null once play can begin. */
+  readonly setupStatus?: (state: GameState) => string | null;
+  /** Returns the controls for a form page and its current draft values. */
+  readonly formControls?: (
+    formId: string, values: Readonly<Record<string, string>>, state: GameState,
+  ) => ModuleFormControls;
   readonly roomIds: readonly string[];
   /** Handles an engine request and returns the instructions to carry out in order. */
   readonly handleRequest?: (request: EngineRequest) => readonly ModuleRequest[];

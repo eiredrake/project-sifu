@@ -73,14 +73,14 @@ The menu bundles four Font Awesome Free Solid icons locally. See the
 
 Project Sifu seeds Neighborhood Watch into the browser?s private `modules/`
 directory on a fresh install and opens it by default. The picker discovers
-manifest files at runtime. You can choose a module from **Switch Module** or set
+manifest files at runtime. You can choose a module from **Game Systems** or set
 **Settings > Startup module** to Last used, Show module picker, or a named module.
 Upgrades hide the original bundled Storeroom Demo and redirect its startup
 selection to Neighborhood Watch. The migration leaves existing module files
 and saves in place. Other missing or broken startup packages open the picker
 with an explanation.
 Opening a different module starts its session. The startup choice remembers
-which module to open, while game saves are a separate feature.
+which module to open and restores its last active playthrough when available.
 
 A trusted local package is a JSON file with a `manifest` object (stable `id`,
 display `name`, `version`, and an `entryPoint` filename) and a `source` string
@@ -90,6 +90,49 @@ initialize state, enter a room, and offer actions or rolls. Install the
 [discovery test package](tests/fixtures/discovery-module.json) from the picker
 to try this without rebuilding. Local packages run with the app's access to
 this site. Install only packages you trust.
+
+## Neighborhood Watch character creation
+
+A new game opens a character form with a generated name and fixed starting
+stats. Edit the name and select **Create Character**, then choose the starting location.
+AA is currently the only available choice. After the first location roll,
+**Rename Character** lets you change the name during play.
+
+## Game library
+
+**Game Systems** in the hamburger menu uses the same picker as home.
+A saved game title resumes play. Its gear opens character, map, rename, delete,
+and export options. Import a full game from **Load Existing Game**.
+
+Home shows installed systems and games for the selected system. Choose a system
+to filter the saved games in place. Select a game to resume it, or start a new
+game to open that system's setup. The app checks for a resumable game before
+showing home.
+
+Open **Game Systems** from the **Menu**, choose an installed system, then select a game.
+Create a playthrough or resume an existing one. Game titles and character
+names can be edited independently. Character and map views can export their
+own data or export the complete playthrough. **Load Existing Game** accepts
+full game exports and makes an independent copy. Modules can request standalone
+character or map files during setup using a file field on a module form. Saves and startup preferences
+are stored in the current browser. The last resumed game for the configured
+startup module opens when the app restarts.
+
+**Module Store ? Browse Modules** installs from a trusted HTTPS package link
+or a local file. The installed catalog refreshes when installation finishes.
+Hosted package links must allow cross-origin browser downloads.
+
+## Module maps
+
+Modules can send a `requestMap` with an image or a square or staggered hex grid.
+Grid cells are supplied in row-major order and use stable IDs independent of
+optional axis labels. The app sends the activated ID as an `actionSelected`
+request. A map stays visible until the module replaces it or sends a null map.
+Background and cell art share the same coordinate space. The map surface
+reserves an optional effect ID for future work.
+
+Setup drafts appear with a warning supplied by their game system. Selecting a
+draft resumes the saved step and restores saved text inputs.
 
 ## VS Code tasks
 

@@ -1,23 +1,19 @@
 import { useState, type ReactElement } from 'react';
 import { AppMenu } from './AppMenu';
+import { GameHome } from './GameHome';
 import { ModuleGame } from './ModuleGame';
-import { ModulePicker } from './ModulePicker';
 import { useModuleLibrary } from './useModuleLibrary';
 import { useTheme } from './theme';
 
-/** Renders the Project Sifu shell and the active module's game. */
+/** Renders the Project Sifu shell and active playthrough. */
 export function App(): ReactElement {
   const { appearance, preferences, setPreferences } = useTheme();
   const library = useModuleLibrary();
   const [isRolling, setIsRolling] = useState(false);
-  const { opened, notice } = library;
-  const picker = {
-    modules: library.modules,
-    activeId: opened?.manifest.id ?? null,
-    isBusy: library.isBusy || isRolling,
-    onSelect: (id: string) => { void library.select(id); },
-    onInstall: (file: File) => { void library.install(file); },
-  };
+  const [selectedId, setSelectedId] = useState<string>();
+  const selection = { selectedId, onSelect: setSelectedId };
+  const { opened } = library;
+  const active = library.saved.games.find(({ id }) => id === opened?.gameId);
 
   return (
     <>
@@ -25,31 +21,28 @@ export function App(): ReactElement {
         appearance={appearance}
         preferences={preferences}
         onThemeChange={setPreferences}
-        picker={picker}
-        startup={library.startup}
-        onStartupChange={library.changeStartup}
-        onRefreshModules={() => { void library.refresh(); }}
+        library={library}
+        selection={selection}
+        isRolling={isRolling}
       />
       <main>
         <p className="eyebrow">Solo tabletop RPG Engine</p>
         <h1>Project Sifu</h1>
         <p className="description">A modular roleplaying game for a table of one.</p>
-        {notice && <p role="status">{notice}</p>}
-        {opened ? (
+        {opened && active ? (
           <ModuleGame
-            key={opened.manifest.id}
-            initial={opened.initial}
+            key={active.id}
+            initial={active.snapshot}
+            onSave={library.saveProgress}
             gameModule={opened.gameModule}
             appearance={appearance}
             disabled={library.isBusy}
             onRollingChange={setIsRolling}
           />
+        ) : library.isInitializing ? (
+          <p role="status">Checking for a saved game...</p>
         ) : (
-          <section aria-labelledby="startup-picker-title">
-            <h2 id="startup-picker-title">Choose a module</h2>
-            {library.isBusy && <p role="status">Loading modules…</p>}
-            <ModulePicker {...picker} />
-          </section>
+          <GameHome library={library} selection={selection} />
         )}
         <div id="dice-tray" aria-hidden="true" />
       </main>

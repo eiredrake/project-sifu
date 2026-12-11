@@ -4,6 +4,13 @@ import type { Appearance } from './moduleAppearance';
 /** A request the engine sends to the active module. */
 export type EngineRequest =
   | {
+      readonly type: 'formSubmitted';
+      readonly actionId?: string;
+      readonly formId: string;
+      readonly values: Readonly<Record<string, string>>;
+      readonly state: GameState;
+    }
+  | {
       /** Supplies the resolved appearance on activation and when it changes. */
       readonly type: 'appearanceChanged';
       readonly appearance: Appearance;

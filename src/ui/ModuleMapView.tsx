@@ -1,0 +1,98 @@
+import { useId, type ReactElement } from 'react';
+import type { GridMap, ModuleMap } from '../engine/moduleMap';
+import { getMapGeometry } from './mapGeometry';
+
+type MapProps = {
+  readonly map: ModuleMap;
+  readonly disabled?: boolean;
+  readonly onActivate: (id: string) => void;
+};
+
+/**
+ * Displays map artwork and cells in one bounded surface inside a scrollable viewport.
+ * @param props - The map, host disabled state, and stable-cell-ID callback.
+ * @returns An image or grid using the shared surface.
+ */
+export function ModuleMapView({ map, disabled, onActivate }: MapProps): ReactElement {
+  return (
+    <div className="shared-map-viewport" role="region" aria-label={map.name} tabIndex={0}>
+      {map.kind === 'image' ? (
+        <div className="shared-map-surface" data-map-effect={map.effect}>
+          <img src={map.source} alt={map.name} />
+        </div>
+      ) : <MapGrid map={map} disabled={disabled} onActivate={onActivate} />}
+    </div>
+  );
+}
+
+/**
+ * Renders grid art and hit targets in the same SVG coordinate space.
+ * @param props - A validated grid and its activation callback.
+ * @returns A map surface with optional labels and background.
+ */
+function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): ReactElement {
+  const clipId = useId().replaceAll(':', '');
+  const grid = getMapGeometry(map);
+  const surfaceWidth = grid.width + grid.x;
+  return (
+    <div className="shared-map-surface" style={{ minWidth: surfaceWidth }}
+      data-map-effect={map.effect}>
+      <svg viewBox={`0 0 ${surfaceWidth} ${grid.height + grid.y}`} role="group" aria-label={map.name}>
+        <defs>
+          <clipPath id={clipId}><polygon points={grid.points} /></clipPath>
+        </defs>
+        {map.background && (
+          <image href={map.background} x={grid.x} y={grid.y} width={grid.width}
+            height={grid.height} preserveAspectRatio="none" aria-hidden="true" />
+        )}
+        <g className="shared-map-labels" aria-hidden="true">
+          {map.columnLabels?.map((label, column) => (
+            <text key={column} x={grid.x + (column + 0.5) * grid.cellWidth} y={grid.y / 2}>
+              {label}
+            </text>
+          ))}
+          {map.rowLabels?.map((label, row) => (
+            <text key={row} x={grid.x / 2} y={grid.y + row * grid.rowStep + grid.cellHeight / 2}>
+              {label}
+            </text>
+          ))}
+        </g>
+        {grid.cells.map(({ cell, x, y }) => {
+          const unavailable = Boolean(disabled || cell.disabled);
+          const label = [cell.name ?? (cell.text || cell.id), ...(cell.icons ?? []).map((icon) => icon.label)]
+            .join(', ');
+          return (
+            <g key={cell.id} transform={`translate(${x} ${y})`}
+              className="shared-map-cell" role="button" aria-label={label}
+              data-cell-id={cell.id} data-highlighted={cell.highlighted}
+              data-muted={cell.muted} aria-pressed={cell.selected}
+              aria-disabled={unavailable} tabIndex={unavailable ? undefined : 0}
+              onClick={() => { if (!unavailable) onActivate(cell.id); }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                if (!unavailable && !event.repeat) onActivate(cell.id);
+              }}>
+              <polygon className="shared-map-hit" points={grid.points} />
+              <g aria-hidden="true" className="shared-map-content" clipPath={`url(#${clipId})`}>
+                {cell.image && <image href={cell.image} width={grid.cellWidth}
+                  height={grid.cellHeight} preserveAspectRatio="xMidYMid meet" />}
+                {Boolean(cell.text || cell.icons?.length) && (
+                  <foreignObject width={grid.cellWidth} height={grid.cellHeight}>
+                    <div className="shared-map-cell-label">
+                      {cell.text && <span>{cell.text}</span>}
+                      {Boolean(cell.icons?.length) && (
+                        <span>{cell.icons?.map((icon, index) => <span key={index}>{icon.glyph}</span>)}</span>
+                      )}
+                    </div>
+                  </foreignObject>
+                )}
+              </g>
+              <polygon className="shared-map-outline" points={grid.points} />
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
