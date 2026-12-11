@@ -91,6 +91,7 @@ export function GameHome({
 
   if (options) {
     return <GameMenus key={options.id} library={library} disabled={disabled} game={options}
+      onSettingsSaved={onPlay}
       setupStatus={getSetupStatus(options)} headingId={headingId}
       onBack={() => setOptionsId(undefined)} />;
   }

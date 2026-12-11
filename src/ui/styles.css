@@ -304,6 +304,56 @@ a {
   white-space: nowrap;
 }
 
+.live-map-controls {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.live-map-controls [aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.live-map-panel,
+.live-map-game {
+  min-inline-size: 0;
+}
+
+.live-map-layout[data-panel="game"] .live-map-panel,
+.live-map-layout[data-panel="map"] .live-map-game {
+  display: none;
+}
+
+.live-map-panel .shared-map-cell-label > span {
+  max-inline-size: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.live-map-details {
+  overflow-wrap: anywhere;
+}
+
+@media (width < 48rem) {
+  .live-map-pin { display: none; }
+  .live-map-layout:has(.live-map-panel) { touch-action: pan-y pinch-zoom; }
+}
+
+@media (width >= 48rem) {
+  .live-map-layout[data-pinned="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: start;
+  }
+
+  .live-map-layout[data-pinned="true"] :is(.live-map-panel, .live-map-game) {
+    display: block;
+  }
+}
+
 .module-content .narration-action {
   min-height: 0;
   padding: 0;

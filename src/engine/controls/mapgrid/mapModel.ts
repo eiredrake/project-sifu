@@ -11,6 +11,7 @@ export type MapCell = {
   readonly selected?: boolean;
   readonly highlighted?: boolean;
   readonly muted?: boolean;
+  readonly pulse?: boolean;
   readonly disabled?: boolean;
 };
 
@@ -83,7 +84,7 @@ export function isModuleMap(value: unknown): value is ModuleMap {
         (cell.icons !== undefined && (!Array.isArray(cell.icons) ||
           !cell.icons.every((icon: unknown) =>
             isRecord(icon) && isName(icon.glyph) && isName(icon.label)))) ||
-        !['selected', 'highlighted', 'muted', 'disabled'].every((flag) =>
+        !['selected', 'highlighted', 'muted', 'disabled', 'pulse'].every((flag) =>
           cell[flag] === undefined || typeof cell[flag] === 'boolean')) return false;
     ids.add(cell.id);
   }

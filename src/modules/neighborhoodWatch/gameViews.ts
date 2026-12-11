@@ -3,9 +3,14 @@ import type { GameState } from '../../engine/gameState';
 import { locationEdit, locationName } from './locationNames';
 import { locationTypeByRoll } from './locationTypes';
 import type { LocationType } from './locationTypes';
-import { locationIds } from './map';
+import { locationIds, mapLabels } from './map';
 import type { LocationId } from './map';
 import type { NeighborhoodWatchState } from './state';
+
+const locationIcons: Record<LocationType, string> = {
+  Road: '🛣', Alley: '🧱', House: '🏠', Store: '🛒', 'Cemetery / Graveyard': '🪦',
+  'Sewer Entrance': '🚧', Park: '🌳', Garage: '🔧', 'Holy Place': '⛪', 'Parking Lot': '🅿',
+};
 
 /**
  * Validates a name for creation and both rename entry points.
@@ -120,6 +125,18 @@ export const gameViews: GameViews = {
           ...(locations[id] ? { displayName: locationName(session, id), edit: locationEdit(id) } : {}),
         })),
       },
+      ...(state.currentRoomId !== null ? { liveMap: {
+        kind: 'grid' as const, shape: 'square' as const, name: 'Neighborhood map',
+        columns: mapLabels.length, rows: mapLabels.length, columnLabels: mapLabels, rowLabels: mapLabels,
+        cells: locationIds.map((id) => {
+          const type = locations[id];
+          const current = state.currentRoomId === id;
+          return { id, name: type ? locationName(session, id) : `${id}: Unexplored`,
+            muted: !type, disabled: !type, highlighted: current, pulse: current,
+            ...(type ? { text: locationName(session, id),
+              icons: [{ glyph: locationIcons[type], label: type }] } : {}) };
+        }),
+      } } : {}),
       data: { currentLocation: state.currentRoomId, discoveredLocations: locations },
     };
   },

@@ -1,5 +1,6 @@
 import type { GameState } from './gameState';
 import type { ActionableItem } from './actionableItems';
+import type { GridMap } from './controls/mapgrid/mapModel';
 
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
@@ -10,6 +11,7 @@ export type GameView = {
       readonly current: boolean; readonly displayName?: string; readonly edit?: ActionableItem }[];
   };
   readonly data: unknown;
+  readonly liveMap?: GridMap;
 };
 
 /** Optional game-data contract provided by an installed module. */

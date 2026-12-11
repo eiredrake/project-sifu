@@ -234,6 +234,21 @@ export function useModuleLibrary() {
     });
   }
 
+  /** Persists the live map preference for one playthrough. */
+  function setShowMap(gameId: string, showMap: boolean): boolean {
+    try {
+      commit((current) => {
+        const game = current.games.find(({ id }) => id === gameId);
+        if (!game) throw new Error('That game is no longer available.');
+        return replaceGame(current, { ...game, showMap });
+      });
+      return true;
+    } catch (error) {
+      setNotice(describeError(error));
+      return false;
+    }
+  }
+
   /** Submits a view prompt against the latest saved state for the selected game. */
   async function submitViewPrompt(
     game: SavedGame, formId: string, values: Readonly<Record<string, string>>,
@@ -265,7 +280,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt,
+    submitViewPrompt, setShowMap,
   };
 }
 

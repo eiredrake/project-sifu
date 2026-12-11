@@ -8,6 +8,7 @@ export type SavedGame = {
   readonly moduleId: string;
   readonly title: string;
   readonly useCharacterTitle: boolean;
+  readonly showMap?: boolean;
   readonly snapshot: EngineResult;
 };
 
@@ -28,7 +29,8 @@ export function readGames(): GameLibrary {
       !Object.values(parsed.active).every((id) => typeof id === 'string') ||
       !parsed.games.every((game: unknown) => isRecord(game) && typeof game.id === 'string' &&
         typeof game.moduleId === 'string' && typeof game.title === 'string' &&
-        typeof game.useCharacterTitle === 'boolean' && isRecord(game.snapshot))) {
+        typeof game.useCharacterTitle === 'boolean' &&
+        (game.showMap === undefined || typeof game.showMap === 'boolean') && isRecord(game.snapshot))) {
     throw new TypeError('The saved game catalog is invalid.');
   }
   return parsed as GameLibrary;

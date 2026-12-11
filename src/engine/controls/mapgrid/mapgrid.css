@@ -67,6 +67,21 @@
   opacity: 0.55;
 }
 
+.shared-map-cell[data-muted="true"]:not([data-highlighted="true"]) .shared-map-hit {
+  fill: var(--muted);
+  fill-opacity: 0.15;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shared-map-cell[data-pulse="true"] .shared-map-hit {
+    animation: map-current-pulse 2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes map-current-pulse {
+  to { fill-opacity: 0.42; }
+}
+
 .shared-map-cell[aria-pressed="true"] .shared-map-outline {
   stroke: var(--accent);
   stroke-width: 2.5;

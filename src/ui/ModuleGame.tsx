@@ -12,6 +12,7 @@ import { performAction, selectAction, submitForm } from '../engine/session';
 import { NarrationItem } from './NarrationItem';
 import { EditButton } from './EditButton';
 import { TextPrompt } from './TextPrompt';
+import { LiveMapLayout } from './LiveMapLayout';
 import type { ActionableItem } from '../engine/actionableItems';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
@@ -56,6 +57,7 @@ type PlayState = {
 };
 
 type ModuleGameProps = {
+  readonly showMap: boolean;
   readonly initial: EngineResult;
   readonly onSave: (snapshot: EngineResult) => void;
   readonly gameModule: GameModule;
@@ -105,7 +107,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, gameModule, appearance, preferences, disabled, onRollingChange,
+  initial, onSave, gameModule, appearance, preferences, disabled, onRollingChange, showMap,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -256,25 +258,36 @@ export function ModuleGame({
     ? rollPrompt?.label ?? `Roll ${pending.diceExpression}`
     : rollOffer?.label;
   const areControlsDisabled = disabled || isRolling;
+  const liveView = useMemo(() => {
+    try {
+      return showMap && state.currentRoomId !== null ? gameModule.gameViews?.map(state) : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [showMap, state, gameModule]);
+
+  /** Requests the module prompt from either location edit control. */
+  function openEdit(itemId: string): void {
+    try {
+      const result = performAction(state, itemId, 'edit', gameModule);
+      const event = result.events.find((event) => event.type === 'formRequested');
+      if (event?.form.presentation === 'prompt') {
+        setPromptError('');
+        setPrompt(event.form);
+      }
+    } catch (error) {
+      setPlayError(error instanceof Error ? error.message : 'Could not open the editor.');
+    }
+  }
   return (
     <div data-dice-visible={isRolling || settledFaces !== null}>
+      <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit}>
       <section className="module-content" style={contentStyle} aria-label="Location Description" aria-live="polite">
         {narration.flatMap(({ text, actionableItems }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
           <p className="module-text" key={`${index}:${paragraphIndex}`}>
             {renderNarrationParagraph(paragraph, actionableItems ?? [], (item) =>
               item.directEdit ? <EditButton key={item.id} label={item.phrase} disabled={areControlsDisabled}
-                onClick={() => {
-                  try {
-                    const result = performAction(state, item.id, 'edit', gameModule);
-                    const event = result.events.find((event) => event.type === 'formRequested');
-                    if (event?.form.presentation === 'prompt') {
-                      setPromptError('');
-                      setPrompt(event.form);
-                    }
-                  } catch (error) {
-                    setPlayError(error instanceof Error ? error.message : 'Could not open the editor.');
-                  }
-                }} /> : <NarrationItem key={item.id} item={item} disabled={areControlsDisabled}
+                onClick={() => openEdit(item.id)} /> : <NarrationItem key={item.id} item={item} disabled={areControlsDisabled}
                 onSelect={(id, action) => {
                   try {
                     applyResult(performAction(state, id, action, gameModule));
@@ -284,18 +297,6 @@ export function ModuleGame({
                 }} />)}
           </p>))}
       </section>
-      {prompt && <TextPrompt form={prompt} error={promptError} disabled={areControlsDisabled}
-        onCancel={() => setPrompt(undefined)} onSave={(data) => {
-          try {
-            const result = submitForm(state, prompt.id, Object.fromEntries(
-              [...data].map(([key, value]) => [key, String(value)]),
-            ), gameModule);
-            onSave({ ...initial, state: result.state });
-            setPrompt(undefined);
-          } catch (error) {
-            setPromptError(error instanceof Error ? error.message : 'Could not save the edit.');
-          }
-        }} />}
       <section className="module-content scene-log" aria-label="Scene Log" role="log"
         hidden={sceneLog.length === 0}>
         {sceneLog.length > 0 && <h2>Scene Log</h2>}
@@ -377,6 +378,19 @@ export function ModuleGame({
           <button type="submit" disabled={areControlsDisabled}>Submit roll</button>
         </form>
       )}
+      </LiveMapLayout>
+      {prompt && <TextPrompt form={prompt} error={promptError} disabled={areControlsDisabled}
+        onCancel={() => setPrompt(undefined)} onSave={(data) => {
+          try {
+            const result = submitForm(state, prompt.id, Object.fromEntries(
+              [...data].map(([key, value]) => [key, String(value)]),
+            ), gameModule);
+            onSave({ ...initial, state: result.state });
+            setPrompt(undefined);
+          } catch (error) {
+            setPromptError(error instanceof Error ? error.message : 'Could not save the edit.');
+          }
+        }} />}
     </div>
   );
 }

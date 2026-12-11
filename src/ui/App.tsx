@@ -33,6 +33,7 @@ export function App(): ReactElement {
           <ModuleGame
             key={active.id}
             initial={active.snapshot}
+            showMap={active.showMap ?? false}
             onSave={library.saveProgress}
             gameModule={opened.gameModule}
             appearance={appearance}

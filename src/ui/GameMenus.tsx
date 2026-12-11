@@ -11,13 +11,14 @@ import { MenuIcon } from './MenuIcon';
 import { loadModule } from './moduleStorage';
 import type { ModuleLibrary } from './useModuleLibrary';
 
-type Page = 'game' | 'character' | 'map' | 'rename' | 'delete';
+type Page = 'game' | 'character' | 'map' | 'rename' | 'delete' | 'settings';
 type GameMenusProps = {
   readonly library: ModuleLibrary;
   readonly disabled: boolean;
   readonly game: SavedGame;
   readonly setupStatus: string | null;
   readonly onBack: () => void;
+  readonly onSettingsSaved?: () => void;
   readonly headingId?: string;
 };
 
@@ -26,10 +27,11 @@ export const gameSystemsTitle = 'Available Game Systems';
 const labels: Record<Page, string> = {
   game: 'Game',
   character: 'View Character', map: 'View Map', rename: 'Rename Game', delete: 'Delete Game',
+  settings: 'Game Settings',
 };
 const previous: Partial<Record<Page, Page>> = {
   character: 'game',
-  map: 'game', rename: 'game', delete: 'game',
+  map: 'game', rename: 'game', delete: 'game', settings: 'game',
 };
 
 /**
@@ -54,7 +56,7 @@ function download(name: string, data: unknown): void {
  * @returns The current menu panel.
  */
 export function GameMenus({
-  library, disabled, game, setupStatus, onBack, headingId,
+  library, disabled, game, setupStatus, onBack, headingId, onSettingsSaved,
 }: GameMenusProps): ReactElement {
   const [page, setPage] = useState<Page>('game');
   const [views, setViews] = useState<GameViews>();
@@ -113,6 +115,7 @@ export function GameMenus({
           <>
             <button type="button" onClick={() => setPage('character')}>View Character</button>
             <button type="button" onClick={() => setPage('map')}>View Map</button>
+            <button type="button" onClick={() => setPage('settings')}>Game Settings</button>
             <button type="button" onClick={() => setPage('rename')}>Rename Game</button>
             <button type="button" onClick={() => setPage('delete')}>Delete Game</button>
             <button type="button" onClick={() => download('game.json', exportGame(game))}>
@@ -120,6 +123,13 @@ export function GameMenus({
             </button>
           </>
         )}
+        {page === 'settings' && <label>
+          <input type="checkbox" checked={game.showMap ?? false} disabled={disabled}
+            onChange={(event) => {
+              if (library.setShowMap(game.id, event.currentTarget.checked)) onSettingsSaved?.();
+            }} />
+          Show Map
+        </label>}
         {page === 'rename' && game && (
           <form className="module-list" onSubmit={(event) => {
             event.preventDefault();

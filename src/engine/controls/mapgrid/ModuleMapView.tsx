@@ -1,5 +1,5 @@
 import './mapgrid.css';
-import { useId, type ReactElement } from 'react';
+import { useId, useRef, type ReactElement } from 'react';
 import type { GridMap, ModuleMap } from './mapModel';
 import { getMapGeometry } from './mapGeometry';
 
@@ -33,6 +33,7 @@ export function ModuleMapView({ map, disabled, onActivate }: MapProps): ReactEle
  */
 function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): ReactElement {
   const clipId = useId().replaceAll(':', '');
+  const tap = useRef<{ pointerId: number; cellId: string; x: number; y: number } | null>(null);
   const grid = getMapGeometry(map);
   const surfaceWidth = grid.width + grid.x;
   return (
@@ -66,9 +67,27 @@ function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): Re
             <g key={cell.id} transform={`translate(${x} ${y})`}
               className="shared-map-cell" role="button" aria-label={label}
               data-cell-id={cell.id} data-highlighted={cell.highlighted}
-              data-muted={cell.muted} aria-pressed={cell.selected}
+              data-muted={cell.muted} data-pulse={cell.pulse} aria-pressed={cell.selected}
               aria-disabled={unavailable} tabIndex={unavailable ? undefined : 0}
-              onClick={() => { if (!unavailable) onActivate(cell.id); }}
+              onPointerDown={(event) => {
+                if (event.pointerType === 'touch' && event.isPrimary && !unavailable) {
+                  tap.current = { pointerId: event.pointerId, cellId: cell.id,
+                    x: event.clientX, y: event.clientY };
+                }
+              }}
+              onPointerCancel={() => { tap.current = null; }}
+              onPointerUp={(event) => {
+                const start = tap.current;
+                tap.current = null;
+                if (!unavailable && start?.pointerId === event.pointerId && start.cellId === cell.id &&
+                    Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10) {
+                  onActivate(cell.id);
+                }
+              }}
+              onClick={(event) => {
+                if (!unavailable && !(event.nativeEvent instanceof PointerEvent &&
+                    event.nativeEvent.pointerType === 'touch')) onActivate(cell.id);
+              }}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
@@ -82,7 +101,7 @@ function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): Re
                   <foreignObject width={grid.cellWidth} height={grid.cellHeight}>
                     <div className="shared-map-cell-label">
                       {cell.text && <span>{cell.text}</span>}
-                      {Boolean(cell.icons?.length) && (
+                      {!cell.image && Boolean(cell.icons?.length) && (
                         <span>{cell.icons?.map((icon, index) => <span key={index}>{icon.glyph}</span>)}</span>
                       )}
                     </div>
