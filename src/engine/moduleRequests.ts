@@ -1,4 +1,4 @@
-import type { ModuleMap } from './moduleMap';
+import type { ModuleMap } from './controls/mapgrid/mapModel';
 import type { ModuleForm } from './moduleForm';
 import type { TextRegion } from './screenRegions';
 import type { EnterRoomCommand } from './commands';
@@ -38,6 +38,7 @@ export type ModuleRequest =
   | {
       /** Offers a button the player can select to start a roll. */
       readonly type: 'requestRoll';
+      readonly allowManual?: boolean;
 
       /** The module-defined ID returned with the roll result. */
       readonly actionId: string;

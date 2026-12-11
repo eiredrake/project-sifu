@@ -239,6 +239,11 @@ a {
   gap: 0.5rem;
 }
 
+.map-action-controls {
+  justify-content: flex-end;
+  max-inline-size: 56rem;
+}
+
 .roll-controls label {
   display: flex;
   flex-wrap: wrap;
@@ -368,102 +373,6 @@ main:has([data-dice-visible="true"]) #dice-tray {
   border-color: var(--accent);
 }
 
-.shared-map-viewport {
-  max-inline-size: 100%;
-  margin-block: 1rem;
-  overflow: auto;
-}
-
-.shared-map-surface {
-  position: relative;
-  isolation: isolate;
-  inline-size: 100%;
-  max-inline-size: 56rem;
-}
-
-/* Keep future visual effects inside the map and leave the hit targets usable. */
-.shared-map-surface::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.shared-map-surface > :is(svg, img) {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-}
-
-.shared-map-labels {
-  fill: var(--text);
-  font-size: 0.75rem;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-
-.shared-map-cell {
-  -webkit-tap-highlight-color: transparent;
-  pointer-events: none;
-  outline: none;
-}
-
-.shared-map-hit {
-  fill: transparent;
-  pointer-events: all;
-  cursor: pointer;
-}
-
-.shared-map-cell[aria-disabled="true"] .shared-map-hit {
-  cursor: default;
-}
-
-.shared-map-outline {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 0.75;
-}
-
-.shared-map-cell[data-highlighted="true"] .shared-map-hit,
-.shared-map-cell[aria-disabled="false"]:active .shared-map-hit {
-  fill: var(--accent);
-  fill-opacity: 0.28;
-}
-
-.shared-map-cell[data-muted="true"] .shared-map-content {
-  opacity: 0.55;
-}
-
-.shared-map-cell[aria-pressed="true"] .shared-map-outline {
-  stroke: var(--accent);
-  stroke-width: 2.5;
-}
-
-.shared-map-cell:focus-visible .shared-map-outline {
-  stroke: var(--focus-ring);
-  stroke-width: 3;
-}
-
-.shared-map-cell-label {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  block-size: 100%;
-  padding-inline: 0.35rem;
-  color: var(--text);
-  font-size: 0.65rem;
-  line-height: 1.1;
-  overflow: hidden;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.shared-map-cell-label > span {
-  background: var(--surface);
-  border-radius: 0.15rem;
-  padding-inline: 0.1rem;
-}
-
 .module-form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -474,6 +383,10 @@ main:has([data-dice-visible="true"]) #dice-tray {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.module-form-actions button[type="submit"] {
+  margin-inline-start: auto;
 }
 
 .module-form-actions svg {

@@ -4,7 +4,7 @@ import type { EngineRequest } from './engineRequests';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
 
-type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'actionSelected' | 'formSubmitted' }>;
+type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'sessionRestored' | 'actionSelected' | 'formSubmitted' }>;
 
 /**
  * Handles startup and action instructions, including room transitions in request order.
@@ -36,6 +36,17 @@ export function startSession(gameModule: GameModule): EngineResult {
     type: 'sessionStarted',
     state: { currentRoomId: null, pendingRoll: null },
   });
+}
+
+/**
+ * Lets a module refresh controls for a persisted session, including older saves.
+ * @param snapshot - The saved state and presentation.
+ * @param gameModule - The module being resumed.
+ * @returns The existing snapshot or the refreshed module response.
+ */
+export function restoreSession(snapshot: EngineResult, gameModule: GameModule): EngineResult {
+  const result = runSessionRequest(gameModule, { type: 'sessionRestored', state: snapshot.state });
+  return result.events.length === 0 && result.state === snapshot.state ? snapshot : result;
 }
 
 /**

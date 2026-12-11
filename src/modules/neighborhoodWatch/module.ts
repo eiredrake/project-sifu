@@ -1,7 +1,7 @@
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
 import { gameViews, validateName } from './gameViews';
-import { locationIds } from './map';
+import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
 import { createInitialState, type NeighborhoodWatchState } from './state';
 
@@ -32,6 +32,50 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
       ],
     },
   };
+}
+
+/**
+ * Presents the starting grid and the actions available before confirmation.
+ * @param selected - The selected coordinate, when the player has one.
+ * @returns The map, setup prompt, and available actions.
+ */
+function startingPicker(selected?: LocationId): readonly ModuleRequest[] {
+  return [
+    {
+      type: 'showText', target: 'narration', format: 'plain', display: 'replace',
+      text: selected ? 'Current region: ' + selected : 'Where do you want to start?',
+    },
+    {
+      type: 'requestMap',
+      map: {
+        name: 'Starting location map', kind: 'grid', shape: 'square',
+        columns: mapLabels.length, rows: mapLabels.length,
+        rowLabels: mapLabels, columnLabels: mapLabels,
+        cells: locationIds.map((id) => ({
+          id, name: id, selected: id === selected, highlighted: id === selected,
+          ...(id === selected ? { text: id } : {}),
+        })),
+      },
+    },
+    { type: 'requestRoll', actionId: 'random-start', label: 'Random Start',
+      diceExpression: '2d10', mode: 'optional', allowManual: false },
+    ...(selected ? [{ type: 'offerAction' as const, actionId: 'begin', label: 'Begin' }] : []),
+  ];
+}
+
+/**
+ * Saves a proposed starting cell and redisplays setup.
+ * @param session - The current Neighborhood Watch state.
+ * @param selectedStartId - A valid column-first coordinate.
+ * @returns The persisted selection and refreshed picker.
+ */
+function selectStart(
+  session: NeighborhoodWatchState, selectedStartId: LocationId,
+): readonly ModuleRequest[] {
+  return [
+    { type: 'replaceModuleState', moduleState: { ...session, selectedStartId } },
+    ...startingPicker(selectedStartId),
+  ];
 }
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
@@ -69,6 +113,22 @@ export const neighborhoodWatchModule: GameModule = {
       ];
     }
 
+    if (request.type === 'sessionRestored') {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session?.isCharacterCreated) return [];
+      return request.state.currentRoomId === null
+        ? startingPicker(session.selectedStartId)
+        : [];
+    }
+
+    if (request.type === 'rollCompleted' && request.actionId === 'random-start') {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session?.isCharacterCreated || request.state.currentRoomId !== null) return [];
+      const [column, row] = request.faces.map((face) => mapLabels[face - 1]);
+      if (!column || !row) throw new RangeError('Random Start needs a column and row from 1 to 10.');
+      return selectStart(session, `${column}${row}`);
+    }
+
     if (request.type === 'actionSelected' || request.type === 'formSubmitted') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) {
@@ -79,8 +139,19 @@ export const neighborhoodWatchModule: GameModule = {
         if (!session.isCharacterCreated) {
           return [];
         }
-        if (request.actionId === 'choose-start' && request.state.currentRoomId === null) {
-          return [{ type: 'enterRoom', roomId: session.currentLocationId }];
+        if (request.state.currentRoomId === null) {
+          const { selectedStartId } = session;
+          if (request.actionId === 'begin' && selectedStartId) {
+            return [
+              { type: 'replaceModuleState', moduleState: {
+                ...session, selectedStartId: undefined, currentLocationId: selectedStartId,
+              } },
+              { type: 'requestMap', map: null },
+              { type: 'enterRoom', roomId: selectedStartId },
+            ];
+          }
+          const coordinate = locationIds.find((id) => id === request.actionId);
+          return coordinate ? selectStart(session, coordinate) : [];
         }
         return request.actionId === renameAction.actionId && request.state.currentRoomId !== null
           ? [characterForm(session, true)] : [];
@@ -99,11 +170,7 @@ export const neighborhoodWatchModule: GameModule = {
           type: 'replaceModuleState',
           moduleState: { ...session, isCharacterCreated: true, character: { ...session.character, name } },
         },
-        ...(isCreating ? [{
-          type: 'offerAction' as const,
-          actionId: 'choose-start',
-          label: 'Choose starting location: AA',
-        }] : [renameAction]),
+        ...(isCreating ? startingPicker() : []),
       ];
     }
 
@@ -128,7 +195,6 @@ export const neighborhoodWatchModule: GameModule = {
           format: 'plain',
           display: 'append',
         },
-        ...(nextSession.isCharacterCreated ? [renameAction] : []),
       ];
     }
         
@@ -146,9 +212,7 @@ export const neighborhoodWatchModule: GameModule = {
       throw new Error('Neighborhood Watch location data is invalid.');
     }
 
-    if (Object.hasOwn(discoveredLocations, request.roomId)) {
-      return [];
-    }
+    if (Object.hasOwn(discoveredLocations, request.roomId)) return [];
 
     return [{
       type: 'requestRoll',

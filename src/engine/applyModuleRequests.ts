@@ -1,6 +1,6 @@
 import type { EngineEvent } from './engineEvents';
 import type { GameState } from './gameState';
-import { isModuleMap } from './moduleMap';
+import { isModuleMap } from './controls/mapgrid/mapModel';
 import type { ModuleRequest } from './moduleRequests';
 
 /** A transition in the shared game engine. */
@@ -41,7 +41,10 @@ export function applyModuleRequests(
       case 'requestRoll': {
         const { actionId, label, diceExpression, mode } = request;
         if (mode === 'optional') {
-          events.push({ type: 'rollOffered', actionId, label, diceExpression });
+          events.push({
+            type: 'rollOffered', actionId, label, diceExpression,
+            ...(request.allowManual === undefined ? {} : { allowManual: request.allowManual }),
+          });
         } else if (mode === 'required') {
           if (state.pendingRoll !== null) {
             throw new Error('Finish the pending roll before starting another.');

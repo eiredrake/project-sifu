@@ -1,5 +1,5 @@
 import type { EngineResult } from '../engine/applyModuleRequests';
-import { isModuleMap } from '../engine/moduleMap';
+import { isModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { GameModule } from '../engine/gameModule';
 
 export type SavedGame = {
@@ -131,7 +131,7 @@ function validEvent(event: unknown): boolean {
       return typeof event.roomId === 'string';
     case 'textOutput':
       return typeof event.text === 'string' &&
-        ['narration', 'dicePrompt', 'questLog', 'gameLog'].includes(String(event.target)) &&
+        ['narration', 'status', 'dicePrompt', 'questLog', 'gameLog'].includes(String(event.target)) &&
         (event.format === 'plain' || event.format === 'markdown') &&
         (event.display === 'append' || event.display === 'replace');
     case 'mapRequested':
@@ -151,7 +151,8 @@ function validEvent(event: unknown): boolean {
     case 'rollRequested':
       return typeof event.diceExpression === 'string' &&
         (event.label === null || typeof event.label === 'string') &&
-        (event.type === 'rollRequested' || typeof event.actionId === 'string');
+        (event.type === 'rollRequested' || (typeof event.actionId === 'string' &&
+          (event.allowManual === undefined || typeof event.allowManual === 'boolean')));
     default:
       return false;
   }

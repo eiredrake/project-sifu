@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { isModuleMap, type GridMap } from './moduleMap';
-import type { GameModule } from './gameModule';
-import { selectAction, startSession } from './session';
+import { isModuleMap, type GridMap } from './mapModel';
+import type { GameModule } from '../../gameModule';
+import { selectAction, startSession } from '../../session';
 
 const map: GridMap = {
   kind: 'grid', shape: 'hex', name: 'Neighborhood', columns: 2, rows: 1,

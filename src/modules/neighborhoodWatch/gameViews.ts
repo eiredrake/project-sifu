@@ -53,8 +53,13 @@ function readState(state: GameState): NeighborhoodWatchState {
       !Object.entries(session.discoveredLocations).every(([room, type]) =>
         rooms.includes(room) && allowedTypes.includes(type)) ||
       (state.currentRoomId !== null && state.currentRoomId !== session.currentLocationId) ||
+      (session.selectedStartId !== undefined && (!rooms.includes(session.selectedStartId) ||
+        !session.isCharacterCreated || state.currentRoomId !== null)) ||
       (!session.isCharacterCreated && (state.currentRoomId !== null || state.pendingRoll !== null)) ||
-      (state.pendingRoll !== null && (state.currentRoomId === null ||
+      (state.currentRoomId === null && Object.keys(session.discoveredLocations).length > 0) ||
+      (state.pendingRoll !== null && (state.currentRoomId === null
+        ? state.pendingRoll.actionId !== 'random-start' || state.pendingRoll.diceExpression !== '2d10'
+        :
         state.pendingRoll.actionId !== 'discover-location' ||
         state.pendingRoll.diceExpression !== '1d10' ||
         Object.hasOwn(session.discoveredLocations, state.currentRoomId)))) {

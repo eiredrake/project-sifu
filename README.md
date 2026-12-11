@@ -95,7 +95,8 @@ this site. Install only packages you trust.
 
 A new game opens a character form with a generated name and fixed starting
 stats. Edit the name and select **Create Character**, then choose the starting location.
-AA is currently the only available choice. After the first location roll,
+Select a square on the A-J grid or roll 2d10 with **Random Start**. Select
+**Begin** to confirm the coordinate and enter that location. After the first location roll,
 **Rename Character** lets you change the name during play.
 
 ## Game library

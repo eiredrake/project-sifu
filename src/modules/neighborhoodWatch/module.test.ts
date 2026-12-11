@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { enterRoom } from '../../engine/enterRoom';
-import { selectAction, startSession, submitForm } from '../../engine/session';
+import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { startRoll } from '../../engine/startRoll';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule } from './module';
 import { createNeighborhoodWatchSession } from './state';
@@ -44,7 +45,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
       character: { name: 'Riley Chen', fields: { health: 10, power: 1, sanity: 10, unspentPoints: 10 } },
     });
     expect(created.events).toContainEqual(expect.objectContaining({
-      type: 'actionOffered', actionId: 'choose-start',
+      type: 'rollOffered', actionId: 'random-start',
     }));
     expect(random).toHaveBeenCalledTimes(1);
   } finally {
@@ -55,9 +56,9 @@ test('creates one default name and keeps the draft when the name is rejected', (
 test('renames a character during play without changing stats, inventory, or discoveries', () => {
   const opened = startSession(neighborhoodWatchModule);
   const created = submitForm(opened.state, 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
-  const entered = selectAction(created.state, 'choose-start', neighborhoodWatchModule);
+  const entered = selectAction(selectAction(created.state, 'AA', neighborhoodWatchModule).state, 'begin', neighborhoodWatchModule);
   const played = submitRoll(entered.state, [4], neighborhoodWatchModule);
-  expect(played.events).toContainEqual(expect.objectContaining({
+  expect(played.events).not.toContainEqual(expect.objectContaining({
     type: 'actionOffered', actionId: 'rename-character',
   }));
   const rename = selectAction(played.state, 'rename-character', neighborhoodWatchModule);
@@ -75,4 +76,45 @@ test('renames a character during play without changing stats, inventory, or disc
   };
   expected.moduleState.character.name = 'Rowan';
   expect(renamed.state).toEqual(expected);
+});
+
+test('keeps starting selections provisional and enters the confirmed room exactly once', () => {
+  const module = neighborhoodWatchModule;
+  const started = startSession(module);
+  const created = submitForm(started.state, 'create-character', { name: 'Riley' }, module);
+  expect(created.state.currentRoomId).toBeNull();
+  expect(created.events.find((event) => event.type === 'mapRequested')?.map)
+    .toMatchObject({ columns: 10, rows: 10, shape: 'square' });
+  expect(selectAction(created.state, 'begin', module).state).toBe(created.state);
+  const legacy = restoreSession({ state: created.state, events: [
+    { type: 'actionOffered', actionId: 'choose-start', label: 'Choose starting location: AA' },
+  ] }, module);
+  expect(legacy.events.some((event) => event.type === 'mapRequested')).toBe(true);
+
+  const manual = selectAction(created.state, 'CF', module);
+  expect(manual.state.moduleState).toMatchObject({ selectedStartId: 'CF', discoveredLocations: {} });
+  const offer = manual.events.find((event) => event.type === 'rollOffered');
+  if (!offer) throw new Error('Random Start should be offered.');
+  expect(offer).toMatchObject({ label: 'Random Start', diceExpression: '2d10', allowManual: false });
+  const pending = startRoll(manual.state, offer);
+  const random = submitRoll(pending, [2, 10], module);
+  expect(random.state.moduleState).toMatchObject({ selectedStartId: 'BJ', discoveredLocations: {} });
+  expect(random.state.currentRoomId).toBeNull();
+
+  const restored = restoreSession(JSON.parse(JSON.stringify(random)), module);
+  const map = restored.events.find((event) => event.type === 'mapRequested')?.map;
+  expect(map?.kind === 'grid' && map.cells.find((cell) => cell.selected)?.id).toBe('BJ');
+  const entered = selectAction(restored.state, 'begin', module);
+  expect(entered.events.filter((event) => event.type === 'roomEntered')).toEqual([
+    { type: 'roomEntered', roomId: 'BJ' },
+  ]);
+  expect(entered.state).toMatchObject({
+    currentRoomId: 'BJ',
+    pendingRoll: { actionId: 'discover-location', diceExpression: '1d10' },
+    moduleState: { currentLocationId: 'BJ', discoveredLocations: {} },
+  });
+  expect(() => selectAction(entered.state, 'begin', module)).toThrow('Finish the pending roll');
+  const played = submitRoll(entered.state, [4], module);
+  expect(selectAction(played.state, 'begin', module).events).toEqual([]);
+  expect(restoreSession(played, module)).toBe(played);
 });

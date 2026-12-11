@@ -1,4 +1,4 @@
-import type { GridMap } from '../engine/moduleMap';
+import type { GridMap } from './mapModel';
 
 const cellWidth = 52;
 const axisSize = 28;

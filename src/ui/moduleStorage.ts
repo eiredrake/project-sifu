@@ -155,22 +155,21 @@ export async function seedModules(values: readonly unknown[]): Promise<void> {
   const root = await openModulesDirectory();
   await navigator.locks.request(moduleLock, async () => {
     const seedVersion = await hasFile(root, seedMarker) ? await readText(root, seedMarker) : '';
-    if (seedVersion === '6') {
-      return;
-    }
-
     if (seedVersion === '1') {
       await retireLegacyDemo(root);
-    } else if (!['2', '3', '4', '5'].includes(seedVersion)) {
+    } else if (!['2', '3', '4', '5', '6', '7'].includes(seedVersion)) {
       for (const value of values) {
         await writePackage(root, parsePackage(value));
       }
     }
     const starter = values.map(parsePackage).find(({ manifest }) => manifest.id === defaultModuleId);
+    // The install marker does not prove the bundled package on disk is current.
     if (starter) {
       await upgradeNeighborhoodWatch(root, starter);
     }
-    await writeText(root, seedMarker, '6');
+    if (seedVersion !== '7') {
+      await writeText(root, seedMarker, '7');
+    }
   });
 }
 
@@ -203,7 +202,8 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0'].includes(manifest.version)) {
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'].includes(manifest.version) ||
+        starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
     }
     expectedHash = manifest.version === '1.0.0'
@@ -212,7 +212,11 @@ async function upgradeNeighborhoodWatch(
         ? '378475f90e37e3c7bd8359489790ace9c299d66e119078ae9c6ab91936f6062b'
         : manifest.version === '1.2.0'
           ? '16cf18c5e124357b490e401be7038e5dd3a373a83ec6792ddaeb1faa08451378'
-          : '3c46c40424ff1ea068ee99ea4222c703f788ee80a21f5d2188f3262406cd0b2f';
+          : manifest.version === '1.3.0'
+            ? '3c46c40424ff1ea068ee99ea4222c703f788ee80a21f5d2188f3262406cd0b2f'
+            : manifest.version === '1.4.0'
+              ? '7bed8cf5ba7417fa83b9cfa18a3709409cae26706cecc7fced6659db50dc7f36'
+              : '8ec2c13bf916ca9cf9c724d1d580d1051dd8fc8764aee2fbf48ce73779efd1d6';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

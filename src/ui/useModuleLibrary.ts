@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { starterPackages } from 'virtual:sifu-starter-packages';
 import type { EngineResult } from '../engine/applyModuleRequests';
-import { startSession } from '../engine/session';
+import { restoreSession, startSession } from '../engine/session';
 import {
   importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
   type GameLibrary, type SavedGame,
@@ -58,7 +58,15 @@ export function useModuleLibrary() {
         if (game) {
           const loaded = await loadModule(target);
           validateSnapshot(game.snapshot, loaded.gameModule);
-          if (isCurrent) setOpened({ ...loaded, gameId: game.id });
+          if (isCurrent) {
+            const snapshot = restoreSession(game.snapshot, loaded.gameModule);
+            if (snapshot !== game.snapshot) {
+              const updated = replaceGame(readGames(), { ...game, snapshot });
+              writeGames(updated);
+              setSaved(updated);
+            }
+            setOpened({ ...loaded, gameId: game.id });
+          }
         }
       } catch (error) {
         if (isCurrent) setNotice(`Could not open the saved game library. ${describeError(error)}`);
@@ -143,7 +151,9 @@ export function useModuleLibrary() {
         if (!game) throw new Error('That game is no longer available.');
         validateSnapshot(game.snapshot, loaded.gameModule);
         return {
-          games: existing ? current.games : [...current.games, game],
+          games: existing ? replaceGame(current, {
+            ...game, snapshot: restoreSession(game.snapshot, loaded.gameModule),
+          }).games : [...current.games, game],
           active: { ...current.active, [moduleId]: nextId },
         };
       });

@@ -13,6 +13,7 @@ type StartingStats = {
 /** The player's location, character sheet, and supplies in Neighborhood Watch. */
 export type NeighborhoodWatchState = {
   readonly currentLocationId: LocationId;
+  readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
   readonly inventory: CharacterInventory;

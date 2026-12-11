@@ -42,7 +42,7 @@ export type EngineRequest =
     }
     | {
       /** Asks the active module how a new game begins. */
-      readonly type: 'sessionStarted';
+      readonly type: 'sessionStarted' | 'sessionRestored';
       readonly state: GameState;
     }
   | {

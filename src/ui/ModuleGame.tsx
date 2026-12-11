@@ -4,12 +4,12 @@ import type { EngineEvent } from '../engine/engineEvents';
 import type { GameModule } from '../engine/gameModule';
 import type { GameState } from '../engine/gameState';
 import { getModuleColors, type Appearance } from '../engine/moduleAppearance';
-import type { ModuleMap } from '../engine/moduleMap';
+import type { ModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { ModuleForm } from '../engine/moduleForm';
 import { selectAction, submitForm } from '../engine/session';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
-import { ModuleMapView } from './ModuleMapView';
+import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
 import { rollOnScreen } from './rollOnScreen';
 
@@ -207,12 +207,11 @@ export function ModuleGame({
   const areControlsDisabled = disabled || isRolling;
   return (
     <div data-dice-visible={isRolling || settledFaces !== null}>
-      <p>Current room: {state.currentRoomId ?? 'No room yet'}</p>
       <section className="module-content" style={contentStyle} aria-label="Narration" aria-live="polite">
         {narration.map((message, index) => <p key={index}>{message}</p>)}
       </section>
 
-      {map && <ModuleMapView map={map} disabled={areControlsDisabled || Boolean(pending || form)}
+      {map && <MapGrid map={map} disabled={areControlsDisabled || Boolean(pending || form)}
         onActivate={handleAction} />}
       {settledFaces !== null && (
         <output className="dice-result">Rolled {settledFaces.join(', ')}</output>
@@ -224,9 +223,32 @@ export function ModuleGame({
             : undefined}
           onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
-      {!form && !pending && actions.length > 0 && (
-        <div className="roll-controls">
-          {actions.map(({ actionId, label }) => (
+      {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (
+        <div className={map ? 'roll-controls map-action-controls' : 'roll-controls'}>
+          {rollLabel && !isManual && (
+            <>
+              <button
+                type="button"
+                disabled={areControlsDisabled}
+                onClick={() => void handleAnimatedRoll()}
+              >{rollLabel}</button>
+              {rollOffer?.allowManual !== false && (
+                <button type="button" disabled={areControlsDisabled} onClick={() => {
+                  if (!pending && rollOffer) {
+                    try {
+                      onSave({ ...initial, state: startRoll(state, rollOffer) });
+                    } catch (error) {
+                      setPlayError(error instanceof Error ? error.message : 'Could not save the roll.');
+                      return;
+                    }
+                  }
+                  setPlayError('');
+                  setIsManual(true);
+                }}>Enter manual result</button>
+              )}
+            </>
+          )}
+          {!pending && actions.map(({ actionId, label }) => (
             <button
               key={actionId}
               type="button"
@@ -234,27 +256,6 @@ export function ModuleGame({
               onClick={() => handleAction(actionId)}
             >{label}</button>
           ))}
-        </div>
-      )}
-      {!form && rollLabel && !isManual && (
-        <div className="roll-controls">
-          <button
-            type="button"
-            disabled={areControlsDisabled}
-            onClick={() => void handleAnimatedRoll()}
-          >{rollLabel}</button>
-          <button type="button" disabled={areControlsDisabled} onClick={() => {
-            if (!pending && rollOffer) {
-              try {
-                onSave({ ...initial, state: startRoll(state, rollOffer) });
-              } catch (error) {
-                setPlayError(error instanceof Error ? error.message : 'Could not save the roll.');
-                return;
-              }
-            }
-            setPlayError('');
-            setIsManual(true);
-          }}>Enter manual result</button>
         </div>
       )}
       {playError && <p role="alert">{playError}</p>}

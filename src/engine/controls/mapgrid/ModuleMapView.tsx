@@ -1,5 +1,6 @@
+import './mapgrid.css';
 import { useId, type ReactElement } from 'react';
-import type { GridMap, ModuleMap } from '../engine/moduleMap';
+import type { GridMap, ModuleMap } from './mapModel';
 import { getMapGeometry } from './mapGeometry';
 
 type MapProps = {
@@ -35,7 +36,7 @@ function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): Re
   const grid = getMapGeometry(map);
   const surfaceWidth = grid.width + grid.x;
   return (
-    <div className="shared-map-surface" style={{ minWidth: surfaceWidth }}
+    <div className="shared-map-surface" style={{ width: '100%' }}
       data-map-effect={map.effect}>
       <svg viewBox={`0 0 ${surfaceWidth} ${grid.height + grid.y}`} role="group" aria-label={map.name}>
         <defs>

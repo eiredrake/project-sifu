@@ -1,4 +1,4 @@
-import type { ModuleMap } from './moduleMap';
+import type { ModuleMap } from './controls/mapgrid/mapModel';
 import type { ModuleForm } from './moduleForm';
 import type { TextRegion } from './screenRegions';
 
@@ -37,6 +37,7 @@ export type EngineEvent =
     | {
       /** Tells the UI it can offer the player an optional roll. */
       readonly type: 'rollOffered';
+      readonly allowManual?: boolean;
       readonly actionId: string;
       readonly label: string | null;
       readonly diceExpression: string;

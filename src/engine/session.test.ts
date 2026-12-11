@@ -32,7 +32,7 @@ function opensNeighborhoodWatch(): void {
   const opened = startSession(neighborhoodWatchModule);
   expect(opened.state.currentRoomId).toBeNull();
   const created = submitForm(opened.state, 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
-  const entered = selectAction(created.state, 'choose-start', neighborhoodWatchModule);
+  const entered = selectAction(selectAction(created.state, 'AA', neighborhoodWatchModule).state, 'begin', neighborhoodWatchModule);
   expect(entered.state.currentRoomId).toBe('AA');
   expect(entered.events).toContainEqual(expect.objectContaining({
     type: 'rollRequested', diceExpression: '1d10',
@@ -62,7 +62,7 @@ test('Neighborhood Watch offers only Create Character and enables it for valid d
   const created = submitForm(opened.state, 'create-character', { name: 'Morgan' },
     neighborhoodWatchModule, 'create-character');
   expect(created.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', actionId: 'choose-start',
+    type: 'rollOffered', actionId: 'random-start',
   }));
   expect(formControls('create-character', { name: 'Morgan' }, created.state)).toEqual({});
 });

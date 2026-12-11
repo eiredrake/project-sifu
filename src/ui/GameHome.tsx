@@ -84,7 +84,9 @@ export function GameHome({
       onPlay?.();
       return;
     }
-    void library.activate(moduleId, gameId).then((ok) => { if (ok) onPlay?.(); });
+    // Launching a game is a leaf action, so dismiss the menu before loading it.
+    onPlay?.();
+    void library.activate(moduleId, gameId);
   }
 
   if (options) {

@@ -12,7 +12,7 @@ function makeGame(): SavedGame {
     useCharacterTitle: true, snapshot: initial,
   }, created, module);
   expect(game.title).toBe('Bubba');
-  const arrived = selectAction(game.snapshot.state, 'choose-start', module);
+  const arrived = selectAction(selectAction(game.snapshot.state, 'AA', module).state, 'begin', module);
   return updateGame(game, arrived, module);
 }
 

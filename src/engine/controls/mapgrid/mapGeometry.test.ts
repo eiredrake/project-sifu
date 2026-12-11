@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { GridMap } from '../engine/moduleMap';
+import type { GridMap } from './mapModel';
 import { getMapGeometry } from './mapGeometry';
 
 const map: GridMap = {
