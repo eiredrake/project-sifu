@@ -36,6 +36,7 @@ export function App(): ReactElement {
             onSave={library.saveProgress}
             gameModule={opened.gameModule}
             appearance={appearance}
+            preferences={preferences}
             disabled={library.isBusy}
             onRollingChange={setIsRolling}
           />

@@ -26,6 +26,32 @@ test('entering AA requests a d10 and a roll of 4 discovers a Store', () => {
     text: 'Location AA: Store.',
   }));
 });
+
+test('Road discovery creates a persisted scene, search reveals loot, and dodge resolves once', () => {
+  const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);
+  const discovered = submitRoll(entry.state, [1], neighborhoodWatchModule);
+  expect(discovered.state.moduleState).toMatchObject({ scenes: {
+    AA: { locationType: 'Road', searched: false, dodgeResolved: false },
+  } });
+  expect(discovered.events).toContainEqual(expect.objectContaining({
+    type: 'rollRequested', label: 'Roll 1d10 to Dodge',
+  }));
+
+  const dodgeFirst = submitRoll(discovered.state, [8], neighborhoodWatchModule);
+  const search = selectAction(dodgeFirst.state, 'search-scene', neighborhoodWatchModule);
+  const searched = submitRoll(search.state, [8], neighborhoodWatchModule);
+  expect(searched.state.moduleState).toMatchObject({ scenes: {
+    AA: { searched: true, revealed: true },
+  } });
+  expect(searched.events).toContainEqual(expect.objectContaining({
+    type: 'textOutput', text: expect.stringContaining('emergency kit'),
+  }));
+
+  expect(searched.state.moduleState).toMatchObject({ scenes: { AA: { dodgeResolved: true } } });
+  expect((searched.state.moduleState as { character: { fields: { wounds?: number } } }).character.fields)
+    .toMatchObject({ wounds: 0 });
+  expect(selectAction(searched.state, 'search-scene', neighborhoodWatchModule).events).toEqual([]);
+});
 test('creates one default name and keeps the draft when the name is rejected', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {

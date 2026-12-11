@@ -8,6 +8,22 @@ type StartingStats = {
   readonly power: number;
   readonly sanity: number;
   readonly unspentPoints: number;
+  readonly wounds?: number;
+  readonly flaws?: readonly string[];
+};
+
+export type NeighborhoodWatchScene = {
+  readonly locationId: LocationId;
+  readonly locationType: LocationType;
+  readonly description: string;
+  readonly visibleLoot?: string;
+  readonly hiddenLoot?: string;
+  readonly hiddenThreat?: string;
+  readonly searched: boolean;
+  readonly revealed: boolean;
+  readonly dodgeResolved: boolean;
+  readonly temperatureFahrenheit: number;
+  readonly snowDepthInches: number;
 };
 
 /** The player's location, character sheet, and supplies in Neighborhood Watch. */
@@ -19,6 +35,7 @@ export type NeighborhoodWatchState = {
   readonly inventory: CharacterInventory;
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
+  readonly scenes?: Readonly<Partial<Record<LocationId, NeighborhoodWatchScene>>>;
 };
 
 /** Generates one default name for a new character. */
@@ -40,7 +57,8 @@ export function createInitialState(): NeighborhoodWatchState {
       { itemId: 'food', quantity: 1 },
       { itemId: 'water', quantity: 1 },
     ],
-    discoveredLocations: {}
+    discoveredLocations: {},
+    scenes: {},
   };
 }
 

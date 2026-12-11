@@ -1,5 +1,6 @@
 import type { GameState } from './gameState';
 import type { Appearance } from './moduleAppearance';
+import type { ModulePreferences } from './modulePreferences';
 
 /** A request the engine sends to the active module. */
 export type EngineRequest =
@@ -15,6 +16,7 @@ export type EngineRequest =
       readonly type: 'appearanceChanged';
       readonly appearance: Appearance;
     }
+  | { readonly type: 'preferencesChanged'; readonly preferences: ModulePreferences; readonly state: GameState }
   | {
       /** Asks what to show as the player enters the destination room. */
       readonly type: 'enteringRoom';

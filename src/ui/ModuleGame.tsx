@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } f
 import type { EngineResult } from '../engine/applyModuleRequests';
 import type { EngineEvent } from '../engine/engineEvents';
 import type { GameModule } from '../engine/gameModule';
+import type { ModulePreferences } from '../engine/modulePreferences';
+import { applyModuleRequests } from '../engine/applyModuleRequests';
 import type { GameState } from '../engine/gameState';
 import { getModuleColors, type Appearance } from '../engine/moduleAppearance';
 import type { ModuleMap } from '../engine/controls/mapgrid/mapModel';
@@ -31,6 +33,7 @@ type ModuleGameProps = {
   readonly onSave: (snapshot: EngineResult) => void;
   readonly gameModule: GameModule;
   readonly appearance: Appearance;
+  readonly preferences: ModulePreferences;
   readonly disabled: boolean;
   readonly onRollingChange: (value: boolean) => void;
 };
@@ -71,9 +74,12 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, gameModule, appearance, disabled, onRollingChange,
+  initial, onSave, gameModule, appearance, preferences, disabled, onRollingChange,
 }: ModuleGameProps): ReactElement {
-  const play = useMemo(() => present(initial), [initial]);
+  const preferenceResult = useMemo(() => applyModuleRequests(initial,
+    gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
+  [initial, gameModule, preferences]);
+  const play = useMemo(() => present(preferenceResult), [preferenceResult]);
   const [rollInput, setRollInput] = useState('');
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);

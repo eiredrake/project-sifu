@@ -3,7 +3,8 @@ import type { GameModule } from '../../engine/gameModule';
 import { gameViews, validateName } from './gameViews';
 import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
-import { createInitialState, type NeighborhoodWatchState } from './state';
+import { createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState } from './state';
+import type { ModulePreferences } from '../../engine/modulePreferences';
 
 const renameAction = { type: 'offerAction', actionId: 'rename-character', label: 'Rename Character' } as const;
 
@@ -78,6 +79,42 @@ function selectStart(
   ];
 }
 
+function roadScene(locationId: LocationId): NeighborhoodWatchScene {
+  return {
+    locationId, locationType: 'Road',
+    description: 'Ice glitters across the road. A car skids sideways toward you, while three snowmen watch from the bank.',
+    visibleLoot: 'A shovel sticks out of the snowbank.',
+    hiddenLoot: 'A sealed emergency kit is buried beneath the snow.',
+    hiddenThreat: 'The buried snow shifts under the snowmen.',
+    searched: false, revealed: false, dodgeResolved: false,
+    temperatureFahrenheit: 18, snowDepthInches: 8,
+  };
+}
+
+function sceneDescription(scene: NeighborhoodWatchScene, preferences: ModulePreferences): string {
+  const temperature = preferences.temperature === 'celsius'
+    ? `${Math.round((scene.temperatureFahrenheit - 32) * 5 / 9)}°C`
+    : `${scene.temperatureFahrenheit}°F`;
+  const depth = preferences.measurements === 'metric'
+    ? `${Math.round(scene.snowDepthInches * 2.54)} cm`
+    : `${scene.snowDepthInches} inches`;
+  return `${scene.description} It is ${temperature}, with ${depth} of snow. ${scene.visibleLoot ?? ''}`.trim();
+}
+
+function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences): ModuleRequest {
+  return { type: 'showText', target: 'narration', format: 'plain', display: 'replace',
+    text: sceneDescription(scene, preferences) };
+}
+
+function sceneRequests(scene: NeighborhoodWatchScene, preferences: ModulePreferences = { measurements: 'us', temperature: 'fahrenheit' }): readonly ModuleRequest[] {
+  return [
+    sceneText(scene, preferences),
+    ...(scene.searched ? [] : [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
+    ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
+      label: 'Roll 1d10 to Dodge', diceExpression: '1d10', mode: 'required' as const }]),
+  ];
+}
+
 /** Neighborhood Watch's entry point for the Sifu engine. */
 export const neighborhoodWatchModule: GameModule = {
   roomIds: locationIds,
@@ -105,6 +142,13 @@ export const neighborhoodWatchModule: GameModule = {
   },
 
   handleRequest(request) {
+    if (request.type === 'preferencesChanged') {
+      const session = request.state?.moduleState as NeighborhoodWatchState | undefined;
+      const locationId = request.state?.currentRoomId as LocationId | null | undefined;
+      const scene = locationId ? session?.scenes?.[locationId] : undefined;
+      return scene ? [sceneText(scene, request.preferences)] : [];
+    }
+
     if (request.type === 'sessionStarted') {
       const moduleState = createInitialState();
       return [
@@ -127,6 +171,15 @@ export const neighborhoodWatchModule: GameModule = {
       const [column, row] = request.faces.map((face) => mapLabels[face - 1]);
       if (!column || !row) throw new RangeError('Random Start needs a column and row from 1 to 10.');
       return selectStart(session, `${column}${row}`);
+    }
+
+    if (request.type === 'actionSelected' && request.actionId === 'search-scene') {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      const locationId = locationIds.find((id) => id === request.state.currentRoomId);
+      const scene = locationId ? session?.scenes?.[locationId] : undefined;
+      if (!session || !scene || scene.searched) return [];
+      return [{ type: 'requestRoll', actionId: 'search-scene', label: 'Roll 1d10 to Search',
+        diceExpression: '1d10', mode: 'required' }];
     }
 
     if (request.type === 'actionSelected' || request.type === 'formSubmitted') {
@@ -185,9 +238,12 @@ export const neighborhoodWatchModule: GameModule = {
     
       const nextSession = discoverLocation({ ...session, currentLocationId: locationId }, face);
       const locationType = nextSession.discoveredLocations[locationId];
+      const scene = locationType === 'Road' ? roadScene(locationId) : undefined;
     
       return [
-        { type: 'replaceModuleState', moduleState: nextSession },
+        { type: 'replaceModuleState', moduleState: scene
+          ? { ...nextSession, scenes: { ...nextSession.scenes, [locationId]: scene } }
+          : nextSession },
         {
           type: 'showText',
           target: 'narration',
@@ -195,9 +251,43 @@ export const neighborhoodWatchModule: GameModule = {
           format: 'plain',
           display: 'append',
         },
+        ...(scene ? sceneRequests(scene) : []),
       ];
     }
         
+    if (request.type === 'rollCompleted' &&
+        (request.actionId === 'dodge-car' || request.actionId === 'search-scene')) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      const locationId = locationIds.find((id) => id === request.state.currentRoomId);
+      const scene = locationId ? session?.scenes?.[locationId] : undefined;
+      const face = request.faces[0];
+      if (!session || !locationId || !scene || face === undefined) return [];
+      if (request.actionId === 'search-scene' && !scene.searched) {
+        const nextScene = { ...scene, searched: true, revealed: face >= 4 };
+        return [
+          { type: 'replaceModuleState', moduleState: { ...session, scenes: { ...session.scenes, [locationId]: nextScene } } },
+          { type: 'showText', target: 'narration', format: 'plain', display: 'append',
+            text: nextScene.revealed ? `${scene.hiddenLoot} ${scene.hiddenThreat}` : 'You find nothing concealed.' },
+          ...sceneRequests(nextScene),
+        ];
+      }
+      if (request.actionId === 'dodge-car' && !scene.dodgeResolved) {
+        const fields = session.character.fields;
+        const severe = face <= 3;
+        const minor = face <= 6;
+        const nextScene = { ...scene, dodgeResolved: true };
+        const nextFields = { ...fields, wounds: (fields.wounds ?? 0) + (severe ? 2 : minor ? 1 : 0),
+          flaws: severe ? [...(fields.flaws ?? []), 'Broken limb'] : fields.flaws };
+        const outcome = severe ? 'The car hits you. You suffer a major wound and a broken limb.'
+          : minor ? 'You are clipped by the car and suffer a minor wound.' : 'You dodge cleanly.';
+        return [
+          { type: 'replaceModuleState', moduleState: { ...session, character: { ...session.character, fields: nextFields }, scenes: { ...session.scenes, [locationId]: nextScene } } },
+          { type: 'showText', target: 'narration', format: 'plain', display: 'append', text: outcome },
+        ];
+      }
+      return [];
+    }
+
     if (request.type !== 'roomEntered') {
       return [];
     }
@@ -212,7 +302,10 @@ export const neighborhoodWatchModule: GameModule = {
       throw new Error('Neighborhood Watch location data is invalid.');
     }
 
-    if (Object.hasOwn(discoveredLocations, request.roomId)) return [];
+    if (Object.hasOwn(discoveredLocations, request.roomId)) {
+      const scene = (session as NeighborhoodWatchState).scenes?.[request.roomId as LocationId];
+      return scene ? sceneRequests(scene) : [];
+    }
 
     return [{
       type: 'requestRoll',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Appearance } from '../engine/moduleAppearance';
+import type { ModulePreferences } from '../engine/modulePreferences';
 
 export const palettes = {
   light: { parchment: 'Parchment', mist: 'Blue Mist' },
@@ -12,20 +13,23 @@ export type ThemePreferences = {
   readonly light: keyof typeof palettes.light;
   readonly dark: keyof typeof palettes.dark;
 };
+export type AppPreferences = ThemePreferences & ModulePreferences;
 
 const storageKey = 'sifu.theme';
 const systemQuery = '(prefers-color-scheme: dark)';
-const defaults: ThemePreferences = { mode: 'dark', light: 'parchment', dark: 'forest' };
+const defaults: AppPreferences = { mode: 'dark', light: 'parchment', dark: 'forest', measurements: 'us', temperature: 'fahrenheit' };
 
 /** Reads saved choices and falls back to defaults for unavailable or invalid storage. */
-function readPreferences(): ThemePreferences {
+function readPreferences(): AppPreferences {
   try {
     const raw = window.localStorage.getItem(storageKey);
-    const saved = JSON.parse(raw ?? 'null') as Partial<ThemePreferences> | null;
+    const saved = JSON.parse(raw ?? 'null') as Partial<AppPreferences> | null;
     return {
       mode: saved?.mode === 'system' || saved?.mode === 'light' ? saved.mode : defaults.mode,
       light: saved?.light === 'mist' ? saved.light : defaults.light,
       dark: saved?.dark === 'dusk' ? saved.dark : defaults.dark,
+      measurements: saved?.measurements === 'metric' ? 'metric' : defaults.measurements,
+      temperature: saved?.temperature === 'celsius' ? 'celsius' : defaults.temperature,
     };
   } catch {
     return defaults;

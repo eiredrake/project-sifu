@@ -219,6 +219,11 @@ a {
   gap: 0.25rem;
 }
 
+.theme-settings select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
 .module-content:not(:empty) {
   max-width: 42rem;
   margin-block: 1rem;

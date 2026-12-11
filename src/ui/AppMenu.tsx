@@ -10,7 +10,7 @@ import { GameHome, type GamePickerSelection } from './GameHome';
 import { ModuleStore } from './ModuleStore';
 import type { ModuleLibrary } from './useModuleLibrary';
 import type { StartupChoice } from './moduleStartup';
-import { palettes, type ThemePreferences } from './theme';
+import { palettes, type AppPreferences } from './theme';
 
 const entries = [
   { id: 'modules', title: 'Game Systems', description: 'Browse installed systems and their games.', icon: faRightLeft },
@@ -21,9 +21,9 @@ const entries = [
 type View = 'menu' | typeof entries[number]['id'];
 
 type AppMenuProps = {
-  readonly preferences: ThemePreferences;
+  readonly preferences: AppPreferences;
   readonly appearance: Appearance;
-  readonly onThemeChange: (preferences: ThemePreferences) => void;
+  readonly onThemeChange: (preferences: AppPreferences) => void;
   readonly library: ModuleLibrary;
   readonly isRolling: boolean;
   readonly selection: GamePickerSelection;
@@ -181,6 +181,30 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             {view === 'settings' && (
               <fieldset className="theme-settings">
                 <legend>Modules</legend>
+                <label>
+                  Measurements
+                  <select value={preferences.measurements} onChange={(event) => {
+                    const measurements = event.target.value;
+                    if (measurements === 'us' || measurements === 'metric') {
+                      onThemeChange({ ...preferences, measurements });
+                    }
+                  }}>
+                    <option value="us">US customary (feet, miles, inches)</option>
+                    <option value="metric">Metric (meters, kilometers, centimeters)</option>
+                  </select>
+                </label>
+                <label>
+                  Temperature
+                  <select value={preferences.temperature} onChange={(event) => {
+                    const temperature = event.target.value;
+                    if (temperature === 'fahrenheit' || temperature === 'celsius') {
+                      onThemeChange({ ...preferences, temperature });
+                    }
+                  }}>
+                    <option value="fahrenheit">Fahrenheit (°F)</option>
+                    <option value="celsius">Celsius (°C)</option>
+                  </select>
+                </label>
                 <label>
                   Startup module
                   <select
