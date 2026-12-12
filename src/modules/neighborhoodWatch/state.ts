@@ -13,6 +13,8 @@ export type { RatedTrait } from './savingThrows';
 
 type StartingStats = Partial<SaveRatings> & {
   readonly ratingScale?: 2;
+  readonly strength?: number;
+  readonly dexterity?: number;
   readonly health: number;
   readonly power: number;
   readonly sanity: number;
@@ -29,6 +31,8 @@ type StartingStats = Partial<SaveRatings> & {
 export function characterFields(fields: StartingStats) {
   const convert = (rating: number) => fields.ratingScale === 2 ? rating : Math.floor(rating / 2);
   return { boons: [], banes: fields.flaws ?? [], ...fields, ratingScale: 2 as const,
+    strength: fields.strength ?? 2,
+    dexterity: fields.dexterity ?? 2,
     avoid: fields.avoid === undefined ? defaultSaveRatings.avoid : convert(fields.avoid),
     toughness: fields.toughness === undefined ? defaultSaveRatings.toughness : convert(fields.toughness),
     sanitySave: fields.sanitySave === undefined ? defaultSaveRatings.sanitySave : convert(fields.sanitySave),

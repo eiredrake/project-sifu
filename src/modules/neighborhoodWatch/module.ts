@@ -658,7 +658,8 @@ export const neighborhoodWatchModule: GameModule = {
     if (request.type === 'sessionRestored') {
       const existing = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!existing) return [];
-      const migrated = existing.character.fields.ratingScale !== 2;
+      const { ratingScale, strength, dexterity } = existing.character.fields;
+      const migrated = ratingScale !== 2 || strength === undefined || dexterity === undefined;
       const session = migrated ? { ...existing, character: { ...existing.character,
         fields: characterFields(existing.character.fields) } } : existing;
       return [

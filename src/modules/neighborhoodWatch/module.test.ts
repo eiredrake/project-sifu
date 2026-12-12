@@ -183,7 +183,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     const opened = startSession(neighborhoodWatchModule);
     const formEvent = opened.events.find((event) => event.type === 'formRequested');
     expect(formEvent?.form.fields.map((field) => field.kind === 'file' ? undefined : field.value))
-      .toEqual(['Alex Reed', 10, 10, 10, 10, 2, 2, 2, 'food ×1, water ×1', 'None', 'None', 'None']);
+      .toEqual(['Alex Reed', 10, 10, 10, 10, 2, 2, 2, 'food ×1, water ×1', 'None', 'None', 'None', 2, 2]);
     expect(() => submitForm(opened.state, 'create-character', { name: '   ' }, neighborhoodWatchModule))
       .toThrow('Enter a character name.');
     expect(opened.state.moduleState).toMatchObject({

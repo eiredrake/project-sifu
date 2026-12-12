@@ -4,7 +4,8 @@ import type { GridMap } from './controls/mapgrid/mapModel';
 
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
-  readonly fields: readonly { readonly label: string; readonly value: string | number }[];
+  readonly fields: readonly { readonly label: string; readonly value: string | number;
+    readonly readOnlyTextbox?: boolean }[];
   readonly grid?: {
     readonly columns: number;
     readonly cells: readonly { readonly label: string; readonly description: string;

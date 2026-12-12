@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { selectAction, startSession, submitForm } from '../engine/session';
+import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
+import type { NeighborhoodWatchState } from '../modules/neighborhoodWatch/state';
 import { neighborhoodWatchModule as module } from '../modules/neighborhoodWatch/module';
 import { exportGame, importGame, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
 
@@ -24,6 +25,35 @@ test('renames a game and its character independently', () => {
   expect(renamed.title).toBe('Bubba in Wonderland');
   expect(module.gameViews?.character(renamed.snapshot.state)?.name).toBe('Morgan');
   expect(renamed.snapshot.state.pendingRoll).toEqual(game.snapshot.state.pendingRoll);
+});
+
+test('validates and preserves physical stats and character tags in saved games', () => {
+  const game = makeGame();
+  const state = game.snapshot.state.moduleState as NeighborhoodWatchState;
+  expect(state.character.fields).toMatchObject({ strength: 2, dexterity: 2 });
+  const document = exportGame(game);
+  const withFields = (fields: object) => ({ ...document, snapshot: { ...document.snapshot,
+    state: { ...document.snapshot.state, moduleState: { ...state, character: {
+      ...state.character, fields, tags: ['neighborhood-watch:hardened'],
+    } } },
+  } });
+  for (const stat of ['strength', 'dexterity']) {
+    for (const value of [0, 6, 2.5, '2', null]) {
+      expect(() => importGame(withFields({ ...state.character.fields, [stat]: value }),
+        game.moduleId, module, [], 'invalid')).toThrow();
+    }
+  }
+  const legacy = { ...state.character.fields, dexterity: 5 };
+  delete legacy.strength;
+  const imported = importGame(withFields(legacy), game.moduleId, module, [], 'legacy');
+  const resumed = restoreSession(imported.snapshot, module);
+  expect(resumed.state.moduleState).toMatchObject({ character: { fields: { strength: 2, dexterity: 5 } } });
+  const sheet = module.gameViews?.character(resumed.state);
+  expect(sheet?.fields).toContainEqual({
+    label: 'Tags', value: 'neighborhood-watch:hardened', readOnlyTextbox: true,
+  });
+  expect(sheet?.data).toMatchObject({ fields: { strength: 2, dexterity: 5 },
+    tags: ['neighborhood-watch:hardened'] });
 });
 
 test('assigns new IDs and successive copy titles within the module', () => {

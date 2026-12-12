@@ -166,8 +166,9 @@ export function GameMenus({
             )}
             {character && (
               <>
-                <dl>{character.fields.map(({ label, value }, index) => (
-                  <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
+                <dl>{character.fields.map(({ label, value, readOnlyTextbox }, index) => (
+                  <div key={index}><dt>{label}</dt><dd>{readOnlyTextbox
+                    ? <input aria-label={label} value={value} readOnly /> : value}</dd></div>
                 ))}</dl>
                 <button type="button" onClick={() => download(`${page}.json`, {
                   format: `sifu.${page}`, version: 1, moduleId, data: character.data,

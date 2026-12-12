@@ -68,6 +68,12 @@ function readState(state: GameState): NeighborhoodWatchState {
         return typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0;
       }) ||
       (session.character.fields.ratingScale !== undefined && session.character.fields.ratingScale !== 2) ||
+      !['strength', 'dexterity'].every((key) => {
+        const { fields } = session.character as { fields: Record<string, unknown> };
+        const value = fields[key];
+        return !Object.hasOwn(fields, key) ||
+          (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5);
+      }) ||
       (session.character.fields.conditions !== undefined &&
         (!Array.isArray(session.character.fields.conditions) ||
           !session.character.fields.conditions.every((condition: unknown) =>
@@ -141,6 +147,8 @@ export function characterDetails(session: NeighborhoodWatchState) {
     { id: 'skills', label: 'Skills', value: formatTraits(fields.skills) },
     { id: 'boons', label: 'Boons', value: formatTraits(fields.boons) },
     { id: 'banes', label: 'Banes', value: formatTraits(fields.banes) },
+    { id: 'strength', label: 'Strength', value: fields.strength },
+    { id: 'dexterity', label: 'Dexterity', value: fields.dexterity },
     ...(fields.conditions?.length ? [{ id: 'conditions', label: 'Conditions',
       value: fields.conditions.join(', ') }] : []),
   ];
@@ -160,8 +168,9 @@ export const gameViews: GameViews = {
     const fields = characterFields(session.character.fields);
     return {
       name: validateName(name),
-      fields: characterDetails(session).map(({ label, value }) => ({ label, value })),
-      data: { name, fields, inventory: session.inventory },
+      fields: [...characterDetails(session).map(({ label, value }) => ({ label, value })),
+        { label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
+      data: { ...session.character, name, fields, inventory: session.inventory },
     };
   },
   map(state) {
