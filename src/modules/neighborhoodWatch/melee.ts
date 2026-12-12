@@ -1,4 +1,5 @@
 import { explodingTotal } from './savingThrows';
+import type { Adversary } from '../../engine/character';
 
 export const defenseBaseline = 5;
 export type DamageType = 'slashing' | 'piercing' | 'blunt' | 'fire';
@@ -47,8 +48,21 @@ export const macaronico: Weapon = { name: 'Macaronico', skill: 'swords', damage:
   parry: true, block: true, canBeParried: true };
 export const kitchenKnife: Weapon = { name: 'kitchen knife', skill: 'knives', damage: 1, type: 'piercing',
   parry: true, canBeParried: true };
-export const scarecrow: Fighter = {
-  name: 'Scarecrow', health: 10, strength: 2, dexterity: 3, reaction: 2, toughness: 2,
+const scarecrowPortrait = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">' +
+  '<rect width="160" height="180" fill="#17231d"/><circle cx="80" cy="68" r="43" fill="#394731"/>' +
+  '<path d="M23 166l18-47 39-14 39 14 18 47z" fill="#705133"/>' +
+  '<path d="M50 69q30-11 60 0l-9 39-21 12-21-12z" fill="#c69a57"/>' +
+  '<path d="M32 72l22-17 9-31 35 4 12 27 20 15z" fill="#3f3527"/>' +
+  '<path d="M61 84l12 3m14 0 12-3M68 102h24" stroke="#292218" stroke-width="4"/>' +
+  '<path d="M34 130l-15 17m107-17 15 17" stroke="#c69a57" stroke-width="6"/></svg>',
+);
+
+export const scarecrow: Adversary & Fighter = {
+  id: 'scarecrow', kind: 'monster', name: 'Scarecrow',
+  description: 'A straw figure in a worn hat holds a sickle.',
+  icon: '🌾', image: scarecrowPortrait,
+  health: 10, strength: 2, dexterity: 3, reaction: 2, toughness: 2,
   skills: { sickles: 2, dodge: 1, 'resistance:slashing': 4 },
   weapon: { name: 'sickle', skill: 'sickles', damage: 1, type: 'slashing', parry: true, canBeParried: true },
   roomToEvade: true, immunity: ['blunt'], vulnerability: ['fire'],

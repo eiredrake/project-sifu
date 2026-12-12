@@ -1,5 +1,8 @@
 import type { GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
+import { isCharacterGallery } from '../../engine/characterImages';
+import type { Character } from '../../engine/character';
+import { scarecrow } from './melee';
 import { locationEdit, locationName } from './locationNames';
 import { locationTypeByRoll } from './locationTypes';
 import type { LocationType } from './locationTypes';
@@ -61,6 +64,11 @@ function readState(state: GameState): NeighborhoodWatchState {
   if (!isRecord(session) || !rooms.includes(session.currentLocationId) ||
       typeof session.isCharacterCreated !== 'boolean' ||
       !isRecord(session.character) || !isRecord(session.character.fields) ||
+      !['id', 'description', 'icon', 'image'].every((key) => {
+        const value = (session.character as Record<string, unknown>)[key];
+        return value === undefined || typeof value === 'string';
+      }) ||
+      (session.character.gallery !== undefined && !isCharacterGallery(session.character.gallery)) ||
       validateName(session.character.name) !== session.character.name ||
       !['health', 'power', 'sanity', 'unspentPoints'].every((key) => {
         const fields = session.character as { fields: Record<string, unknown> };
@@ -168,13 +176,15 @@ export const gameViews: GameViews = {
     if (!session.isCharacterCreated) {
       return null;
     }
-    const { name } = session.character;
     const fields = characterFields(session.character.fields);
+    const character: Character<typeof fields> = { ...session.character, id: session.character.id ?? 'player',
+      name: validateName(session.character.name), description: session.character.description ?? '',
+      fields };
     return {
-      name: validateName(name),
+      ...character,
       fields: [...characterDetails(session).map(({ label, value }) => ({ label, value })),
         { label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
-      data: { ...session.character, name, fields, inventory: session.inventory },
+      data: { ...character, inventory: session.inventory },
     };
   },
   map(state) {
@@ -218,5 +228,38 @@ export const gameViews: GameViews = {
     return { ...state, moduleState: {
       ...session, character: { ...session.character, name: validateName(name) },
     } };
+  },
+  updateCharacterGallery(state, gallery) {
+    const session = readState(state);
+    if (!session.isCharacterCreated) throw new Error('Create a character first.');
+    if (!isCharacterGallery(gallery)) throw new Error('Use up to 12 small PNG, JPEG, WebP or GIF images.');
+    return { ...state, moduleState: { ...session, character: { ...session.character, gallery: [...gallery] } } };
+  },
+  importCharacter(state, data) {
+    const session = readState(state);
+    if (session.isCharacterCreated) throw new Error('Choose an empty character slot.');
+    if (!isRecord(data)) throw new TypeError('Invalid character data.');
+    const { inventory, ...profile } = data;
+    const candidate: GameState = { ...state, moduleState: { ...session, isCharacterCreated: true,
+      character: { ...profile, id: profile.id === undefined ? 'player' : profile.id,
+        description: profile.description === undefined ? '' : profile.description },
+      inventory: inventory === undefined ? session.inventory : inventory } };
+    const validated = readState(candidate);
+    return { ...candidate, moduleState: { ...validated, character: {
+      ...validated.character, fields: characterFields(validated.character.fields),
+    } } };
+  },
+  encounter(state) {
+    const session = readState(state);
+    const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
+    const encounter = scene?.encounter;
+    if (!encounter) return undefined;
+    if (encounter.statBlockId === scarecrow.id) {
+      const { name, description, icon, image } = scarecrow;
+      return { kind: 'monster', id: encounter.id, name, description, icon, image };
+    }
+    return { ...encounter, name: encounter.name ?? encounter.id.split('-')
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
+      description: encounter.description ?? scene?.description ?? '' };
   },
 };

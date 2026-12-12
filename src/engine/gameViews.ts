@@ -1,6 +1,7 @@
 import type { GameState } from './gameState';
 import type { ActionableItem } from './actionableItems';
 import type { GridMap } from './controls/mapgrid/mapModel';
+import type { Adversary, CharacterProfile, NPC } from './character';
 
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
@@ -18,7 +19,11 @@ export type GameView = {
 /** Optional game-data contract provided by an installed module. */
 export type GameViews = {
   readonly validate: (state: GameState) => void;
-  readonly character: (state: GameState) => (GameView & { readonly name: string }) | null;
+  readonly character: (state: GameState) => (GameView & Pick<CharacterProfile, 'name'> &
+    Partial<Omit<CharacterProfile, 'name'>> & { readonly gallery?: readonly string[] }) | null;
   readonly map: (state: GameState) => GameView;
   readonly renameCharacter: (state: GameState, name: string) => GameState;
+  readonly updateCharacterGallery?: (state: GameState, gallery: readonly string[]) => GameState;
+  readonly importCharacter?: (state: GameState, data: unknown) => GameState;
+  readonly encounter?: (state: GameState) => NPC | Adversary | undefined;
 };

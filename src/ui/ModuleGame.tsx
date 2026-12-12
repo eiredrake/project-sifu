@@ -13,6 +13,7 @@ import { NarrationItem } from './NarrationItem';
 import { EditButton } from './EditButton';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
+import { EntityProfile } from './EntityProfile';
 import type { ActionableItem } from '../engine/actionableItems';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
@@ -273,6 +274,13 @@ export function ModuleGame({
       rollPrompt?.label ?? `Roll ${pending.diceExpression}`
     : rollOffer?.label;
   const areControlsDisabled = disabled || isRolling;
+  const encounter = useMemo(() => {
+    try {
+      return state.currentRoomId ? gameModule.gameViews?.encounter?.(state) : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [gameModule, state]);
   const liveView = useMemo(() => {
     try {
       return showMap && state.currentRoomId !== null ? gameModule.gameViews?.map(state) : undefined;
@@ -305,6 +313,7 @@ export function ModuleGame({
         </output>
       )}
       <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit} request={mapRequest}>
+      {encounter && <EntityProfile {...encounter} />}
       <section className="module-content" style={contentStyle} aria-label="Location Description" aria-live="polite">
         {narration.flatMap(({ text, actionableItems }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
           <p className="module-text" key={`${index}:${paragraphIndex}`}>

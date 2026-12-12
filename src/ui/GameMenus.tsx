@@ -1,6 +1,8 @@
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import type { GameViews } from '../engine/gameViews';
+import { CharacterGallery } from './CharacterGallery';
+import { EntityProfile } from './EntityProfile';
 import { exportGame, type SavedGame } from './gameSaves';
 import { MenuIcon } from './MenuIcon';
 import { loadModule } from './moduleStorage';
@@ -54,6 +56,7 @@ export function GameMenus({
   library, disabled, game, setupStatus, onBack, headingId, onSettingsSaved,
 }: GameMenusProps): ReactElement {
   const [page, setPage] = useState<Page>('game');
+  const [characterTab, setCharacterTab] = useState<'details' | 'images'>('details');
   const [views, setViews] = useState<GameViews>();
   const [viewError, setViewError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -154,7 +157,29 @@ export function GameMenus({
             {(viewError || dataError) && <p role="alert">{viewError || dataError}</p>}
             {page === 'character' && views && !character && !dataError &&
               <p>Character creation is still in progress.</p>}
-            {character && (
+            {!character && views?.importCharacter && <label>Import Character
+              <input type="file" accept="application/json,.json" disabled={disabled}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) void library.importCharacterFile(game, file);
+                }} />
+            </label>}
+            {character && views?.updateCharacterGallery && <div className="character-tabs" role="group"
+              aria-label="Character Sheet tabs">
+              <button type="button" aria-pressed={characterTab === 'details'}
+                onClick={() => setCharacterTab('details')}>Details</button>
+              <button type="button" aria-pressed={characterTab === 'images'}
+                onClick={() => setCharacterTab('images')}>Images</button>
+            </div>}
+            {character && characterTab === 'images' && <CharacterGallery
+              images={character.gallery ?? []} disabled={disabled}
+              onSave={(gallery) => library.saveCharacterGallery(game, gallery)} />}
+            {character && characterTab === 'details' && (
+              <EntityProfile name={character.name} description={character.description}
+                icon={character.icon} image={character.image} />
+            )}
+            {character && characterTab === 'details' && (
               <form className="module-list" onSubmit={(event) => {
                 event.preventDefault();
                 const name = String(new FormData(event.currentTarget).get('name') ?? '');
@@ -166,10 +191,10 @@ export function GameMenus({
             )}
             {character && (
               <>
-                <dl>{character.fields.map(({ label, value, readOnlyTextbox }, index) => (
+                {characterTab === 'details' && <dl>{character.fields.map(({ label, value, readOnlyTextbox }, index) => (
                   <div key={index}><dt>{label}</dt><dd>{readOnlyTextbox
                     ? <input aria-label={label} value={value} readOnly /> : value}</dd></div>
-                ))}</dl>
+                ))}</dl>}
                 <button type="button" onClick={() => download(`${page}.json`, {
                   format: `sifu.${page}`, version: 1, moduleId, data: character.data,
                 })}>Export Character</button>

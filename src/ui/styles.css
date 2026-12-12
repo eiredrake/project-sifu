@@ -304,6 +304,43 @@ a {
   white-space: nowrap;
 }
 
+.entity-profile h3 {
+  margin-block: 0.6rem 0.35rem;
+}
+
+.entity-portrait,
+.character-gallery figure img {
+  display: block;
+  max-inline-size: min(100%, 18rem);
+  max-block-size: 20rem;
+  object-fit: contain;
+}
+
+.character-tabs,
+.character-gallery ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.character-gallery ul,
+.character-gallery figure {
+  margin: 0.75rem 0;
+  padding: 0;
+}
+
+.character-gallery li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.character-gallery li img {
+  display: block;
+  inline-size: 4rem;
+  block-size: 4rem;
+  object-fit: cover;
+}
+
 .live-map-controls {
   display: flex;
   grid-column: 1 / -1;

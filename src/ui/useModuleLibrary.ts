@@ -3,7 +3,7 @@ import { starterPackages } from 'virtual:sifu-starter-packages';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { restoreSession, startSession, submitForm } from '../engine/session';
 import {
-  importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
+  importCharacter, importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
   type GameLibrary, type SavedGame,
 } from './gameSaves';
 import { discoverModules, installModule, loadModule, seedModules } from './moduleStorage';
@@ -235,6 +235,34 @@ export function useModuleLibrary() {
     });
   }
 
+  /** Commits an image gallery through the module's character API. */
+  async function saveCharacterGallery(game: SavedGame, gallery: readonly string[]): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(game.moduleId);
+      const update = gameModule.gameViews?.updateCharacterGallery;
+      if (!update) throw new Error('This module does not support character images.');
+      commit((current) => {
+        const existing = current.games.find(({ id }) => id === game.id);
+        if (!existing) throw new Error('That game is no longer available.');
+        const state = update(existing.snapshot.state, gallery);
+        return replaceGame(current, { ...existing, snapshot: { ...existing.snapshot, state } });
+      });
+    });
+  }
+
+  /** Reads a character export and imports it into the selected empty slot. */
+  async function importCharacterFile(game: SavedGame, file: File): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(game.moduleId);
+      const data: unknown = JSON.parse(await file.text());
+      commit((current) => {
+        const existing = current.games.find(({ id }) => id === game.id);
+        if (!existing) throw new Error('That game is no longer available.');
+        return replaceGame(current, importCharacter(data, existing, gameModule));
+      });
+    });
+  }
+
   /** Persists the live map preference for one playthrough. */
   function setShowMap(gameId: string, showMap: boolean): boolean {
     try {
@@ -289,7 +317,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt, setShowMap, openGameMap, mapRequest,
+    submitViewPrompt, setShowMap, openGameMap, mapRequest, saveCharacterGallery, importCharacterFile,
   };
 }
 

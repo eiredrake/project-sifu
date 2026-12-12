@@ -1,6 +1,7 @@
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { isModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { GameModule } from '../engine/gameModule';
+import { restoreSession } from '../engine/session';
 import { isItemActionType } from '../engine/actionableItems';
 
 export type SavedGame = {
@@ -210,4 +211,20 @@ export function importGame(
     title = copy === 1 ? `Copy of ${base}` : `Copy ${copy} of ${base}`;
   }
   return { id, moduleId, title, snapshot: data.snapshot, useCharacterTitle: false };
+}
+
+/** Imports a module-matched character into an empty slot and rebuilds its presentation. */
+export function importCharacter(
+  document: unknown, game: SavedGame, module: GameModule,
+): SavedGame {
+  if (!isRecord(document) || document.format !== 'sifu.character' || document.version !== 1) {
+    throw new TypeError('Choose a version 1 character export.');
+  }
+  if (document.moduleId !== game.moduleId) throw new Error('This character belongs to a different module.');
+  if (!module.gameViews?.importCharacter) throw new Error('This module does not support character imports.');
+  if (module.gameViews.character(game.snapshot.state)) throw new Error('Choose an empty character slot.');
+  const state = module.gameViews.importCharacter(game.snapshot.state, document.data);
+  const snapshot = restoreSession({ ...game.snapshot, state }, module);
+  validateSnapshot(snapshot, module);
+  return updateGame(game, snapshot, module);
 }

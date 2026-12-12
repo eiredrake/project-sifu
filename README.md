@@ -123,6 +123,15 @@ startup module opens when the app restarts.
 or a local file. The installed catalog refreshes when installation finishes.
 Hosted package links must allow cross-origin browser downloads.
 
+## Character images and transfers
+
+Open a saved game's **View Character** screen and choose **Images** to add,
+view, or remove gallery images. The portrait and icon remain separate.
+Gallery images are included in game saves and character exports. Use
+**Import Character** from an unfinished character slot in the same module.
+The gallery accepts PNG, JPEG, WebP, and GIF files, with a limit of 12 images,
+260 KB per image, and 1.4 MB of encoded gallery data.
+
 ## Module maps
 
 Modules can send a `requestMap` with an image or a square or staggered hex grid.

@@ -1,4 +1,4 @@
-import type { CharacterInventory, CharacterSheet } from '../../engine/character.ts';
+import type { Adversary, CharacterInventory, CharacterSheet, NPC } from '../../engine/character.ts';
 import type { LocationType } from './locationTypes';
 import type { GameState } from '../../engine/gameState';
 import type { GearInstance } from './gear';
@@ -53,7 +53,8 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly melee?: Fight;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
-  readonly encounter?: Taggable & { readonly kind: 'npc' | 'monster'; readonly id: string;
+  readonly encounter?: Partial<Pick<NPC | Adversary, 'name' | 'description' | 'icon' | 'image'>> &
+    Taggable & Pick<NPC | Adversary, 'kind' | 'id'> & {
     readonly statBlockId: string; readonly alerted?: boolean };
   readonly description: string;
   readonly visibleLoot?: string;
@@ -109,6 +110,7 @@ export function createInitialState(): NeighborhoodWatchState {
   return {
     currentLocationId: 'AA',
     character: {
+      id: 'player', description: '',
       name: generateName(),
       fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: 10 }),
     },

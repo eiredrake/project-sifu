@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import type { NeighborhoodWatchState } from '../modules/neighborhoodWatch/state';
 import { neighborhoodWatchModule as module } from '../modules/neighborhoodWatch/module';
-import { exportGame, importGame, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
+import { exportGame, importCharacter, importGame, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
 
 /** Creates a named save awaiting its first location roll. */
 function makeGame(): SavedGame {
@@ -25,6 +25,23 @@ test('renames a game and its character independently', () => {
   expect(renamed.title).toBe('Bubba in Wonderland');
   expect(module.gameViews?.character(renamed.snapshot.state)?.name).toBe('Morgan');
   expect(renamed.snapshot.state.pendingRoll).toEqual(game.snapshot.state.pendingRoll);
+});
+
+test('character exports carry separate portraits and gallery images into an empty matching slot', () => {
+  const game = makeGame();
+  const empty = { ...game, snapshot: startSession(module), useCharacterTitle: true };
+  const sheet = module.gameViews?.character(game.snapshot.state);
+  const gallery = ['data:image/png;base64,AAAA', 'data:image/gif;base64,AAAB'];
+  const document = { format: 'sifu.character', version: 1, moduleId: game.moduleId,
+    data: { ...(sheet?.data as object), gallery, icon: '★', image: '/sifu-192.png' } };
+  expect(() => importCharacter(document, game, module)).toThrow('empty character slot');
+  expect(() => importCharacter({ ...document, moduleId: 'different' }, empty, module))
+    .toThrow('different module');
+  const restored = importCharacter(JSON.parse(JSON.stringify(document)), empty, module);
+  expect(module.gameViews?.character(restored.snapshot.state)).toMatchObject({
+    gallery, icon: '★', image: '/sifu-192.png', name: 'Bubba', description: '',
+  });
+  expect(restored.snapshot.events).toContainEqual(expect.objectContaining({ type: 'mapRequested' }));
 });
 
 test('validates and preserves physical stats and character tags in saved games', () => {
