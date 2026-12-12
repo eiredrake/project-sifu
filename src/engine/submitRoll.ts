@@ -1,4 +1,5 @@
-import { applyModuleRequests, type EngineResult } from './applyModuleRequests';
+import type { EngineResult } from './applyModuleRequests';
+import { runSessionRequest } from './session';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
 import { fromFormula } from '@diegesis/dice-notation';
@@ -56,12 +57,10 @@ export function submitRoll(
   }
 
   const nextState = { ...state, pendingRoll: null };
-  const requests = gameModule.handleRequest?.({
+  return runSessionRequest(gameModule, {
     type: 'rollCompleted',
     actionId: pendingRoll.actionId,
     faces,
     state: nextState,
-  }) ?? [];
-
-  return applyModuleRequests({ state: nextState, events: [] }, requests);
+  });
 }

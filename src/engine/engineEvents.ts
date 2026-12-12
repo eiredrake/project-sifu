@@ -24,6 +24,7 @@ export type EngineEvent =
   | {
       /** Asks the player to roll a die. */
       readonly type: 'rollRequested';
+      readonly continuation?: boolean;
       readonly label: string | null;
 
       /** The dice expression the module asks the player to roll, such as '1d6'. */

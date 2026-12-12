@@ -2,20 +2,50 @@ import type { CharacterInventory, CharacterSheet } from '../../engine/character.
 import type { LocationType } from './locationTypes';
 import type { GameState } from '../../engine/gameState';
 import type { GearInstance } from './gear';
+import type { NeighborhoodTime } from './weather';
 import type { LocationId } from './map';
+import type { AlleyEvent } from './alleyEvents';
+import type { RoadEvent } from './roadEvents';
+import { defaultSaveRatings, type RatedTrait, type SaveRatings } from './savingThrows';
 
-type StartingStats = {
+export type { RatedTrait } from './savingThrows';
+
+type StartingStats = Partial<SaveRatings> & {
+  readonly ratingScale?: 2;
   readonly health: number;
   readonly power: number;
   readonly sanity: number;
   readonly unspentPoints: number;
   readonly wounds?: number;
   readonly flaws?: readonly string[];
+  readonly skills?: readonly RatedTrait[];
+  readonly boons?: readonly RatedTrait[];
+  readonly banes?: readonly RatedTrait[];
+  readonly conditions?: readonly string[];
 };
+
+/** Supplies defaults for fields added after older characters were created. */
+export function characterFields(fields: StartingStats) {
+  const convert = (rating: number) => fields.ratingScale === 2 ? rating : Math.floor(rating / 2);
+  return { boons: [], banes: fields.flaws ?? [], ...fields, ratingScale: 2 as const,
+    avoid: fields.avoid === undefined ? defaultSaveRatings.avoid : convert(fields.avoid),
+    toughness: fields.toughness === undefined ? defaultSaveRatings.toughness : convert(fields.toughness),
+    sanitySave: fields.sanitySave === undefined ? defaultSaveRatings.sanitySave : convert(fields.sanitySave),
+    skills: (fields.skills ?? []).map((skill) => typeof skill === 'string'
+      ? skill : { ...skill, rating: convert(skill.rating) }),
+  };
+}
 
 export type NeighborhoodWatchScene = {
   readonly locationId: LocationId;
   readonly locationType: LocationType;
+  readonly discoveryId?: string;
+  readonly alleyEvent?: AlleyEvent;
+  readonly roadEvent?: RoadEvent;
+  readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
+  readonly indoors?: boolean;
+  readonly encounter?: { readonly kind: 'npc' | 'monster'; readonly id: string;
+    readonly statBlockId: string; readonly alerted?: boolean };
   readonly description: string;
   readonly visibleLoot?: string;
   readonly hiddenLoot?: string;
@@ -23,6 +53,7 @@ export type NeighborhoodWatchScene = {
   readonly searched: boolean;
   readonly revealed: boolean;
   readonly dodgeResolved: boolean;
+  readonly dodgeDice?: readonly number[];
   readonly dodgeOutcome?: string;
   readonly weather?: string;
   readonly shovelInspected?: boolean;
@@ -35,6 +66,7 @@ export type NeighborhoodWatchScene = {
 
 /** The player's location, character sheet, and supplies in Neighborhood Watch. */
 export type NeighborhoodWatchState = {
+  readonly time?: NeighborhoodTime;
   readonly currentLocationId: LocationId;
   readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;
@@ -53,6 +85,7 @@ export type TravelObstruction = {
   readonly reason: string;
   readonly requiredTool?: 'key' | 'lockpick' | 'extinguisher';
   readonly cleared: boolean;
+  readonly eventOrigin?: LocationId;
 };
 
 /** Generates one default name for a new character. */
@@ -67,7 +100,7 @@ export function createInitialState(): NeighborhoodWatchState {
     currentLocationId: 'AA',
     character: {
       name: generateName(),
-      fields: { health: 10, power: 1, sanity: 10, unspentPoints: 10 },
+      fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: 10 }),
     },
     isCharacterCreated: false,
     inventory: [

@@ -43,6 +43,7 @@ export type ModuleRequest =
   | {
       /** Offers a button the player can select to start a roll. */
       readonly type: 'requestRoll';
+      readonly continuation?: boolean;
       readonly allowManual?: boolean;
 
       /** The module-defined ID returned with the roll result. */

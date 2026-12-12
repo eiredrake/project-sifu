@@ -58,6 +58,7 @@ type PlayState = {
 
 type ModuleGameProps = {
   readonly showMap: boolean;
+  readonly mapRequest?: number;
   readonly initial: EngineResult;
   readonly onSave: (snapshot: EngineResult) => void;
   readonly gameModule: GameModule;
@@ -107,7 +108,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, gameModule, appearance, preferences, disabled, onRollingChange, showMap,
+  initial, onSave, gameModule, appearance, preferences, disabled, onRollingChange, showMap, mapRequest,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -119,7 +120,7 @@ export function ModuleGame({
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
-  const [settledFaces, setSettledFaces] = useState<readonly number[] | null>(null);
+  const [settledRoll, setSettledRoll] = useState<Awaited<ReturnType<typeof rollOnScreen>> | null>(null);
   const { state, narration, sceneLog, actions, map, form, rollOffer, rollPrompt } = play;
   const pending = state.pendingRoll;
   const logViewport = useRef<HTMLDivElement>(null);
@@ -145,12 +146,12 @@ export function ModuleGame({
   } as CSSProperties;
 
   useEffect(() => {
-    if (settledFaces === null) {
+    if (settledRoll === null) {
       return;
     }
-    const timer = window.setTimeout(() => setSettledFaces(null), 10_000);
+    const timer = window.setTimeout(() => setSettledRoll(null), 10_000);
     return () => window.clearTimeout(timer);
-  }, [settledFaces]);
+  }, [settledRoll]);
 
   /**
    * Applies a transition and clears the roll input used for the previous action.
@@ -224,7 +225,11 @@ export function ModuleGame({
   function handleManualRoll(): void {
     try {
       const faces = rollInput.trim().split(/[\s,]+/).map(Number);
-      applyResult(submitRoll(state, faces, gameModule));
+      const result = submitRoll(state, faces, gameModule);
+      applyResult(result);
+      if (result.events.some((event) => event.type === 'rollRequested' && event.continuation)) {
+        setIsManual(true);
+      }
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not submit the roll.');
     }
@@ -238,13 +243,20 @@ export function ModuleGame({
     }
     setIsRolling(true);
     onRollingChange(true);
-    setSettledFaces(null);
+    setSettledRoll(null);
     setPlayError('');
     try {
-      const expression = pendingState.pendingRoll.diceExpression;
-      const faces = await rollOnScreen(expression);
-      applyResult(submitRoll(pendingState, faces, gameModule));
-      setSettledFaces(faces);
+      let nextState = pendingState;
+      const faces: number[] = [];
+      while (nextState.pendingRoll) {
+        const roll = await rollOnScreen(nextState.pendingRoll.diceExpression);
+        faces.push(...roll.faces);
+        const result = submitRoll(nextState, roll.faces, gameModule);
+        applyResult(result);
+        setSettledRoll({ ...roll, faces: [...faces] });
+        if (!result.events.some((event) => event.type === 'rollRequested' && event.continuation)) break;
+        nextState = result.state;
+      }
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not roll on screen.');
     } finally {
@@ -254,8 +266,11 @@ export function ModuleGame({
   }
 
   const { formControls } = gameModule;
+  const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>
+    event.type === 'textOutput' && event.target === 'dicePrompt') : undefined;
   const rollLabel = pending
-    ? rollPrompt?.label ?? `Roll ${pending.diceExpression}`
+    ? (promptText?.type === 'textOutput' ? promptText.text : undefined) ??
+      rollPrompt?.label ?? `Roll ${pending.diceExpression}`
     : rollOffer?.label;
   const areControlsDisabled = disabled || isRolling;
   const liveView = useMemo(() => {
@@ -280,8 +295,16 @@ export function ModuleGame({
     }
   }
   return (
-    <div data-dice-visible={isRolling || settledFaces !== null}>
-      <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit}>
+    <div data-dice-visible={isRolling || settledRoll !== null}>
+      {settledRoll && (
+        <output className="dice-result">
+          {!settledRoll.hasCanvas && <span className="fallback-dice" aria-hidden="true">
+            {settledRoll.faces.map((face, index) => <span key={index}>{face}</span>)}
+          </span>}
+          Rolled {settledRoll.faces.join(', ')}
+        </output>
+      )}
+      <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit} request={mapRequest}>
       <section className="module-content" style={contentStyle} aria-label="Location Description" aria-live="polite">
         {narration.flatMap(({ text, actionableItems }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
           <p className="module-text" key={`${index}:${paragraphIndex}`}>
@@ -313,9 +336,6 @@ export function ModuleGame({
 
       {map && <MapGrid map={map} disabled={areControlsDisabled || Boolean(pending || form)}
         onActivate={handleAction} />}
-      {settledFaces !== null && (
-        <output className="dice-result">Rolled {settledFaces.join(', ')}</output>
-      )}
       {form && (
         <ModuleFormView key={form.id} form={form} disabled={areControlsDisabled}
           getControls={formControls
@@ -367,7 +387,7 @@ export function ModuleGame({
           handleManualRoll();
         }}>
           <label>
-            Enter your {pending.diceExpression} result
+            {rollPrompt?.continuation ? 'Enter another' : 'Enter your'} {pending.diceExpression} result
             <input
               placeholder="e.g. 4"
               value={rollInput}

@@ -135,6 +135,23 @@ reserves an optional effect ID for future work.
 Setup drafts appear with a warning supplied by their game system. Selecting a
 draft resumes the saved step and restores saved text inputs.
 
+## Neighborhood Watch rating migration
+
+Neighborhood Watch checks use ratings from 0 to 5. Older saved ratings are
+converted once when the playthrough is opened.
+
+| Old rating | New rating |
+| --- | --- |
+| 0 or 1 | 0 |
+| 2 or 3 | 1 |
+| 4 or 5 | 2 |
+| 6 or 7 | 3 |
+| 8 or 9 | 4 |
+| 10 | 5 |
+
+Missing save ratings default to 2. Unlisted skills count as 0. Pools, inventory,
+and progress are carried forward.
+
 ## VS Code tasks
 
 | Tentacles toolbar task | Command |

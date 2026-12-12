@@ -59,7 +59,8 @@ export function ModuleFormView({
         [id, typeof value === 'string' ? value : value.name],
       )));
     }}>
-      <fieldset className="theme-settings" disabled={blocked}>
+      <fieldset className={form.layout === 'columns' ? 'theme-settings module-form-columns' : 'theme-settings'}
+        disabled={blocked}>
         <legend>{form.title}</legend>
         {form.fields.map((field) => (
           <label key={field.id}>

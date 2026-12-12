@@ -202,7 +202,7 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0']
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0']
           .includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
@@ -227,7 +227,19 @@ async function upgradeNeighborhoodWatch(
                       ? 'e3406bb3887507ae0a9edbf0a8a5bbe6ccca472a95c870386c07d08736bb2b67'
                       : manifest.version === '1.9.0'
                         ? '9151193819cc379afe87fa0dc771f33c65602d40ec5c62652bb29ee2dd944bf6'
-                        : '565b7e2682cb66d97ae4607237e892cfefa1c00509ed35f3aba4ceb878f4b78f';
+                        : manifest.version === '1.10.0'
+                          ? '565b7e2682cb66d97ae4607237e892cfefa1c00509ed35f3aba4ceb878f4b78f'
+                          : manifest.version === '1.11.0'
+                            ? '2ffdd6bc805563f0e66629f4ffbfd4041c4c611e71477e7a1b220424ba56a8a8'
+                            : manifest.version === '1.12.0'
+                              ? '941e1165a1e6970346015b0811beec106a876708783b573ccc07531fddc4a29d'
+                              : manifest.version === '1.13.0'
+                                ? '95c4eb5f4fd5565456efd942d209840770e7a827c0dfcfe8dc47994b53cce44b'
+                                : manifest.version === '1.14.0'
+                                  ? 'e0cb0e2c7e897103c1c58d4c69923da834548d46f7600edf4653020aeef21e15'
+                                  : manifest.version === '1.15.0'
+                                    ? 'c670f900b4b151e4736ccca35ca296152cf4bff7b94d03bd202ac420a0cfeb8b'
+                                    : 'e76d4126a0f30dfff741bcb579d4ebe21ffb943741bfd3bbe2d6af038d3fb256';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

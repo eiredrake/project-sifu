@@ -6,7 +6,7 @@ import type { GameState } from './gameState';
 import { isItemActionType, type ItemActionType } from './actionableItems';
 
 type SessionRequest = Extract<EngineRequest, { type: 'sessionStarted' | 'sessionRestored' |
-  'actionSelected' | 'formSubmitted' | 'performAction' }>;
+  'actionSelected' | 'formSubmitted' | 'performAction' | 'rollCompleted' }>;
 
 /** Routes one selected item action to the active module. */
 export function performAction(
@@ -24,7 +24,7 @@ export function performAction(
  * @param request - The lifecycle request and current state.
  * @returns The resulting session and events.
  */
-function runSessionRequest(gameModule: GameModule, request: SessionRequest): EngineResult {
+export function runSessionRequest(gameModule: GameModule, request: SessionRequest): EngineResult {
   let result: EngineResult = { state: request.state, events: [] };
   const instructions = gameModule.handleRequest?.(request) ?? [];
   for (const instruction of instructions) {
@@ -58,7 +58,18 @@ export function startSession(gameModule: GameModule): EngineResult {
  */
 export function restoreSession(snapshot: EngineResult, gameModule: GameModule): EngineResult {
   const result = runSessionRequest(gameModule, { type: 'sessionRestored', state: snapshot.state });
-  return result.events.length === 0 && result.state === snapshot.state ? snapshot : result;
+  if (result.events.length === 0 && result.state === snapshot.state) return snapshot;
+  if (result.events.length === 0) return { ...snapshot, state: result.state };
+  return { ...result, events: result.events.map((event) => {
+    if (event.type !== 'formRequested') return event;
+    const saved = [...snapshot.events].reverse().find((previous) =>
+      previous.type === 'formRequested' && previous.form.id === event.form.id);
+    if (saved?.type !== 'formRequested') return event;
+    const draft = new Map(saved.form.fields.flatMap((field) =>
+      field.kind === 'text' ? [[field.id, field.value] as const] : []));
+    return { ...event, form: { ...event.form, fields: event.form.fields.map((field) =>
+      field.kind === 'text' ? { ...field, value: draft.get(field.id) ?? field.value } : field) } };
+  }) };
 }
 
 /**

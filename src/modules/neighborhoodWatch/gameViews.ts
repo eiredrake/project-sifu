@@ -5,7 +5,9 @@ import { locationTypeByRoll } from './locationTypes';
 import type { LocationType } from './locationTypes';
 import { locationIds, mapLabels } from './map';
 import type { LocationId } from './map';
-import type { NeighborhoodWatchState } from './state';
+import { characterFields, type NeighborhoodWatchState, type RatedTrait } from './state';
+import { gearTable } from './gear';
+import { saveLabels } from './savingThrows';
 
 const locationIcons: Record<LocationType, string> = {
   Road: '🛣', Alley: '🧱', House: '🏠', Store: '🛒', 'Cemetery / Graveyard': '🪦',
@@ -33,6 +35,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Checks a named or rated character trait from a save. */
+function isTrait(value: unknown): boolean {
+  return typeof value === 'string' ? Boolean(value.trim()) : isRecord(value) &&
+    typeof value.id === 'string' && Boolean(value.id.trim()) &&
+    typeof value.rating === 'number' && Number.isSafeInteger(value.rating);
+}
+
+/** Formats trait arrays for the shared character sheet. */
+function formatTraits(traits: readonly RatedTrait[]): string {
+  return traits.map((trait) => typeof trait === 'string' ? trait : `${trait.id} (${trait.rating})`)
+    .join(', ') || 'None';
+}
+
 /**
  * Validates a Neighborhood Watch session before using its fields.
  * @param state - The generic save state.
@@ -51,6 +66,24 @@ function readState(state: GameState): NeighborhoodWatchState {
         const fields = session.character as { fields: Record<string, unknown> };
         const amount = fields.fields[key];
         return typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0;
+      }) ||
+      (session.character.fields.ratingScale !== undefined && session.character.fields.ratingScale !== 2) ||
+      (session.character.fields.conditions !== undefined &&
+        (!Array.isArray(session.character.fields.conditions) ||
+          !session.character.fields.conditions.every((condition: unknown) =>
+            typeof condition === 'string' && Boolean(condition.trim())))) ||
+      !Object.keys(saveLabels).every((key) => {
+        const value = (session.character as { fields: Record<string, unknown> }).fields[key];
+        const current = (session.character as { fields: Record<string, unknown> }).fields.ratingScale === 2;
+        return value === undefined || (typeof value === 'number' && Number.isInteger(value) &&
+          value >= (current ? 0 : 1) && value <= (current ? 5 : 10));
+      }) ||
+      !['skills', 'boons', 'banes'].every((key) => {
+        const value = (session.character as { fields: Record<string, unknown> }).fields[key];
+        const max = (session.character as { fields: Record<string, unknown> }).fields.ratingScale === 2 ? 5 : 10;
+        return value === undefined || (Array.isArray(value) && value.every((trait: unknown) =>
+          isTrait(trait) && (key !== 'skills' || !isRecord(trait) ||
+            (Number(trait.rating) >= 0 && Number(trait.rating) <= max))));
       }) ||
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
@@ -76,13 +109,41 @@ function readState(state: GameState): NeighborhoodWatchState {
         :
         state.pendingRoll.diceExpression !== '1d10' ||
         (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
-          ? session.discoveredLocations[state.currentRoomId] !== 'Road' ||
-            !['dodge-car', 'search-scene'].includes(state.pendingRoll.actionId)
+          ? (session.discoveredLocations[state.currentRoomId] === 'Road'
+            ? !['dodge-car', 'search-scene', 'road:dash', 'road:wade', 'road:push',
+              'road:sinkhole', 'road:notice'].includes(state.pendingRoll.actionId)
+            : session.discoveredLocations[state.currentRoomId] !== 'Alley' ||
+              !['avoid', 'wade', 'notice', 'lockpick', 'push', 'sanity']
+                .some((check) => state.pendingRoll?.actionId === `alley:${check}`))
           : state.pendingRoll.actionId !== 'discover-location')))) {
     throw new TypeError('Invalid Neighborhood Watch save data.');
   }
 
   return session as NeighborhoodWatchState;
+}
+
+/** Supplies the same read-only character details to creation and the saved sheet. */
+export function characterDetails(session: NeighborhoodWatchState) {
+  const fields = characterFields(session.character.fields);
+  const inventory = session.inventory.map(({ itemId, quantity }) => {
+    const gear = Object.hasOwn(gearTable, itemId) ? gearTable[itemId as keyof typeof gearTable] : undefined;
+    return `${gear?.name ?? itemId} ×${quantity}`;
+  }).join(', ') || 'None';
+  return [
+    { id: 'health', label: 'Health Pool', value: fields.health },
+    { id: 'power', label: 'Power Pool', value: fields.power },
+    { id: 'sanity', label: 'Sanity Pool', value: fields.sanity },
+    { id: 'points', label: 'Unspent customization points', value: fields.unspentPoints },
+    { id: 'avoid', label: saveLabels.avoid, value: fields.avoid },
+    { id: 'toughness', label: saveLabels.toughness, value: fields.toughness },
+    { id: 'sanity-save', label: saveLabels.sanitySave, value: fields.sanitySave },
+    { id: 'inventory', label: 'Inventory', value: inventory },
+    { id: 'skills', label: 'Skills', value: formatTraits(fields.skills) },
+    { id: 'boons', label: 'Boons', value: formatTraits(fields.boons) },
+    { id: 'banes', label: 'Banes', value: formatTraits(fields.banes) },
+    ...(fields.conditions?.length ? [{ id: 'conditions', label: 'Conditions',
+      value: fields.conditions.join(', ') }] : []),
+  ];
 }
 
 /** Module-owned validation, character sheet, and discovered map. */
@@ -95,16 +156,12 @@ export const gameViews: GameViews = {
     if (!session.isCharacterCreated) {
       return null;
     }
-    const { name, fields } = session.character;
+    const { name } = session.character;
+    const fields = characterFields(session.character.fields);
     return {
       name: validateName(name),
-      fields: [
-        { label: 'Health', value: fields.health },
-        { label: 'Power', value: fields.power },
-        { label: 'Sanity', value: fields.sanity },
-        { label: 'Unspent customization points', value: fields.unspentPoints },
-      ],
-      data: session.character,
+      fields: characterDetails(session).map(({ label, value }) => ({ label, value })),
+      data: { name, fields, inventory: session.inventory },
     };
   },
   map(state) {

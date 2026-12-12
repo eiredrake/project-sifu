@@ -50,7 +50,8 @@ export function applyModuleRequests(
             throw new Error('Finish the pending roll before starting another.');
           }
           state = { ...state, pendingRoll: { actionId, diceExpression } };
-          events.push({ type: 'rollRequested', diceExpression, label });
+          events.push({ type: 'rollRequested', diceExpression, label,
+            ...(request.continuation ? { continuation: true } : {}) });
         }
         break;
       }

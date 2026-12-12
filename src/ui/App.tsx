@@ -34,6 +34,7 @@ export function App(): ReactElement {
             key={active.id}
             initial={active.snapshot}
             showMap={active.showMap ?? false}
+            mapRequest={library.mapRequest?.gameId === active.id ? library.mapRequest.sequence : undefined}
             onSave={library.saveProgress}
             gameModule={opened.gameModule}
             appearance={appearance}

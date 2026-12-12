@@ -4,8 +4,9 @@ import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { EditButton } from './EditButton';
 
 /** Presents gameplay and its optional live map, keeping the setup map separate. */
-export function LiveMapLayout({ view, children, disabled, onEdit }: {
+export function LiveMapLayout({ view, children, disabled, onEdit, request }: {
   view?: GameView; children: ReactNode; disabled: boolean; onEdit: (id: string) => void;
+  request?: number;
 }) {
   const [panel, setPanel] = useState<'game' | 'map'>('game');
   const [pinned, setPinned] = useState(false);
@@ -13,6 +14,22 @@ export function LiveMapLayout({ view, children, disabled, onEdit }: {
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const map = view?.liveMap;
   const tile = view?.grid?.cells.find((cell) => cell.label === selected);
+  const [handledRequest, setHandledRequest] = useState<number>();
+
+  /** Uses the same map action for the menu and the gameplay button. */
+  function showMap(): void {
+    if (window.matchMedia('(min-width: 48rem)').matches) {
+      setPinned(!pinned);
+      setPanel('game');
+    } else {
+      setPanel('map');
+    }
+  }
+
+  if (map && request !== undefined && request !== handledRequest) {
+    setHandledRequest(request);
+    showMap();
+  }
 
   return <div className="live-map-layout" data-panel={map ? panel : 'game'}
     data-pinned={Boolean(map && pinned)} onTouchStart={(event) => {
@@ -35,12 +52,11 @@ export function LiveMapLayout({ view, children, disabled, onEdit }: {
       setPanel(dx > 0 ? 'map' : 'game');
     }}>
     {map && <nav className="live-map-controls" aria-label="Gameplay panels">
-      <button type="button" aria-pressed={panel === 'game'} onClick={() => setPanel('game')}>Game</button>
-      <button type="button" aria-pressed={panel === 'map'} onClick={() => setPanel('map')}>Map</button>
-      <button type="button" className="live-map-pin" aria-pressed={pinned} onClick={() => {
-        setPinned(!pinned);
+      <button type="button" onClick={() => {
+        setPinned(false);
         setPanel('game');
-      }}>{pinned ? 'Unpin map' : 'Pin map'}</button>
+      }}>Game</button>
+      <button type="button" aria-pressed={pinned || panel === 'map'} onClick={showMap}>Map</button>
     </nav>}
     <div className="live-map-game">{children}</div>
     {map && <aside className="live-map-panel" aria-label="Gameplay map">

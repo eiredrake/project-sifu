@@ -14,6 +14,7 @@ export type ModuleFormControls = {
 
 /** A form authored by the module and rendered by the host. */
 export type ModuleForm = {
+  readonly layout?: 'columns';
   readonly presentation?: 'prompt';
   readonly id: string;
   readonly title: string;

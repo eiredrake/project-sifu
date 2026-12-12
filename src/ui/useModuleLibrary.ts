@@ -28,6 +28,7 @@ export function useModuleLibrary() {
   const [modules, setModules] = useState<readonly ModuleManifest[]>([]);
   const [saved, setSaved] = useState<GameLibrary>({ games: [], active: {} });
   const [opened, setOpened] = useState<OpenedGame | null>(null);
+  const [mapRequest, setMapRequest] = useState<{ gameId: string; sequence: number }>();
   const [startup, setStartup] = useState(readStartupChoice);
   const [startupModule, setStartupModule] = useState<string>();
   const [isInitializing, setIsInitializing] = useState(true);
@@ -249,6 +250,14 @@ export function useModuleLibrary() {
     }
   }
 
+  /** Opens the selected playthrough and requests its shared map control. */
+  async function openGameMap(game: SavedGame): Promise<boolean> {
+    if (opened?.gameId !== game.id && !await activate(game.moduleId, game.id)) return false;
+    if (!game.showMap && !setShowMap(game.id, true)) return false;
+    setMapRequest((previous) => ({ gameId: game.id, sequence: (previous?.sequence ?? 0) + 1 }));
+    return true;
+  }
+
   /** Submits a view prompt against the latest saved state for the selected game. */
   async function submitViewPrompt(
     game: SavedGame, formId: string, values: Readonly<Record<string, string>>,
@@ -280,7 +289,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt, setShowMap,
+    submitViewPrompt, setShowMap, openGameMap, mapRequest,
   };
 }
 

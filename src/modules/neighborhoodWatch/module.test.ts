@@ -1,14 +1,65 @@
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { enterRoom } from '../../engine/enterRoom';
 import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { startRoll } from '../../engine/startRoll';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule } from './module';
 import { createNeighborhoodWatchSession } from './state';
+import { generateScene } from './sceneTables';
+import { locationTypeByRoll } from './locationTypes';
+import { resolveCheck } from './savingThrows';
+
+afterEach(() => vi.restoreAllMocks());
+
+test.each([[7, 0], [6, 1], [4, 1], [3, 2], [1, 2]])(
+  'car Avoid roll %i applies %i wound points', (face, wounds) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const module = neighborhoodWatchModule;
+    const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, module);
+    vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.85);
+    const road = submitRoll(entry.state, [1], module);
+    const result = submitRoll(road.state, [face], module);
+    expect(result.state.moduleState).toMatchObject({ character: { fields: {
+      health: 10 - wounds, wounds, banes: wounds === 2 ? ['Broken limb'] : [],
+    } } });
+  },
+);
+
+test('exploding checks apply modifiers once, meet TN, and enforce both automatic thresholds', () => {
+  const ability = { kind: 'skill' as const, id: 'first-aid' };
+  expect(resolveCheck([5], { skills: [{ id: 'first-aid', rating: 2 }] },
+    { ability, tn: 8, modifier: 1 })).toMatchObject({ total: 8, success: true });
+  expect(resolveCheck([1], {}, { ability, tn: -1, modifier: -2 }))
+    .toMatchObject({ total: -1, success: false });
+  expect(resolveCheck([10, 5], {}, { ability, tn: 20 }))
+    .toMatchObject({ total: 15, success: true });
+  expect(resolveCheck([10, 10], {}, { ability, tn: 30 })).toBeNull();
+  expect(resolveCheck([10, 10, 3], { skills: [{ id: 'first-aid', rating: 2 }] },
+    { ability, tn: 30, modifier: -1 })).toEqual({ dice: [10, 10, 3], total: 24, success: true });
+  expect(() => resolveCheck([1], {}, { ability, tn: 5, modifier: 3 })).toThrow(RangeError);
+});
+
+test('old character sheets retain their pools and inventory and gain default saves', () => {
+  const module = neighborhoodWatchModule;
+  const initial = createNeighborhoodWatchSession();
+  const inventory = [{ itemId: 'water', quantity: 3 }];
+  const fields = { health: 7, power: 1, sanity: 8, unspentPoints: 4, avoid: 9, toughness: 1 };
+  const legacy = { ...initial, moduleState: { ...initial.moduleState, isCharacterCreated: true,
+    character: { name: 'Riley', fields }, inventory } };
+  module.gameViews?.validate(legacy);
+  const migrated = restoreSession({ state: legacy, events: [] }, module);
+  const sheet = module.gameViews?.character(migrated.state);
+  expect(sheet?.data).toMatchObject({ inventory, fields: {
+    ...fields, ratingScale: 2, avoid: 4, toughness: 0, sanitySave: 2, skills: [], boons: [], banes: [],
+  } });
+  expect(sheet?.fields).toContainEqual({ label: 'Sanity Save', value: 2 });
+});
 
 test('routes each gear choice once and transfers the specific instance atomically', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   const original = neighborhoodWatchModule;
   const entered = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, original);
+  vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.85);
   const road = submitRoll(entered.state, [1], original);
   const handler = vi.fn(original.handleRequest);
   const module = { ...original, handleRequest: handler };
@@ -53,16 +104,18 @@ test('entering AA requests a d10 and a roll of 4 discovers a Store', () => {
 });
 
 test('Road discovery creates a persisted scene, search reveals loot, and dodge resolves once', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);
+  vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.85);
   const discovered = submitRoll(entry.state, [1], neighborhoodWatchModule);
   expect(discovered.state.moduleState).toMatchObject({ scenes: {
     AA: { locationType: 'Road', searched: false, dodgeResolved: false },
   } });
   expect(discovered.events).toContainEqual(expect.objectContaining({
-    type: 'rollRequested', label: 'Roll 1d10 to Dodge',
+    type: 'rollRequested', label: 'Roll 1d10 to Dodge (Avoid +2, TN 9)',
   }));
 
-  const dodgeFirst = submitRoll(discovered.state, [8], neighborhoodWatchModule);
+  const dodgeFirst = submitRoll(discovered.state, [7], neighborhoodWatchModule);
   const search = selectAction(dodgeFirst.state, 'search-scene', neighborhoodWatchModule);
   const searched = submitRoll(search.state, [8], neighborhoodWatchModule);
   expect(searched.state.moduleState).toMatchObject({ scenes: {
@@ -77,12 +130,60 @@ test('Road discovery creates a persisted scene, search reveals loot, and dodge r
     .toMatchObject({ wounds: 0 });
   expect(selectAction(searched.state, 'search-scene', neighborhoodWatchModule).events).toEqual([]);
 });
+
+test('linked discovery tables cover every type and yield distinct Road outcomes', () => {
+  const variants = [0, 0.35, 0.65, 0.95].map((roll) => generateScene('AA', 'Road', () => roll));
+  expect(new Set(variants.map(({ discoveryId }) => discoveryId)).size).toBe(4);
+  expect(variants[2].encounter?.kind).toBe('monster');
+  for (const [face, type] of Object.entries(locationTypeByRoll)) {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);
+    const discovered = submitRoll(entry.state, [Number(face)], neighborhoodWatchModule);
+    expect(discovered.state.moduleState).toMatchObject({ scenes: { AA: { locationType: type } } });
+    expect(discovered.events).toContainEqual(expect.objectContaining({
+      type: 'textOutput', target: 'locationDescription', text: expect.stringContaining(type),
+    }));
+    expect(discovered.events).toContainEqual(expect.objectContaining({
+      type: 'actionOffered', actionId: 'travel:BA',
+    }));
+  }
+});
+
+test('two outdoor tiles share daily weather and revisits preserve discovery after the day changes', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  const module = neighborhoodWatchModule;
+  const started = startSession(module);
+  const created = submitForm(started.state, 'create-character', { name: 'Riley' }, module);
+  random.mockReturnValueOnce(0).mockReturnValueOnce(0);
+  const entry = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  const road = submitRoll(entry.state, [1], module);
+  const named = submitForm(road.state, 'rename-location:AA', { name: 'My Road' }, module);
+  const original = generateScene('AA', 'Road', () => 0.99);
+  const east = selectAction(named.state, 'travel:BA', module);
+  const other = submitRoll(east.state, [1], module);
+  expect(other.events).toContainEqual(expect.objectContaining({ text: expect.stringContaining('Clear and icy') }));
+  const west = selectAction(other.state, 'travel:AA', module);
+  const eastAgain = selectAction(west.state, 'travel:BA', module);
+  random.mockReturnValueOnce(0.5);
+  const nextDay = selectAction(eastAgain.state, 'travel:AA', module);
+  expect(nextDay.state.moduleState).toMatchObject({
+    time: { day: 2, weather: { label: 'Snowing' } },
+    locationNames: { AA: 'My Road' }, scenes: { AA: { discoveryId: original.discoveryId } },
+  });
+  expect(nextDay.events).toContainEqual(expect.objectContaining({
+    text: expect.stringContaining('Weather: Snowing'),
+  }));
+  random.mockClear();
+  restoreSession(nextDay, module);
+  expect(random).not.toHaveBeenCalled();
+});
 test('creates one default name and keeps the draft when the name is rejected', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
     const opened = startSession(neighborhoodWatchModule);
     const formEvent = opened.events.find((event) => event.type === 'formRequested');
-    expect(formEvent?.form.fields.map((field) => field.kind === 'file' ? undefined : field.value)).toEqual(['Alex Reed', 10, 1, 10, 10]);
+    expect(formEvent?.form.fields.map((field) => field.kind === 'file' ? undefined : field.value))
+      .toEqual(['Alex Reed', 10, 10, 10, 10, 2, 2, 2, 'food ×1, water ×1', 'None', 'None', 'None']);
     expect(() => submitForm(opened.state, 'create-character', { name: '   ' }, neighborhoodWatchModule))
       .toThrow('Enter a character name.');
     expect(opened.state.moduleState).toMatchObject({
@@ -93,7 +194,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     }, neighborhoodWatchModule);
     expect(created.state.moduleState).toMatchObject({
       isCharacterCreated: true,
-      character: { name: 'Riley Chen', fields: { health: 10, power: 1, sanity: 10, unspentPoints: 10 } },
+      character: { name: 'Riley Chen', fields: { health: 10, power: 10, sanity: 10, unspentPoints: 10 } },
     });
     expect(created.events).toContainEqual(expect.objectContaining({
       type: 'rollOffered', actionId: 'random-start',

@@ -1,12 +1,17 @@
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
-import { gameViews, validateName } from './gameViews';
+import { characterDetails, gameViews, validateName } from './gameViews';
 import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
-import { createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
+import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
+import { resolveCheck, type Check } from './savingThrows';
+import { alleyChecks, type AlleyEvent } from './alleyEvents';
 import type { ModulePreferences } from '../../engine/modulePreferences';
 import { gearTable, type GearInstance } from './gear';
 import { locationEdit, locationName } from './locationNames';
+import { generateScene } from './sceneTables';
+import { advanceTime, changeWeather, startTime, type NeighborhoodTime } from './weather';
+import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -16,6 +21,15 @@ function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
 
 const renameAction = { type: 'offerAction', actionId: 'rename-character', label: 'Rename Character' } as const;
 type Direction = 'North' | 'East' | 'South' | 'West';
+
+const carSave: Check = { ability: { kind: 'save', id: 'avoid' }, tn: 9 };
+
+/** Formats the car's saving throw prompt from the character's current rating. */
+function dodgeLabel(session: NeighborhoodWatchState, dice: readonly number[] = []): string {
+  const avoid = characterFields(session.character.fields).avoid;
+  const roll = dice.length ? 'Roll another d10 to Dodge' : 'Roll 1d10 to Dodge';
+  return `${roll} (Avoid +${avoid}, TN ${carSave.tn})`;
+}
 
 /** Returns the canonical key shared by both sides of a connection. */
 function connectionKey(first: LocationId, second: LocationId): string {
@@ -61,21 +75,17 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
  * @returns The module form request.
  */
 function characterForm(session: NeighborhoodWatchState, isRename: boolean): ModuleRequest {
-  const { health, power, sanity, unspentPoints } = session.character.fields;
   return {
     type: 'requestForm',
     form: {
       id: isRename ? 'rename-character' : 'create-character',
       title: isRename ? 'Rename Character' : 'Create Character',
       submitLabel: isRename ? 'Save name' : 'Create Character',
+      ...(isRename ? {} : { layout: 'columns' as const }),
       fields: [
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
-        ...(isRename ? [] : [
-          { id: 'health', label: 'Health', kind: 'display' as const, value: health },
-          { id: 'power', label: 'Power', kind: 'display' as const, value: power },
-          { id: 'sanity', label: 'Sanity', kind: 'display' as const, value: sanity },
-          { id: 'points', label: 'Unspent customization points', kind: 'display' as const, value: unspentPoints },
-        ]),
+        ...(isRename ? [] : characterDetails(session).map((field) =>
+          ({ ...field, kind: 'display' as const }))),
       ],
     },
   };
@@ -150,70 +160,370 @@ function showSceneLog(
   ]);
 }
 
-function roadScene(locationId: LocationId): NeighborhoodWatchScene {
-  return {
-    locationId, locationType: 'Road',
-    description: 'Ice glitters across the road. A car skids sideways toward you, while three snowmen watch from the bank.',
-    visibleGear: [{ id: `${locationId}:snow-shovel`, gearId: 'snow-shovel' }],
-    hiddenLoot: 'A sealed emergency kit is buried beneath the snow.',
-    hiddenThreat: 'The buried snow shifts under the snowmen.',
-    searched: false, revealed: false, dodgeResolved: false,
-    log: [carWarning],
-    temperatureFahrenheit: 18, snowDepthInches: 8, weather: 'Clear',
-  };
-}
-
-function sceneDescription(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string): string {
+function sceneDescription(
+  scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string, time?: NeighborhoodTime,
+): string {
+  const weather = scene.indoors ? { label: 'Sheltered indoors', fahrenheit: scene.temperatureFahrenheit }
+    : time?.weather ?? { label: scene.weather ?? 'Clear', fahrenheit: scene.temperatureFahrenheit,
+      snowInches: scene.snowDepthInches };
+  const snowInches = 'snowInches' in weather ? weather.snowInches : undefined;
   const temperature = preferences.temperature === 'celsius'
-    ? `${Math.round((scene.temperatureFahrenheit - 32) * 5 / 9)}°C`
-    : `${scene.temperatureFahrenheit}°F`;
+    ? `${Math.round((weather.fahrenheit - 32) * 5 / 9)} °C`
+    : `${weather.fahrenheit} °F`;
   const depth = preferences.measurements === 'metric'
-    ? `${Math.round(scene.snowDepthInches * 2.54)} cm`
-    : `${scene.snowDepthInches} inches`;
+    ? `${Math.round((snowInches ?? 0) * 2.54)} cm` : `${snowInches ?? 0} inches`;
   return [
-    `Current Location: ${name} Rename location\nTemperature: ${temperature.replace('°', ' °')}\nWeather: ${scene.weather ?? 'Clear'}`,
-    `Ice glitters across the road. Snow lies ${depth} deep, and three snowmen watch from the bank.`,
-    ...visibleGear(scene).map(({ gearId }) => `A ${gearTable[gearId].name} sticks out of the snowbank.`),
+    `Current Location: ${name} Rename location\nTemperature: ${temperature}\nWeather: ${weather.label}`,
+    scene.discoveryId ? scene.description : 'The road curves past a low embankment.',
+    snowInches ? `Snow lies ${depth} deep.` : '',
+    scene.vehicle === brokenVehicle.id ? brokenVehicle.description :
+      scene.vehicle === workingVehicle.id ? workingVehicle.description : '',
+    ...visibleGear(scene).map(({ gearId }) => gearId === 'snow-shovel' && snowInches
+      ? 'A snow shovel sticks out of the snowbank.' : `You can see a ${gearTable[gearId].name} nearby.`),
   ].filter(Boolean).join('\n\n');
 }
 
 const defaultUnits: ModulePreferences = { measurements: 'us', temperature: 'fahrenheit' };
 
-function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string): ModuleRequest {
+function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
+  time?: NeighborhoodTime): ModuleRequest {
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
-    text: sceneDescription(scene, preferences, name),
+    text: sceneDescription(scene, preferences, name, time),
     actionableItems: [locationEdit(scene.locationId), ...visibleGear(scene).map(({ id, gearId }) => ({
       id, phrase: gearTable[gearId].name, actions: ['examine', 'pick-up'],
     } as const))] };
 }
 
-function sceneRequests(scene: NeighborhoodWatchScene, name: string): readonly ModuleRequest[] {
+function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly ModuleRequest[] {
   return [
-    sceneText(scene, defaultUnits, name),
-    ...(scene.searched ? [] : [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
+    sceneText(scene, defaultUnits, locationName(session, scene.locationId), session.time),
+    ...(scene.searched || (!scene.hiddenLoot && !scene.hiddenThreat) ? [] :
+      [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
-      label: 'Roll 1d10 to Dodge', diceExpression: '1d10', mode: 'required' as const }]),
+      label: dodgeLabel(session), diceExpression: '1d10', mode: 'required' as const }]),
   ];
 }
 
 /** Builds the current location heading and module-defined travel actions. */
 function locationRequests(session: NeighborhoodWatchState, restoreLog = true): readonly ModuleRequest[] {
   const location = session.currentLocationId;
-  const name = locationName(session, location);
   const exits = exitsFor(location);
   const scene = session.scenes?.[location];
   return [
-    ...(scene ? sceneRequests(scene, name) : [locationHeading(session, location)]),
+    ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location]) : []),
+    ...alleyControls(session, scene?.alleyEvent),
+    ...roadControls(session, scene),
     ...(scene && !scene.dodgeResolved ? [] : exits.map(({ direction, target }) => {
       const obstruction = session.exits?.[connectionKey(location, target)];
       const blocked = obstruction && !obstruction.cleared;
       const label = blocked ? `${direction} — ${obstruction.reason}` : `${direction} to ${target[0]}:${target[1]}`;
-      return { type: 'offerAction' as const, actionId: `travel:${target}`, label: direction,
+      const canReopen = blocked && obstruction.reason === 'Service gate latched' &&
+        obstruction.eventOrigin !== undefined && obstruction.eventOrigin !== location;
+      const serviceDoor = scene?.alleyEvent?.id === 'motion-light' && scene.alleyEvent.target === target;
+      return { type: 'offerAction' as const, actionId: `travel:${target}`,
+        label: canReopen ? `Reopen gate (${direction})` : serviceDoor ? `Service door (${direction})` : direction,
         ...(blocked ? { icon: 'lock' as const,
           description: label } : {}) };
     })),
   ];
+}
+
+type RoadCheckId = keyof typeof roadChecks;
+
+/** Requests an exploding check for a Road event using the shared dice UI. */
+function roadRoll(id: RoadCheckId, continuation = false): ModuleRequest {
+  const { label, tn } = roadChecks[id];
+  return { type: 'requestRoll', actionId: `road:${id}`, mode: 'required', continuation,
+    diceExpression: '1d10', label: `Roll ${continuation ? 'another d10' : '1d10'}: ${label} TN ${tn}` };
+}
+
+/** Lists the choices available in the current Road scene. */
+function roadControls(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene): readonly ModuleRequest[] {
+  if (!scene) return [];
+  const offer = (id: string, label: string): ModuleRequest =>
+    ({ type: 'offerAction', actionId: `road:${id}`, label });
+  const event = scene.roadEvent;
+  const vehicle = scene.vehicle ? [offer('examine-vehicle', 'Examine vehicle')] : [];
+  if (!event || event.resolved || event.choice) return vehicle;
+  switch (event.id) {
+    case 'electrical-disturbance':
+      return [offer('detour', 'Take another route'), offer('dash', 'Dash past the cable')];
+    case 'plumbing-problems':
+      return [offer('detour', 'Take a detour'), offer('wade', 'Wade Through')];
+    case 'vehicle-breakdown': return [...vehicle, offer('continue', 'Continue')];
+    case 'road-fire':
+      return [offer('detour', 'Take another route'), offer('push', 'Push through flames'),
+        ...(session.inventory.some(({ itemId }) => ['extinguisher', 'fire-extinguisher'].includes(itemId))
+          ? [offer('extinguish', 'Use fire extinguisher')] : [])];
+    case 'sinkhole': return [roadRoll('sinkhole')];
+    case 'distant-blast': return [offer('notice', 'Identify the direction')];
+    default: return vehicle;
+  }
+}
+
+/** Prepares a Road result once, including shared weather and connected exit changes. */
+function prepareRoad(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): NeighborhoodWatchState {
+  const event = scene.roadEvent;
+  if (!event) return session;
+  const id = scene.locationId;
+  const blockers = {
+    'electrical-disturbance': 'Sparking cable', 'blocked-by-debris': 'Rubble',
+    'road-fire': 'Roadside fire', sinkhole: 'Sinkhole',
+  } as const;
+  const reason = Object.hasOwn(blockers, event.id) ? blockers[event.id as keyof typeof blockers] : undefined;
+  const target = reason ? exitsFor(id).find(({ target }) => {
+    const key = connectionKey(id, target);
+    const edge = session.exits?.[key];
+    return (!edge || edge.cleared) && preservesConnectivity(session.exits ?? {}, key);
+  })?.target : undefined;
+  const time = event.id === 'weather-change' && session.time ? changeWeather(session.time) : session.time;
+  const icyCar = event.id === 'car-passes' && time?.weather.label === 'Clear and icy';
+  const affected = event.id === 'weather-change' ? [`The weather changes to ${time?.weather.label ?? 'clear skies'}.`]
+    : event.id === 'car-passes' ? [icyCar ? carWarning : 'A car drives by and continues down the road.']
+    : reason && !target ? [...sceneHistory(scene), 'The usual routes remain open.'] : sceneHistory(scene);
+  const updated = { ...scene, log: affected, roadEvent: { ...event, target,
+    resolved: event.resolved || ['blocked-by-debris', 'weather-change', 'car-passes'].includes(event.id) ||
+      (Boolean(reason) && !target && event.id !== 'sinkhole'),
+  }, ...(event.id === 'vehicle-breakdown' ? { vehicle: brokenVehicle.id } : {}),
+  ...(icyCar ? { dodgeResolved: false,
+    visibleGear: [{ id: `${id}:snow-shovel`, gearId: 'snow-shovel' as const }],
+    hiddenLoot: 'A sealed emergency kit is buried beside the road.',
+    hiddenThreat: 'Something shifts beneath the debris.',
+  } : {}) };
+  const exits = reason && target ? { ...session.exits, [connectionKey(id, target)]: {
+    kind: 'roadblock' as const, reason, cleared: false, eventOrigin: id,
+    ...(event.id === 'road-fire' ? { requiredTool: 'extinguisher' as const } : {}),
+  } } : session.exits;
+  return { ...session, time, exits, scenes: { ...session.scenes, [id]: updated } };
+}
+
+/** Saves a Road outcome and optionally crosses its cleared obstruction. */
+function finishRoad(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
+  message: string, destination?: LocationId): readonly ModuleRequest[] {
+  const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
+    ...scene, log: [...sceneHistory(scene), message],
+  } } };
+  if (destination) return [{ type: 'replaceModuleState', moduleState: {
+    ...updated, currentLocationId: destination, time: advanceTime(updated.time ?? startTime(() => 0)),
+  } }, { type: 'enterRoom', roomId: destination }];
+  return [{ type: 'replaceModuleState', moduleState: updated },
+    ...locationRequests(updated, false), logText(message)];
+}
+
+/** Resolves a Road choice or the next die of its persisted check. */
+function handleRoad(session: NeighborhoodWatchState, actionId: string, face?: number): readonly ModuleRequest[] {
+  const scene = session.scenes?.[session.currentLocationId];
+  if (!scene) return [];
+  const event = scene.roadEvent;
+  const choice = actionId.slice('road:'.length);
+  const choices = roadControls(session, scene);
+  const key = event?.target ? connectionKey(scene.locationId, event.target) : undefined;
+  const edge = key ? session.exits?.[key] : undefined;
+  const cleared = key && edge ? { ...session, exits: { ...session.exits, [key]: { ...edge, cleared: true } } }
+    : session;
+  const resolved = event ? { ...event, resolved: true, choice: undefined, dice: undefined } : undefined;
+  if (face === undefined) {
+    if (!choices.some((control) => control.type === 'offerAction' && control.actionId === actionId)) return [];
+    if (choice === 'examine-vehicle') return finishRoad(session, { ...scene, roadEvent: resolved },
+      scene.vehicle === workingVehicle.id ? workingVehicle.examination : brokenVehicle.examination);
+    if (!event) return [];
+    if (choice === 'continue') return finishRoad(session, { ...scene, roadEvent: resolved }, 'You leave the vehicle alone.');
+    if (choice === 'detour') return finishRoad(session, { ...scene, roadEvent: resolved }, 'You decide to take another route.');
+    if (choice === 'extinguish') return finishRoad(cleared, { ...scene, roadEvent: resolved }, 'You put out the roadside fire.');
+    if (!Object.hasOwn(roadChecks, choice)) return [];
+  } else if (!event || event.resolved || !Object.hasOwn(roadChecks, choice) ||
+      (event.choice !== choice && !choices.some((control) =>
+        control.type === 'requestRoll' && control.actionId === actionId))) return [];
+  if (!event) return [];
+  const id = choice as RoadCheckId;
+  const fields = characterFields(session.character.fields);
+  const dice = face === undefined ? [] : [...(event.dice ?? []), face];
+  const result = face === undefined ? null : resolveCheck(dice, fields, roadChecks[id]);
+  if (!result) return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
+    ...session.scenes, [scene.locationId]: { ...scene, roadEvent: { ...event, choice, dice } },
+  } } }, roadRoll(id, face !== undefined)];
+  const success = result.success;
+  const outcomes = {
+    dash: ['You dash past the cable.', 'The cable shocks you. Take a 1-point wound and lose 1 Health.'],
+    wade: ['You wade through without getting sick.', 'You wade through and become diseased.'],
+    push: ['You get through the flames.', 'The flames drive you back. Lose 1 Health.'],
+    sinkhole: ['You leap clear of the collapsing pavement.', 'The collapsing pavement injures you. Take a 1-point wound and lose 1 Health.'],
+    notice: ['The sound came from the north.', 'You cannot tell where the sound came from.'],
+  } as const;
+  const crossed = success && (id === 'dash' || id === 'push');
+  const next = success ? crossed ? cleared : session : { ...session, character: {
+    ...session.character, fields: { ...fields,
+      ...(id === 'dash' || id === 'push' || id === 'sinkhole'
+        ? { health: Math.max(0, fields.health - 1) } : {}),
+      ...(id === 'dash' || id === 'sinkhole' ? { wounds: (fields.wounds ?? 0) + 1 } : {}),
+      ...(id === 'wade' ? { conditions: [...new Set([...(fields.conditions ?? []), 'Diseased'])] } : {}),
+    },
+  } };
+  return finishRoad(next, { ...scene, roadEvent: resolved }, outcomes[id][success ? 0 : 1],
+    crossed ? event.target : undefined);
+}
+
+type AlleyCheckId = keyof typeof alleyChecks;
+
+/** Offers a named Alley choice through ordinary module actions. */
+function alleyChoice(id: string, label: string): ModuleRequest {
+  return { type: 'offerAction', actionId: `alley:${id}`, label };
+}
+
+/** Requests one die for an Alley check, including an exploding continuation. */
+function alleyRoll(id: AlleyCheckId, continuation = false): ModuleRequest {
+  const { label, tn } = alleyChecks[id];
+  return { type: 'requestRoll', actionId: `alley:${id}`, mode: 'required', continuation,
+    diceExpression: '1d10', label: `Roll ${continuation ? 'another d10' : '1d10'}: ${label} TN ${tn}` };
+}
+
+/** Lists the active event choices without replacing normal exploration. */
+function alleyControls(session: NeighborhoodWatchState, event?: AlleyEvent): readonly ModuleRequest[] {
+  if (!event) return [];
+  const blocked = event.target && session.exits?.[connectionKey(session.currentLocationId, event.target)];
+  if (event.id === 'gate-slams-shut') {
+    return blocked && !blocked.cleared ? [alleyChoice('lockpick', 'Lockpick gate')] : [];
+  }
+  if (event.id === 'dumpster-fire') {
+    if (!blocked || blocked.cleared) return [];
+    return [
+      ...(!event.resolved ? [alleyChoice('push', 'Push through smoke')] : []),
+      ...(session.inventory.some(({ itemId }) => itemId === 'extinguisher')
+        ? [alleyChoice('extinguish', 'Use extinguisher')] : []),
+    ];
+  }
+  if (event.resolved || event.choice) return [];
+  switch (event.id) {
+    case 'falling-fire-escape': return [alleyRoll('avoid')];
+    case 'fresh-trail': return [alleyRoll('notice')];
+    case 'wrong-shadow': return [alleyRoll('sanity')];
+    case 'flooded-drain': return [alleyChoice('turn-back', 'Turn Back'), alleyChoice('wade', 'Wade Through')];
+    case 'something-in-the-drain': return [
+      alleyChoice('listen', 'Listen'), alleyChoice('examine', 'Examine'), alleyChoice('walk-away', 'Walk Away'),
+    ];
+    default: return [];
+  }
+}
+
+/** Sets the event's shared edge only where the neighborhood stays connected. */
+function prepareAlley(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): NeighborhoodWatchState {
+  const event = scene.alleyEvent;
+  const id = scene.locationId;
+  if (!event) return session;
+  const gate = event.id === 'gate-slams-shut';
+  const fire = event.id === 'dumpster-fire';
+  const door = event.id === 'motion-light';
+  const target = gate || fire || door ? exitsFor(id).find(({ target }) => {
+    const key = connectionKey(id, target);
+    const existing = session.exits?.[key];
+    return (!existing || existing.cleared) && (door || preservesConnectivity(session.exits ?? {}, key));
+  })?.target : undefined;
+  const edge = (gate || fire) && target ? {
+    [connectionKey(id, target)]: {
+      kind: gate ? 'locked-door' as const : 'roadblock' as const,
+      reason: gate ? 'Service gate latched' : 'Dumpster fire', cleared: false, eventOrigin: id,
+      requiredTool: gate ? 'lockpick' as const : 'extinguisher' as const,
+    },
+  } : undefined;
+  const log = [...sceneHistory(scene)];
+  if ((gate || fire || door) && !target) log.push('The usual routes remain open.');
+  const alerted = event.id === 'giveaway-noise' && scene.encounter;
+  if (alerted) {
+    log.push('The encounter notices the noise.');
+  }
+  return { ...session, ...(edge ? { exits: { ...session.exits, ...edge } } : {}),
+    scenes: { ...session.scenes, [id]: { ...scene, log,
+      ...(alerted ? { encounter: { ...alerted, alerted: true } } : {}), alleyEvent: {
+      ...event, target, resolved: event.resolved || door || event.id === 'giveaway-noise' ||
+        ((gate || fire) && !target),
+    } } } };
+}
+
+/** Saves Alley outcomes alongside any character or exit changes, then restores exploration. */
+function finishAlley(
+  session: NeighborhoodWatchState, scene: NeighborhoodWatchScene, event: AlleyEvent, message: string,
+): readonly ModuleRequest[] {
+  const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
+    ...scene, alleyEvent: event, log: [...sceneHistory(scene), message],
+  } } };
+  return [{ type: 'replaceModuleState', moduleState: updated },
+    ...locationRequests(updated, false), logText(message)];
+}
+
+/** Handles a currently offered Alley action or the next die for its check. */
+function handleAlley(
+  session: NeighborhoodWatchState, actionId: string, face?: number,
+): readonly ModuleRequest[] {
+  const scene = session.scenes?.[session.currentLocationId];
+  const event = scene?.alleyEvent;
+  if (!scene || !event) return [];
+  const choice = actionId.slice('alley:'.length);
+  const controls = alleyControls(session, event);
+  const edgeKey = event.target ? connectionKey(scene.locationId, event.target) : undefined;
+  const edge = edgeKey ? session.exits?.[edgeKey] : undefined;
+  const cleared = edge && edgeKey ? { ...session,
+    exits: { ...session.exits, [edgeKey]: { ...edge, cleared: true } } } : session;
+  const resolved = { ...event, resolved: true, choice: undefined, dice: undefined };
+  if (face === undefined) {
+    if (!controls.some((control) => control.type === 'offerAction' && control.actionId === actionId)) return [];
+    if (choice === 'extinguish') return finishAlley(cleared, scene, resolved, 'You put out the dumpster fire.');
+    if (choice === 'turn-back') return finishAlley(session, scene, resolved, 'You turn back from the flooded grate.');
+    if (choice === 'walk-away') return finishAlley(session, scene, resolved, 'You walk away from the grate.');
+    if (choice === 'listen' || choice === 'examine') {
+      return finishAlley(session, { ...scene, encounter: {
+        kind: 'monster', id: 'drain-voice', statBlockId: 'drain-voice',
+      } }, resolved, 'A pale figure rises beneath the grate, meets your gaze, then retreats into the drain.');
+    }
+    if (!Object.hasOwn(alleyChecks, choice)) return [];
+    return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
+      ...session.scenes, [scene.locationId]: { ...scene, alleyEvent: { ...event, choice } },
+    } } }, alleyRoll(choice as AlleyCheckId)];
+  }
+
+  if (event.resolved || !Object.hasOwn(alleyChecks, choice) ||
+      (event.choice !== choice && !controls.some((control) =>
+        control.type === 'requestRoll' && control.actionId === actionId))) return [];
+  const checkId = choice as AlleyCheckId;
+  const fields = characterFields(session.character.fields);
+  const dice = [...(event.dice ?? []), face];
+  const result = resolveCheck(dice, fields, alleyChecks[checkId]);
+  if (!result) return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
+    ...session.scenes, [scene.locationId]: { ...scene, alleyEvent: { ...event, choice, dice } },
+  } } }, alleyRoll(checkId, true)];
+
+  const success = result.success;
+  const saveFields = (nextFields: typeof fields): NeighborhoodWatchState => ({
+    ...session, character: { ...session.character, fields: nextFields },
+  });
+  const wounded = () => saveFields({
+    ...fields, health: Math.max(0, fields.health - 1), wounds: (fields.wounds ?? 0) + 1,
+  });
+  switch (checkId) {
+    case 'avoid': return finishAlley(success ? session : wounded(), scene, resolved,
+      success ? 'You dodge the falling ladder.' : 'The ladder hits you. Take a 1-point wound and lose 1 Health.');
+    case 'wade': return finishAlley(success ? session : saveFields({ ...fields,
+      conditions: [...new Set([...(fields.conditions ?? []), 'Diseased'])],
+    }), scene, resolved, success ? 'You wade through without getting sick.' : 'You wade through and become diseased.');
+    case 'notice': return finishAlley(session, scene, resolved,
+      success ? 'You spot a clue: a brass key tag marked “Laundry 3” beside the last print.' : 'You find nothing further.');
+    case 'lockpick': return finishAlley(success ? cleared : session, scene,
+      success ? resolved : { ...resolved, resolved: false },
+      success ? 'You pick the lock and reopen the service gate.' : 'The service gate stays shut.');
+    case 'push': {
+      if (!success || !event.target) return finishAlley(wounded(), scene, resolved,
+        'The fire drives you back. Take a 1-point wound and lose 1 Health.');
+      const [saved] = finishAlley(cleared, scene, resolved, 'You get past the smoke. The route is usable.');
+      if (saved.type !== 'replaceModuleState') return [];
+      const updated = saved.moduleState as NeighborhoodWatchState;
+      return [{ ...saved, moduleState: { ...updated, currentLocationId: event.target,
+        time: advanceTime(updated.time ?? startTime(() => 0)) } },
+      { type: 'enterRoom', roomId: event.target }];
+    }
+    case 'sanity': return finishAlley(success ? session : saveFields({
+      ...fields, sanity: Math.max(0, fields.sanity - 1),
+    }), scene, resolved, success ? 'You steady yourself as the shadow fades.' : 'The wrong shadow rattles you. Lose 1 Sanity.');
+  }
 }
 
 /** Displays the header for a location without authored scene content. */
@@ -265,6 +575,20 @@ export const neighborhoodWatchModule: GameModule = {
   },
 
   handleRequest(request) {
+    if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
+        request.actionId.startsWith('road:')) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session || request.state.currentRoomId !== session.currentLocationId) return [];
+      return handleRoad(session, request.actionId,
+        request.type === 'rollCompleted' ? request.faces[0] : undefined);
+    }
+    if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
+        request.actionId.startsWith('alley:')) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session || request.state.currentRoomId !== session.currentLocationId) return [];
+      return handleAlley(session, request.actionId,
+        request.type === 'rollCompleted' ? request.faces[0] : undefined);
+    }
     if (request.type === 'performAction' && request.actionType === 'edit') {
       const session = request.state.moduleState as NeighborhoodWatchState;
       const id = locationIds.find((id) => id === request.itemId);
@@ -306,7 +630,7 @@ export const neighborhoodWatchModule: GameModule = {
           { itemId: item.gearId, instanceId: item.id, quantity: 1 }] : session.inventory };
       return [{ type: 'replaceModuleState', moduleState: updated },
         ...(request.state.pendingRoll
-          ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId))] : []
+          ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId), updated.time)] : []
           : locationRequests(updated, false).filter((request) => pickedUp || request.type !== 'showText')),
         ...(scene.log ? [logText(message)] : showSceneLog(updatedScene))];
     }
@@ -314,7 +638,11 @@ export const neighborhoodWatchModule: GameModule = {
       const session = request.state?.moduleState as NeighborhoodWatchState | undefined;
       const locationId = request.state?.currentRoomId as LocationId | null | undefined;
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
-      return scene ? [sceneText(scene, request.preferences, locationName(session!, scene.locationId)),
+      return scene && session ? [sceneText(scene, request.preferences, locationName(session, scene.locationId), session.time),
+        ...(request.state.pendingRoll?.actionId === 'dodge-car' ? [{
+          type: 'showText' as const, target: 'dicePrompt' as const, format: 'plain' as const,
+          display: 'replace' as const, text: dodgeLabel(session, scene.dodgeDice),
+        }] : []),
         ...(scene.log ? [] : showSceneLog(scene))] : session && locationId && session.discoveredLocations[locationId]
           ? [locationHeading(session, locationId)] : [];
     }
@@ -328,13 +656,18 @@ export const neighborhoodWatchModule: GameModule = {
     }
 
     if (request.type === 'sessionRestored') {
-      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
-      if (!session?.isCharacterCreated) return [];
-      return request.state.currentRoomId === null
-        ? startingPicker(session.selectedStartId)
-        : !request.state.pendingRoll && session.discoveredLocations[session.currentLocationId]
-          ? locationRequests(session)
-          : [];
+      const existing = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!existing) return [];
+      const migrated = existing.character.fields.ratingScale !== 2;
+      const session = migrated ? { ...existing, character: { ...existing.character,
+        fields: characterFields(existing.character.fields) } } : existing;
+      return [
+        ...(migrated ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
+        ...(!session.isCharacterCreated ? [characterForm(session, false)]
+          : request.state.currentRoomId === null ? startingPicker(session.selectedStartId)
+          : !request.state.pendingRoll && session.discoveredLocations[session.currentLocationId]
+            ? locationRequests(session) : []),
+      ];
     }
 
     if (request.type === 'rollCompleted' && request.actionId === 'random-start') {
@@ -370,6 +703,7 @@ export const neighborhoodWatchModule: GameModule = {
             return [
               { type: 'replaceModuleState', moduleState: {
                 ...session, selectedStartId: undefined, currentLocationId: selectedStartId,
+                time: session.time ?? startTime(),
               } },
               { type: 'requestMap', map: null },
               { type: 'enterRoom', roomId: selectedStartId },
@@ -384,6 +718,17 @@ export const neighborhoodWatchModule: GameModule = {
           if (!exit) return [];
           const key = connectionKey(session.currentLocationId, target);
           const obstruction = session.exits?.[key];
+          if (obstruction && !obstruction.cleared && obstruction.reason === 'Service gate latched' &&
+              obstruction.eventOrigin && obstruction.eventOrigin !== session.currentLocationId) {
+            const updated = { ...session, exits: { ...session.exits, [key]: { ...obstruction, cleared: true } } };
+            const scene = updated.scenes?.[updated.currentLocationId];
+            const message = 'You unlatch the service gate from this side.';
+            if (scene?.alleyEvent) return finishAlley(updated, scene, scene.alleyEvent, message);
+            const next = scene ? { ...updated, scenes: { ...updated.scenes,
+              [scene.locationId]: { ...scene, log: [...sceneHistory(scene), message] },
+            } } : updated;
+            return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next, false), logText(message)];
+          }
           if (obstruction && !obstruction.cleared) return locationRequests(session);
           const generated = Object.hasOwn(session.exits ?? {}, key)
             ? obstruction : generateObstruction(session, key);
@@ -392,7 +737,8 @@ export const neighborhoodWatchModule: GameModule = {
             return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
           }
           return [
-            { type: 'replaceModuleState', moduleState: { ...session, currentLocationId: target } },
+            { type: 'replaceModuleState', moduleState: { ...session, currentLocationId: target,
+              time: advanceTime(session.time ?? startTime(() => 0)) } },
             { type: 'enterRoom', roomId: target },
           ];
         }
@@ -428,13 +774,13 @@ export const neighborhoodWatchModule: GameModule = {
     
       const nextSession = discoverLocation({ ...session, currentLocationId: locationId }, face);
       const locationType = nextSession.discoveredLocations[locationId];
-      const scene = locationType === 'Road' ? roadScene(locationId) : undefined;
-    
-      const discovered = scene
-          ? { ...nextSession, scenes: { ...nextSession.scenes, [locationId]: scene } }
-          : nextSession;
-      const updated = { ...discovered, locationNames: { ...discovered.locationNames,
+      if (!locationType || session.discoveredLocations[locationId]) return [];
+      const scene = generateScene(locationId, locationType);
+      const discovered = { ...nextSession, time: session.time ?? startTime(),
+        scenes: { ...nextSession.scenes, [locationId]: scene } };
+      const named = { ...discovered, locationNames: { ...discovered.locationNames,
         [locationId]: locationName(discovered, locationId) } };
+      const updated = locationType === 'Road' ? prepareRoad(named, scene) : prepareAlley(named, scene);
       return [
         { type: 'replaceModuleState', moduleState: updated },
         {
@@ -468,14 +814,24 @@ export const neighborhoodWatchModule: GameModule = {
         ];
       }
       if (request.actionId === 'dodge-car' && !scene.dodgeResolved) {
-        const fields = session.character.fields;
-        const severe = face <= 3;
-        const minor = face <= 6;
-        const nextFields = { ...fields, wounds: (fields.wounds ?? 0) + (severe ? 2 : minor ? 1 : 0),
-          flaws: severe ? [...(fields.flaws ?? []), 'Broken limb'] : fields.flaws };
-        const outcome = severe ? 'The car hits you. You suffer a major wound and a broken limb.'
-          : minor ? 'You are clipped by the car and suffer a minor wound.' : 'You dodge cleanly.';
-        const nextScene = { ...scene, dodgeResolved: true, dodgeOutcome: outcome,
+        const fields = characterFields(session.character.fields);
+        const dice = [...(scene.dodgeDice ?? []), face];
+        const check = resolveCheck(dice, fields, carSave);
+        if (!check) return [
+          { type: 'replaceModuleState', moduleState: { ...session,
+            scenes: { ...session.scenes, [locationId]: { ...scene, dodgeDice: dice } } } },
+          { type: 'requestRoll', actionId: 'dodge-car', mode: 'required', continuation: true,
+            diceExpression: '1d10', label: dodgeLabel(session, dice) },
+        ];
+        const wounds = check.success ? 0 : carSave.tn - check.total >= 4 ? 2 : 1;
+        const flaw = wounds === 2 ? 'Broken limb' : undefined;
+        const outcome = check.success ? 'You dodge cleanly.' : wounds === 2
+          ? 'The car hits you. You suffer a major wound and a broken limb.'
+          : 'You are clipped by the car and suffer a minor wound.';
+        const nextFields = { ...fields, health: Math.max(0, fields.health - wounds),
+          wounds: (fields.wounds ?? 0) + wounds,
+          ...(flaw ? { flaws: [...(fields.flaws ?? []), flaw], banes: [...fields.banes, flaw] } : {}) };
+        const nextScene = { ...scene, dodgeResolved: true, dodgeOutcome: outcome, dodgeDice: check.dice,
           log: [...sceneHistory(scene), outcome] };
         const updated = { ...session, character: { ...session.character, fields: nextFields },
           scenes: { ...session.scenes, [locationId]: nextScene } };
@@ -520,7 +876,8 @@ export const neighborhoodWatchModule: GameModule = {
 
     if (Object.hasOwn(discoveredLocations, request.roomId)) {
       const scene = (session as NeighborhoodWatchState).scenes?.[request.roomId as LocationId];
-      return scene ? sceneRequests(scene, locationName(session as NeighborhoodWatchState, scene.locationId)) : [];
+      const neighborhood = session as NeighborhoodWatchState;
+      return scene ? sceneRequests(scene, neighborhood) : [];
     }
 
     const locationId = request.roomId as LocationId;

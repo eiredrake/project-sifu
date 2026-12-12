@@ -337,7 +337,6 @@ a {
 }
 
 @media (width < 48rem) {
-  .live-map-pin { display: none; }
   .live-map-layout:has(.live-map-panel) { touch-action: pan-y pinch-zoom; }
 }
 
@@ -427,6 +426,23 @@ main:has([data-dice-visible="true"]) #dice-tray {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.fallback-dice {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-block-end: 0.35rem;
+}
+
+.fallback-dice > span {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.25rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--accent);
+  border-radius: 0.4rem;
+  background: var(--surface-raised);
 }
 
 .dice-result {
@@ -527,6 +543,14 @@ main:has([data-dice-visible="true"]) #dice-tray {
 
 .game-home button[aria-pressed="true"] {
   border-color: var(--accent);
+}
+
+.module-form-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.module-form-columns > :is(label:first-of-type, .module-form-actions) {
+  grid-column: 1 / -1;
 }
 
 .module-form-actions {
