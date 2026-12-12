@@ -65,7 +65,8 @@ const linked = [
   ]),
   table('road-monster', [
     encounter('possessed-vehicle', 'An empty vehicle turns toward you on its own.', 'monster'),
-    encounter('seasonal-killer', 'A figure in a holiday mask waits beneath a streetlight.', 'monster'),
+    result('seasonal-killer', 'The Scarecrow waits beneath a streetlight, holding a sickle.',
+      { event: 'The Scarecrow raises its sickle.', statBlockId: 'scarecrow', gear: 'macaronico' }, 'monster'),
     encounter('escaped-lunatic', 'A frantic figure in a torn hospital gown steps into the lane.', 'monster'),
     link('serial-killer'),
     encounter('road-gator', 'A road gator crawls out of a drainage ditch.', 'monster'),

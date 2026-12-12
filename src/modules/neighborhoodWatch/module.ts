@@ -12,6 +12,7 @@ import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
 import { advanceTime, changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
+import { inMelee, meleeControls, meleeStep } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -209,11 +210,17 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   const location = session.currentLocationId;
   const exits = exitsFor(location);
   const scene = session.scenes?.[location];
+  if (inMelee(scene)) return [
+    ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session.time)] : []),
+    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location]) : []),
+    ...meleeControls(session, scene),
+  ];
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location]) : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
+    ...meleeControls(session, scene),
     ...(scene && !scene.dodgeResolved ? [] : exits.map(({ direction, target }) => {
       const obstruction = session.exits?.[connectionKey(location, target)];
       const blocked = obstruction && !obstruction.cleared;
@@ -576,6 +583,27 @@ export const neighborhoodWatchModule: GameModule = {
 
   handleRequest(request) {
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
+        request.actionId.startsWith('melee:')) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      const scene = session?.scenes?.[session.currentLocationId];
+      if (!session || !scene || request.state.currentRoomId !== scene.locationId) return [];
+      const step = meleeStep(session, scene, request.actionId,
+        request.type === 'rollCompleted' ? request.faces[0] : undefined);
+      if (!step) return [];
+      const current = step.session.scenes?.[scene.locationId];
+      return [{ type: 'replaceModuleState', moduleState: step.session },
+        ...(inMelee(current) ? meleeControls(step.session, current, step.continuation)
+          : locationRequests(step.session, false)),
+        ...step.lines.map((line) => logText(line))];
+    }
+    if (request.type === 'actionSelected' || request.type === 'performAction') {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (session && inMelee(session.scenes?.[session.currentLocationId]) &&
+          !(request.type === 'performAction' && request.actionType === 'edit')) {
+        throw new Error('Finish the fight before exploring.');
+      }
+    }
+    if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
         request.actionId.startsWith('road:')) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session || request.state.currentRoomId !== session.currentLocationId) return [];
@@ -658,8 +686,9 @@ export const neighborhoodWatchModule: GameModule = {
     if (request.type === 'sessionRestored') {
       const existing = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!existing) return [];
-      const { ratingScale, strength, dexterity } = existing.character.fields;
-      const migrated = ratingScale !== 2 || strength === undefined || dexterity === undefined;
+      const { ratingScale, strength, dexterity, reaction } = existing.character.fields;
+      const migrated = ratingScale !== 2 || strength === undefined || dexterity === undefined ||
+        reaction === undefined;
       const session = migrated ? { ...existing, character: { ...existing.character,
         fields: characterFields(existing.character.fields) } } : existing;
       return [

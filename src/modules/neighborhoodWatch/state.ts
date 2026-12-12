@@ -7,6 +7,7 @@ import type { LocationId } from './map';
 import type { Taggable } from '../../engine/tags';
 import type { AlleyEvent } from './alleyEvents';
 import type { RoadEvent } from './roadEvents';
+import type { Defense, Fight } from './melee';
 import { defaultSaveRatings, type RatedTrait, type SaveRatings } from './savingThrows';
 
 export type { RatedTrait } from './savingThrows';
@@ -15,6 +16,7 @@ type StartingStats = Partial<SaveRatings> & {
   readonly ratingScale?: 2;
   readonly strength?: number;
   readonly dexterity?: number;
+  readonly reaction?: number;
   readonly health: number;
   readonly power: number;
   readonly sanity: number;
@@ -33,6 +35,7 @@ export function characterFields(fields: StartingStats) {
   return { boons: [], banes: fields.flaws ?? [], ...fields, ratingScale: 2 as const,
     strength: fields.strength ?? 2,
     dexterity: fields.dexterity ?? 2,
+    reaction: fields.reaction ?? 2,
     avoid: fields.avoid === undefined ? defaultSaveRatings.avoid : convert(fields.avoid),
     toughness: fields.toughness === undefined ? defaultSaveRatings.toughness : convert(fields.toughness),
     sanitySave: fields.sanitySave === undefined ? defaultSaveRatings.sanitySave : convert(fields.sanitySave),
@@ -47,6 +50,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly discoveryId?: string;
   readonly alleyEvent?: AlleyEvent;
   readonly roadEvent?: RoadEvent;
+  readonly melee?: Fight;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
   readonly encounter?: Taggable & { readonly kind: 'npc' | 'monster'; readonly id: string;
@@ -71,6 +75,7 @@ export type NeighborhoodWatchScene = Taggable & {
 
 /** The player's location, character sheet, and supplies in Neighborhood Watch. */
 export type NeighborhoodWatchState = {
+  readonly defaultDefense?: Defense;
   readonly time?: NeighborhoodTime;
   readonly currentLocationId: LocationId;
   readonly selectedStartId?: LocationId;

@@ -12,6 +12,8 @@ export const gearTable = {
     tags: [tags.communications, tags.battery, tags.electrical] },
   'kitchen-knife': { name: 'kitchen knife', examination: 'A small knife with a sharp blade.',
     tags: [tags.small, tags.weapon, tags.bladed] },
+  macaronico: { name: 'Macaronico', examination: 'A sword suitable for parrying and blocking.',
+    tags: [tags.weapon, tags.bladed] },
   bandages: { name: 'bandage roll', examination: 'The wrapper is still sealed.' },
   'work-gloves': { name: 'pair of work gloves', examination: 'The palms are reinforced.' },
   food: { name: 'food', examination: 'The food is still wrapped.' },

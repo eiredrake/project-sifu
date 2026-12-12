@@ -68,7 +68,7 @@ function readState(state: GameState): NeighborhoodWatchState {
         return typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0;
       }) ||
       (session.character.fields.ratingScale !== undefined && session.character.fields.ratingScale !== 2) ||
-      !['strength', 'dexterity'].every((key) => {
+      !['strength', 'dexterity', 'reaction'].every((key) => {
         const { fields } = session.character as { fields: Record<string, unknown> };
         const value = fields[key];
         return !Object.hasOwn(fields, key) ||
@@ -115,7 +115,10 @@ function readState(state: GameState): NeighborhoodWatchState {
         :
         state.pendingRoll.diceExpression !== '1d10' ||
         (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
-          ? (session.discoveredLocations[state.currentRoomId] === 'Road'
+          ? (state.pendingRoll.actionId === 'melee:roll'
+            ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
+              !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).melee)
+            : session.discoveredLocations[state.currentRoomId] === 'Road'
             ? !['dodge-car', 'search-scene', 'road:dash', 'road:wade', 'road:push',
               'road:sinkhole', 'road:notice'].includes(state.pendingRoll.actionId)
             : session.discoveredLocations[state.currentRoomId] !== 'Alley' ||
@@ -149,6 +152,7 @@ export function characterDetails(session: NeighborhoodWatchState) {
     { id: 'banes', label: 'Banes', value: formatTraits(fields.banes) },
     { id: 'strength', label: 'Strength', value: fields.strength },
     { id: 'dexterity', label: 'Dexterity', value: fields.dexterity },
+    { id: 'reaction', label: 'Reaction', value: fields.reaction },
     ...(fields.conditions?.length ? [{ id: 'conditions', label: 'Conditions',
       value: fields.conditions.join(', ') }] : []),
   ];
