@@ -1,9 +1,11 @@
+import type { Taggable } from '../../engine/tags';
+
 export const saveLabels = { avoid: 'Avoid', toughness: 'Toughness', sanitySave: 'Sanity Save' } as const;
 export type SaveRating = keyof typeof saveLabels;
 export type SaveRatings = Readonly<Record<SaveRating, number>>;
 export const defaultSaveRatings: SaveRatings = { avoid: 2, toughness: 2, sanitySave: 2 };
 
-export type RatedTrait = string | { readonly id: string; readonly rating: number };
+export type RatedTrait = string | (Taggable & { readonly id: string; readonly rating: number });
 export type Check = {
   readonly ability: { readonly kind: 'skill'; readonly id: string } |
     { readonly kind: 'save'; readonly id: SaveRating };

@@ -1,5 +1,7 @@
+import type { Taggable } from './tags';
+
 /** A character sheet with room for game-specific fields. */
-export type CharacterSheet<Fields = Record<string, never>> = {
+export type CharacterSheet<Fields = Record<string, never>> = Taggable & {
   /** The player's chosen name, or null while it is unset. */
   readonly name: string | null;
 
@@ -8,7 +10,7 @@ export type CharacterSheet<Fields = Record<string, never>> = {
 };
 
 /** A stack of one item type in the character's inventory. */
-export type InventoryStack = {
+export type InventoryStack = Taggable & {
   /** The item ID defined by the active module. */
   readonly itemId: string;
 

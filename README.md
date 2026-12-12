@@ -135,6 +135,13 @@ reserves an optional effect ID for future work.
 Setup drafts appear with a warning supplied by their game system. Selecting a
 draft resumes the saved step and restores saved text inputs.
 
+## Module tags
+
+Any entity can implement `Taggable` with an optional array of `Tag` IDs.
+Use stable, module-scoped IDs such as `neighborhood-watch:electrical`.
+`hasTag`, `hasAllTags`, and `hasAnyTag` match exact IDs. Missing tags count
+as an empty set. Modules choose the entities to query and handle any effects.
+
 ## Neighborhood Watch rating migration
 
 Neighborhood Watch checks use ratings from 0 to 5. Older saved ratings are

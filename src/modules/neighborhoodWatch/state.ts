@@ -4,6 +4,7 @@ import type { GameState } from '../../engine/gameState';
 import type { GearInstance } from './gear';
 import type { NeighborhoodTime } from './weather';
 import type { LocationId } from './map';
+import type { Taggable } from '../../engine/tags';
 import type { AlleyEvent } from './alleyEvents';
 import type { RoadEvent } from './roadEvents';
 import { defaultSaveRatings, type RatedTrait, type SaveRatings } from './savingThrows';
@@ -36,7 +37,7 @@ export function characterFields(fields: StartingStats) {
   };
 }
 
-export type NeighborhoodWatchScene = {
+export type NeighborhoodWatchScene = Taggable & {
   readonly locationId: LocationId;
   readonly locationType: LocationType;
   readonly discoveryId?: string;
@@ -44,7 +45,7 @@ export type NeighborhoodWatchScene = {
   readonly roadEvent?: RoadEvent;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
-  readonly encounter?: { readonly kind: 'npc' | 'monster'; readonly id: string;
+  readonly encounter?: Taggable & { readonly kind: 'npc' | 'monster'; readonly id: string;
     readonly statBlockId: string; readonly alerted?: boolean };
   readonly description: string;
   readonly visibleLoot?: string;

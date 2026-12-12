@@ -1,3 +1,5 @@
+import type { Taggable } from './tags';
+
 /** Shared action identifiers and their default display labels. */
 export const itemActionLabels = {
   examine: 'Examine', 'pick-up': 'Pick Up', open: 'Open', close: 'Close',
@@ -7,7 +9,7 @@ export const itemActionLabels = {
 export type ItemActionType = keyof typeof itemActionLabels;
 
 /** An inline narration phrase and the available actions for its instance. */
-export type ActionableItem = {
+export type ActionableItem = Taggable & {
   readonly id: string;
   readonly phrase: string;
   readonly actions: readonly ItemActionType[];
