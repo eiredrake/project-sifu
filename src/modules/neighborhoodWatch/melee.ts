@@ -1,5 +1,6 @@
 import { explodingTotal } from './savingThrows';
 import type { Adversary } from '../../engine/character';
+import { neighborhoodTags as tags } from './tags';
 
 export const defenseBaseline = 5;
 export type DamageType = 'slashing' | 'piercing' | 'blunt' | 'fire';
@@ -27,9 +28,17 @@ export type Fighter = {
   readonly skills: Readonly<Record<string, number>>;
   readonly weapon: Weapon;
   readonly roomToEvade: boolean;
+  readonly resistances?: Readonly<Partial<Record<DamageType, number>>>;
   readonly immunity?: readonly DamageType[];
   readonly vulnerability?: readonly DamageType[];
   readonly modifier?: number;
+};
+
+/** Neighborhood Watch's authored adversary combat data. */
+export type AdversaryStatBlock = Adversary & Fighter & {
+  readonly personality: string;
+  readonly weapons: readonly Weapon[];
+  readonly loot: readonly string[];
 };
 
 export type Fight = {
@@ -60,15 +69,71 @@ const scarecrowPortrait = 'data:image/svg+xml,' + encodeURIComponent(
   '<path d="M34 130l-15 17m107-17 15 17" stroke="#c69a57" stroke-width="6"/></svg>',
 );
 
-export const scarecrow: Adversary & Fighter = {
-  id: 'scarecrow', kind: 'monster', name: 'Scarecrow',
-  description: 'A straw figure in a worn hat holds a sickle.',
-  icon: '🌾', image: scarecrowPortrait,
-  health: 10, strength: 2, dexterity: 3, reaction: 2, toughness: 2,
-  skills: { sickles: 2, dodge: 1, 'resistance:slashing': 4 },
-  weapon: { name: 'sickle', skill: 'sickles', damage: 1, type: 'slashing', parry: true, canBeParried: true },
-  roomToEvade: true, immunity: ['blunt'], vulnerability: ['fire'],
+const sickle: Weapon = {
+  name: 'Sickle', skill: 'blades', damage: 1, type: 'slashing', parry: true, canBeParried: true,
 };
+
+const damageTypes = ['slashing', 'piercing', 'blunt', 'fire'] as const;
+
+/** Rejects damage traits that conflict with vulnerability or have invalid reduction values. */
+function validateDamageTraits(fighter: Fighter): void {
+  for (const [type, rating] of Object.entries(fighter.resistances ?? {})) {
+    if (!damageTypes.some((known) => known === type) || !Number.isSafeInteger(rating) || rating < 0) {
+      throw new TypeError(`Invalid resistance: ${type}.`);
+    }
+  }
+  for (const type of fighter.vulnerability ?? []) {
+    if (Object.hasOwn(fighter.resistances ?? {}, type) || fighter.immunity?.includes(type)) {
+      throw new TypeError(`Vulnerability to ${type} conflicts with resistance or immunity.`);
+    }
+  }
+}
+
+/** Validates an authored adversary before it can be used in combat. */
+export function defineAdversary(definition: AdversaryStatBlock): AdversaryStatBlock {
+  if (typeof definition.description !== 'string' || Array.from(definition.description).length > 255) {
+    throw new TypeError('Adversary description must be a string of at most 255 characters.');
+  }
+  validateDamageTraits(definition);
+  return definition;
+}
+
+export const scarecrow = defineAdversary({
+  id: 'scarecrow', kind: 'monster', name: 'Possessed Scarecrow',
+  description: 'A vaguely humanoid figure wearing ragged but sturdy clothes. His head is a carved pumpkin with blazing eyes. It is stuffed with straw and armed.',
+  icon: '🌾', image: scarecrowPortrait,
+  health: 15, strength: 2, dexterity: 3, reaction: 2, toughness: 2,
+  skills: { blades: 2, dodge: 1 },
+  weapon: sickle, weapons: [sickle], loot: [],
+  tags: [tags.evil, tags.animated, tags.magical, tags.flammable],
+  personality: 'joking, murderous, unafraid',
+  roomToEvade: true, immunity: ['blunt'], vulnerability: ['fire'],
+  resistances: { slashing: 4, piercing: 4 },
+});
+
+/** Moves legacy resistance skill entries into the dedicated field, preserving explicit ratings. */
+function migrateFighter(fighter: Fighter): Fighter {
+  const legacy = damageTypes.filter((type) => Object.hasOwn(fighter.skills, 'resistance:' + type));
+  if (!legacy.length) return fighter;
+  const skills = { ...fighter.skills };
+  const resistances = { ...fighter.resistances };
+  for (const type of legacy) {
+    const key = 'resistance:' + type;
+    if (!Object.hasOwn(resistances, type)) resistances[type] = skills[key];
+    delete skills[key];
+  }
+  return { ...fighter, skills, resistances };
+}
+
+/** Upgrades a saved fight's data without changing Health, turns or pending dice. */
+export function migrateFight(fight: Fight): Fight {
+  const player = migrateFighter(fight.fighters.player);
+  const enemy = migrateFighter(fight.fighters.enemy);
+  validateDamageTraits(player);
+  validateDamageTraits(enemy);
+  return player === fight.fighters.player && enemy === fight.fighters.enemy ? fight
+    : { ...fight, fighters: { player, enemy } };
+}
 
 /** Returns the opposing side. */
 export function opponent(side: Side): Side {
@@ -118,8 +183,8 @@ function modifier(fighter: Fighter): number {
 
 /** Creates a melee fight awaiting the first initiative die. */
 export function startFight(player: Fighter, enemy: Fighter, surprised?: Side): Fight {
-  return { phase: 'initiative', fighters: { player, enemy }, initiative: {}, acting: 'player', dice: [],
-    round: 1, ...(surprised ? { surprised } : {}) };
+  return migrateFight({ phase: 'initiative', fighters: { player, enemy }, initiative: {},
+    acting: 'player', dice: [], round: 1, ...(surprised ? { surprised } : {}) });
 }
 
 /** Sets up a turn, including the NPC's defense or the player's defense choice. */
@@ -206,7 +271,7 @@ export function rollFight(fight: Fight, face: number): Step {
       const type = attacker.weapon.type;
       const lines = [`${attacker.name} rolls ${type} damage: ${math}.`];
       if (defender.immunity?.includes(type)) return finishAttack(next, 0, [...lines, `${defender.name} is immune to ${type}.`]);
-      const resistance = skill(defender, 'resistance:' + type);
+      const resistance = defender.resistances?.[type] ?? 0;
       const remaining = Math.max(0, total - resistance);
       lines.push(`Resistance ${resistance} leaves ${remaining} damage.`);
       if (!remaining) return finishAttack(next, 0, lines);

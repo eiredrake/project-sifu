@@ -2,6 +2,10 @@ import type { Tag, Taggable } from '../../engine/tags';
 
 /** Neighborhood Watch's stable tag IDs. */
 export const neighborhoodTags = {
+  evil: 'neighborhood-watch:evil',
+  animated: 'neighborhood-watch:animated',
+  magical: 'neighborhood-watch:magical',
+  flammable: 'neighborhood-watch:flammable',
   communications: 'neighborhood-watch:communications',
   battery: 'neighborhood-watch:battery',
   electrical: 'neighborhood-watch:electrical',

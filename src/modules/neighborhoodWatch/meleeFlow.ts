@@ -1,11 +1,22 @@
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, defenses, fists, hitTarget, kitchenKnife, macaronico, npcDefense, opponent,
-  rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
+  migrateFight, rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState } from './state';
 
 /** Determines whether the current scene is in a melee fight. */
 export function inMelee(scene?: NeighborhoodWatchScene): boolean {
   return Boolean(scene?.melee && scene.melee.phase !== 'finished');
+}
+
+/** Upgrades damage traits in saved fights while preserving pending rolls and turn state. */
+export function migrateSavedMelee(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  let scenes = session.scenes;
+  for (const scene of Object.values(session.scenes ?? {})) {
+    if (!scene?.melee) continue;
+    const melee = migrateFight(scene.melee);
+    if (melee !== scene.melee) scenes = { ...scenes, [scene.locationId]: { ...scene, melee } };
+  }
+  return scenes === session.scenes ? session : { ...session, scenes };
 }
 
 const spawnOptions = [

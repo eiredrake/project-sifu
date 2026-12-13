@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { beginAttack, fists, hitTarget, macaronico, rollFight, scarecrow, startFight, type Fighter } from './melee';
+import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { submitRoll } from '../../engine/submitRoll';
+import { neighborhoodWatchModule as module } from './module';
+import type { NeighborhoodWatchState } from './state';
+import { beginAttack, defineAdversary, fists, hitTarget, macaronico, rollFight, scarecrow, startFight, type Fighter } from './melee';
 
 const barry: Fighter = {
   name: 'Barry', health: 10, strength: 3, dexterity: 3, reaction: 3, toughness: 2,
@@ -18,7 +22,7 @@ test('resistance and Toughness fully absorb seven slashing damage', () => {
   const hit = rollFight(damage, 2);
   expect(hit.fight.remaining).toBe(3);
   const result = rollFight(hit.fight, 1);
-  expect(result.fight.fighters.enemy.health).toBe(10);
+  expect(result.fight.fighters.enemy.health).toBe(15);
   expect(result.lines.join(' ')).toContain('1 + 2 = 3 absorbed from 3 damage');
 });
 
@@ -59,4 +63,53 @@ test.each(['player', 'enemy'] as const)('only round one skips the surprised %s',
     expect(roundTwo).toMatchObject({ round: 2, acting: first });
     expect(miss(roundTwo).fight).toMatchObject({ round: 2, acting: second });
   }
+});
+
+test('piercing resistance subtracts four and fire vulnerability skips Toughness', () => {
+  expect(scarecrow).toMatchObject({ health: 15, skills: { blades: 2 },
+    weapon: { skill: 'blades', damage: 1 } });
+  const piercing = { ...barry, weapon: { ...macaronico, type: 'piercing' as const } };
+  const hit = rollFight({ ...startFight(piercing, scarecrow), phase: 'damage' }, 2);
+  expect(hit.fight.remaining).toBe(3);
+  const fire = { ...barry, weapon: { ...macaronico, type: 'fire' as const } };
+  const burned = rollFight({ ...startFight(fire, scarecrow), phase: 'damage' }, 2);
+  expect(burned.fight.fighters.enemy.health).toBe(8);
+  expect(burned.fight.phase).not.toBe('absorb');
+});
+
+test('adversary definitions reject conflicting traits and overly long descriptions', () => {
+  expect(() => defineAdversary({ ...scarecrow, vulnerability: ['slashing'] })).toThrow();
+  expect(() => defineAdversary({ ...scarecrow, vulnerability: ['blunt'] })).toThrow();
+  expect(() => defineAdversary({ ...scarecrow, description: 'x'.repeat(256) })).toThrow();
+});
+
+test('Spawn and session restore preserve Health and pending dice in a legacy fight', () => {
+  const started = startSession(module);
+  const created = submitForm(started.state, 'create-character', { name: 'Barry' }, module);
+  const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  const discovered = submitRoll(entered.state, [4], module);
+  const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+  const pending = submitRoll(spawned.state, [10], module);
+  const state = pending.state.moduleState as NeighborhoodWatchState;
+  const scene = state.scenes?.AA;
+  const fight = scene?.melee;
+  expect(fight?.fighters.enemy.health).toBe(15);
+  if (!fight) throw new Error('Expected a pending melee fight.');
+  const legacy = { ...pending, state: { ...pending.state, moduleState: {
+    ...state, scenes: { ...state.scenes, AA: { ...scene, melee: {
+      ...fight, fighters: { ...fight.fighters, enemy: {
+        ...fight.fighters.enemy, health: 6, resistances: undefined,
+        skills: { blades: 2, 'resistance:slashing': 4 },
+      } },
+    } } },
+  } } };
+  const restored = restoreSession(JSON.parse(JSON.stringify(legacy)), module);
+  expect(restored.state.pendingRoll).toEqual(pending.state.pendingRoll);
+  const resumed = submitRoll(restored.state, [3], module);
+  const resumedFight = (resumed.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee;
+  expect(resumedFight?.fighters.enemy).toMatchObject({
+    health: 6, resistances: { slashing: 4 }, skills: { blades: 2 },
+  });
+  expect(resumedFight?.fighters.enemy.skills).not.toHaveProperty('resistance:slashing');
+  expect(resumedFight?.initiative.player).toBe(15);
 });

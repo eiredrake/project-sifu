@@ -12,7 +12,7 @@ import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
 import { advanceTime, changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
-import { inMelee, meleeControls, meleeStep } from './meleeFlow';
+import { inMelee, meleeControls, meleeStep, migrateSavedMelee } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -689,10 +689,10 @@ export const neighborhoodWatchModule: GameModule = {
       const { ratingScale, strength, dexterity, reaction } = existing.character.fields;
       const migrated = ratingScale !== 2 || strength === undefined || dexterity === undefined ||
         reaction === undefined;
-      const session = migrated ? { ...existing, character: { ...existing.character,
-        fields: characterFields(existing.character.fields) } } : existing;
+      const session = migrateSavedMelee(migrated ? { ...existing, character: { ...existing.character,
+        fields: characterFields(existing.character.fields) } } : existing);
       return [
-        ...(migrated ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
+        ...(session !== existing ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
         ...(!session.isCharacterCreated ? [characterForm(session, false)]
           : request.state.currentRoomId === null ? startingPicker(session.selectedStartId)
           : !request.state.pendingRoll && session.discoveredLocations[session.currentLocationId]
