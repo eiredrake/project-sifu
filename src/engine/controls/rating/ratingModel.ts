@@ -10,6 +10,11 @@ export type RatingModel = {
   readonly unranked?: number;
   readonly artwork?: Readonly<Partial<Record<number, RatingArtwork>>>;
   readonly actionPrefix?: string;
+  /** Module-authored previews. When provided, a key opens a confirmation before dispatch. */
+  readonly choices?: Readonly<Partial<Record<number, {
+    readonly description: string;
+    readonly disabled?: boolean;
+  }>>>;
 };
 
 /** Returns the decimal precision needed to display a configured number. */

@@ -81,7 +81,8 @@ test('pushing through the dumpster fire wounds on failure and crosses on success
   expect(failed.state.currentRoomId).toBe('AA');
   expect(failed.state.moduleState).toMatchObject({ character: { fields: { health: 9, wounds: 1 } } });
   expect(selectAction(failed.state, 'alley:push', module).events).toEqual([]);
-  const passed = submitRoll(pending.state, [9], module);
+  const exploding = submitRoll(pending.state, [10], module);
+  const passed = submitRoll(exploding.state, [1], module);
   expect(passed.state.currentRoomId).toBe('BA');
   expect(passed.state.moduleState).toMatchObject({ character: { fields: { health: 10 } } });
 });

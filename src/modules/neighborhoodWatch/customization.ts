@@ -1,0 +1,106 @@
+import type { RatingModel } from '../../engine/controls/rating/ratingModel';
+import { ratingArtwork } from './ratingArtwork';
+import { characterFields, type NeighborhoodWatchState } from './state';
+
+const stats = [
+  ['strength', 'Strength'], ['dexterity', 'Dexterity'], ['reaction', 'Reaction'],
+  ['avoid', 'Avoid'], ['toughness', 'Toughness'], ['sanitySave', 'Sanity Save'],
+] as const;
+
+const skills = new Map([
+  ['notice', 'Notice'], ['lockpick', 'Lockpick'], ['dodge', 'Dodge'], ['blades', 'Blades'],
+  ['unarmed', 'Martial Fighting'], ['stealth', 'Stealth'], ['projectiles', 'Projectiles'],
+  ['drive', 'Drive'], ['mechanical', 'Mechanical'], ['electronics', 'Electronics'],
+]);
+
+export const ratingActionPrefix = 'customize:';
+
+/** Returns each displayed rating, retaining uncatalogued skills from existing saves. */
+function ratings(session: NeighborhoodWatchState) {
+  const fields = characterFields(session.character.fields);
+  const skillEntries = new Map([...skills].map(([id, label]) => [id, { label, value: 0 }]));
+  for (const skill of fields.skills) {
+    const id = typeof skill === 'string' ? skill : skill.id;
+    skillEntries.set(id, { label: skills.get(id) ?? id,
+      value: typeof skill === 'string' ? 0 : skill.rating });
+  }
+  return [
+    ...stats.map(([id, label]) => ({ id, label, value: fields[id], field: id, skill: false as const })),
+    ...[...skillEntries].map(([id, entry]) => ({
+      ...entry, id: 'skill:' + id, skill: true as const, field: id,
+    })),
+  ];
+}
+
+/** Returns a signed price for crossing every level between two ratings. */
+function price(from: number, to: number): number {
+  const total = (level: number) => level * (level + 3) / 2;
+  return total(to) - total(from);
+}
+
+/** Legacy drafts may contain free ratings above the current starting baseline. */
+function minimum(session: NeighborhoodWatchState, id: string, value: number): number {
+  const floor = session.ratingFloors?.[id];
+  return typeof floor === 'number' && Number.isInteger(floor) && floor >= 0 && floor <= value
+    ? floor : value;
+}
+
+/** Builds module-owned prices and available edits for the shared Rating renderer. */
+export function customizationRatings(session: NeighborhoodWatchState) {
+  return ratings(session).map(({ id, label, value, skill, field }) => {
+    const floor = minimum(session, id, value);
+    const model: RatingModel = {
+      label, value, min: 1, max: 5, artwork: ratingArtwork,
+      ...(skill || value === 0 ? { unranked: 0 } : {}),
+      actionPrefix: ratingActionPrefix + id,
+      choices: Object.fromEntries(Array.from({ length: 6 }, (_, target) => {
+        const cost = price(value, target);
+        const disabled = target === value || target < floor ||
+          (session.isCharacterCreated && target < value) ||
+          cost > session.character.fields.unspentPoints;
+        const balance = session.character.fields.unspentPoints - cost;
+        const priceLabel = cost > 0 ? 'Cost: ' + cost + ' points.' : 'Refund: ' + -cost + ' points.';
+        const description = cost === 0 ? 'Current rating.'
+          : balance < 0 ? priceLabel + ' Not enough customization points.'
+          : disabled ? 'This rating cannot be lowered to that level.'
+          : priceLabel + ' Points remaining after applying: ' + balance + '.';
+        return [target, { disabled, description }];
+      })),
+    };
+    return { id: field === 'sanitySave' ? 'sanity-save' : id, skill, label, value, rating: model };
+  });
+}
+
+/** Validates an action against the latest state and commits its rating and points together. */
+export function changeRating(session: NeighborhoodWatchState, actionId: string): NeighborhoodWatchState {
+  const split = actionId.lastIndexOf(':');
+  const id = actionId.slice(ratingActionPrefix.length, split);
+  const targetText = actionId.slice(split + 1);
+  const entries = ratings(session);
+  const entry = entries.find((rating) => rating.id === id);
+  if (!entry || !/^[0-5]$/.test(targetText)) throw new RangeError('Invalid customization rating.');
+  const target = Number(targetText);
+  if (target === entry.value) return session;
+  if (target < minimum(session, id, entry.value) ||
+      (session.isCharacterCreated && target < entry.value)) {
+    throw new RangeError('This rating cannot be lowered to that level.');
+  }
+  const fields = characterFields(session.character.fields);
+  const unspentPoints = fields.unspentPoints - price(entry.value, target);
+  if (unspentPoints < 0) throw new RangeError('Not enough customization points.');
+  const previousSkill = fields.skills.find((skill) =>
+    typeof skill !== 'string' && skill.id === entry.field);
+  const updated = entry.skill ? {
+    skills: [...fields.skills.filter((skill) =>
+      (typeof skill === 'string' ? skill : skill.id) !== entry.field),
+    ...(target ? [{ id: entry.field, rating: target,
+      ...(typeof previousSkill === 'object' ? { tags: previousSkill.tags } : {}) }] : [])],
+  } : { [entry.field]: target };
+  return {
+    ...session,
+    ...(!session.isCharacterCreated && !session.ratingFloors ? {
+      ratingFloors: Object.fromEntries(entries.map((rating) => [rating.id, rating.value])),
+    } : {}),
+    character: { ...session.character, fields: { ...fields, ...updated, unspentPoints } },
+  };
+}

@@ -55,3 +55,14 @@
   min-width: 0;
   object-fit: contain;
 }
+
+.rating-proposal {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.rating-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}

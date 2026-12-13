@@ -83,6 +83,7 @@ export type NeighborhoodWatchState = {
   readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
+  readonly ratingFloors?: Readonly<Record<string, number>>;
   readonly inventory: readonly (CharacterInventory[number] & { readonly instanceId?: string })[];
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
@@ -113,7 +114,8 @@ export function createInitialState(): NeighborhoodWatchState {
     character: {
       id: 'player', description: '',
       name: generateName(),
-      fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: 10 }),
+      fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: 10,
+        ratingScale: 2, strength: 1, dexterity: 1, reaction: 1, avoid: 1, toughness: 1, sanitySave: 1 }),
     },
     isCharacterCreated: false,
     inventory: [

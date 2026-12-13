@@ -1,3 +1,4 @@
+import { changeRating, customizationRatings, ratingActionPrefix } from './customization';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
@@ -76,6 +77,7 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
  * @returns The module form request.
  */
 function characterForm(session: NeighborhoodWatchState, isRename: boolean): ModuleRequest {
+  const ratings = isRename ? [] : customizationRatings(session);
   return {
     type: 'requestForm',
     form: {
@@ -87,7 +89,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
           ['strength', 'dexterity', 'reaction'],
         ] },
-        { title: 'Skills', rows: [['skills']] },
+        { title: 'Skills', rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
         { title: 'Boons and Banes', rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
         { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
@@ -97,8 +99,10 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
           kind: 'display' as const, value: session.character.fields.unspentPoints }]),
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
         ...(isRename ? [] : [
-          ...characterDetails(session).filter(({ id }) => id !== 'points' && id !== 'conditions')
-            .map((field) => ({ ...field, kind: 'display' as const })),
+          ...characterDetails(session).filter(({ id }) => !['points', 'conditions', 'skills'].includes(id))
+            .map((field) => ({ ...field, kind: 'display' as const,
+              rating: ratings.find(({ id }) => id === field.id)?.rating })),
+          ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
           { id: 'icon', label: 'Icon', kind: 'display' as const,
             value: session.character.icon || 'None' },
           { id: 'profile-image', label: 'Profile Image', kind: 'display' as const,
@@ -621,6 +625,13 @@ export const neighborhoodWatchModule: GameModule = {
           !(request.type === 'performAction' && request.actionType === 'edit')) {
         throw new Error('Finish the fight before exploring.');
       }
+    }
+    if (request.type === 'actionSelected' && request.actionId.startsWith(ratingActionPrefix)) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session) throw new Error('Open a character before changing ratings.');
+      const updated = changeRating(session, request.actionId);
+      return [{ type: 'replaceModuleState', moduleState: updated },
+        ...(!updated.isCharacterCreated ? [characterForm(updated, false)] : [])];
     }
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
         request.actionId.startsWith('road:')) {

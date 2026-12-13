@@ -166,7 +166,14 @@ export function ModuleGame({
     const previousMap = map && !mapUpdate ? [{ type: 'mapRequested' as const, map }] : [];
     const previousPrompt = rollPrompt && result.state.pendingRoll === pending && pending
       ? [rollPrompt] : [];
-    onSave({ state: result.state, events: [...previousText, ...previousMap, ...previousPrompt, ...result.events] });
+    const events = result.events.map((event) => {
+      if (event.type !== 'formRequested' || form?.id !== event.form.id) return event;
+      return { ...event, form: { ...event.form, fields: event.form.fields.map((field) => {
+        const draft = form.fields.find((previous) => previous.id === field.id);
+        return field.kind === 'text' && draft?.kind === 'text' ? { ...field, value: draft.value } : field;
+      }) } };
+    });
+    onSave({ state: result.state, events: [...previousText, ...previousMap, ...previousPrompt, ...events] });
     setPlayError('');
     setRollInput('');
     setIsManual(false);
@@ -350,7 +357,7 @@ export function ModuleGame({
           getControls={formControls
             ? (values) => formControls(form.id, values, state)
             : undefined}
-          onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
+          onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
       {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (
         <div className={map ? 'roll-controls map-action-controls' : 'roll-controls'}>

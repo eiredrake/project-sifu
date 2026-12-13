@@ -130,6 +130,10 @@ Hosted package links must allow cross-origin browser downloads.
 Neighborhood Watch's saved character sheet shows skill, attribute, and save
 ratings as typewriter keys. The number above each row is the current rating.
 Browse arrows appear when a longer range exceeds the available width.
+Select a key to preview its cost or refund, then choose **Apply**. Each level
+costs its new rating plus one point. Character generation allows refunds down
+to a rating's starting value. The saved character sheet allows increases
+within the remaining customization budget.
 
 ## Character images and transfers
 

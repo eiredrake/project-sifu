@@ -47,7 +47,7 @@ test('character exports carry separate portraits and gallery images into an empt
 test('validates and preserves physical stats and character tags in saved games', () => {
   const game = makeGame();
   const state = game.snapshot.state.moduleState as NeighborhoodWatchState;
-  expect(state.character.fields).toMatchObject({ strength: 2, dexterity: 2 });
+  expect(state.character.fields).toMatchObject({ strength: 1, dexterity: 1 });
   const document = exportGame(game);
   const withFields = (fields: object) => ({ ...document, snapshot: { ...document.snapshot,
     state: { ...document.snapshot.state, moduleState: { ...state, character: {

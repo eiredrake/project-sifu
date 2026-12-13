@@ -1,3 +1,4 @@
+import { Rating } from '../engine/controls/rating/rating';
 import { faExclamation } from '@fortawesome/free-solid-svg-icons/faExclamation';
 import { useRef, useState, type ReactElement } from 'react';
 import type { ModuleForm, ModuleFormControls } from '../engine/moduleForm';
@@ -7,6 +8,7 @@ type ModuleFormViewProps = {
   readonly form: ModuleForm;
   readonly disabled: boolean;
   readonly getControls?: (values: Readonly<Record<string, string>>) => ModuleFormControls;
+  readonly onAction: (actionId: string) => void;
   readonly onDraft: (fieldId: string, value: string) => void;
   readonly onSubmit: (data: FormData, actionId?: string) => Promise<void>;
 };
@@ -17,7 +19,7 @@ type ModuleFormViewProps = {
  * @returns The editable fields and available navigation buttons.
  */
 export function ModuleFormView({
-  form, disabled, getControls, onSubmit, onDraft,
+  form, disabled, getControls, onSubmit, onDraft, onAction,
 }: ModuleFormViewProps): ReactElement {
   const [values, setValues] = useState(() => Object.fromEntries(
     form.fields.flatMap((field) => field.kind === 'text' ? [[field.id, field.value]] : []),
@@ -58,6 +60,12 @@ export function ModuleFormView({
 
   /** Renders one module-authored field and binds editable text to the saved draft. */
   function renderField(field: ModuleForm['fields'][number]): ReactElement {
+    if (field.kind === 'display' && field.rating) {
+      return <div key={field.id} className="module-form-rating">
+        <span>{field.label}</span>
+        <Rating model={field.rating} disabled={blocked} onAction={onAction} />
+      </div>;
+    }
     return (
       <label key={field.id}>
         {field.label}

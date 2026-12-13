@@ -111,5 +111,5 @@ test('Spawn and session restore preserve Health and pending dice in a legacy fig
     health: 6, resistances: { slashing: 4 }, skills: { blades: 2 },
   });
   expect(resumedFight?.fighters.enemy.skills).not.toHaveProperty('resistance:slashing');
-  expect(resumedFight?.initiative.player).toBe(15);
+  expect(resumedFight?.initiative.player).toBe(14);
 });

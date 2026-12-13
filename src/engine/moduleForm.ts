@@ -1,3 +1,5 @@
+import type { RatingModel } from './controls/rating/ratingModel';
+
 /** An action the module exposes on the current form page. */
 export type ModuleFormAction = {
   readonly id: string;
@@ -27,6 +29,6 @@ export type ModuleForm = {
   readonly fields: readonly (
     | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string }
     | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
-    | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number }
+    | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number; readonly rating?: RatingModel }
   )[];
 };

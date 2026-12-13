@@ -626,7 +626,11 @@ main:has([data-dice-visible="true"]) #dice-tray {
   gap: 0.75rem;
 }
 
-.module-form-row > label {
+.module-form-rating:only-child {
+  grid-column: 1 / -1;
+}
+
+.module-form-row > :is(label, .module-form-rating) {
   min-inline-size: 0;
 }
 

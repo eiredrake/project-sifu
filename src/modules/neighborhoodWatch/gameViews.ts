@@ -1,4 +1,4 @@
-import { ratingArtwork } from './ratingArtwork';
+import { customizationRatings } from './customization';
 import type { GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
 import { isCharacterGallery } from '../../engine/characterImages';
@@ -64,6 +64,9 @@ function readState(state: GameState): NeighborhoodWatchState {
 
   if (!isRecord(session) || !rooms.includes(session.currentLocationId) ||
       typeof session.isCharacterCreated !== 'boolean' ||
+      (session.ratingFloors !== undefined && (!isRecord(session.ratingFloors) ||
+        !Object.values(session.ratingFloors).every((value) =>
+          typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5))) ||
       !isRecord(session.character) || !isRecord(session.character.fields) ||
       !['id', 'description', 'icon', 'image'].every((key) => {
         const value = (session.character as Record<string, unknown>)[key];
@@ -167,26 +170,6 @@ export function characterDetails(session: NeighborhoodWatchState) {
   ];
 }
 
-const ratedStats = new Set(['strength', 'dexterity', 'reaction', 'avoid', 'toughness', 'sanity-save']);
-const skillNames = new Map([
-  ['notice', 'Notice'], ['lockpick', 'Lockpick'], ['dodge', 'Dodge'], ['blades', 'Blades'],
-  ['unarmed', 'Martial Fighting'], ['stealth', 'Stealth'], ['projectiles', 'Projectiles'],
-  ['drive', 'Drive'], ['mechanical', 'Mechanical'], ['electronics', 'Electronics'],
-]);
-
-/** Supplies read-only skills, keeping legacy skill IDs and ratings visible. */
-function skillRatings(skills: readonly RatedTrait[]) {
-  const entries = new Map([...skillNames].map(([id, label]) => [id, { label, value: 0 }]));
-  for (const skill of skills) {
-    const id = typeof skill === 'string' ? skill : skill.id;
-    entries.set(id, { label: skillNames.get(id) ?? id,
-      value: typeof skill === 'string' ? 0 : skill.rating });
-  }
-  return [...entries.values()].map(({ label, value }) => ({
-    label, value, rating: { label, value, min: 1, max: 5, unranked: 0, artwork: ratingArtwork },
-  }));
-}
-
 /** Module-owned validation, character sheet, and discovered map. */
 export const gameViews: GameViews = {
   validate(state) {
@@ -201,14 +184,12 @@ export const gameViews: GameViews = {
     const character: Character<typeof fields> = { ...session.character, id: session.character.id ?? 'player',
       name: validateName(session.character.name), description: session.character.description ?? '',
       fields };
+    const ratings = customizationRatings(session);
     return {
       ...character,
       fields: [...characterDetails(session).flatMap(({ id, label, value }) =>
-        id === 'skills' ? skillRatings(fields.skills) : [{ label, value,
-          ...(ratedStats.has(id) && typeof value === 'number' ? {
-            rating: { label, value, min: 1, max: 5, unranked: 0, artwork: ratingArtwork },
-          } : {}),
-        }]),
+        id === 'skills' ? ratings.filter((entry) => entry.skill)
+          : [{ label, value, rating: ratings.find((entry) => entry.id === id)?.rating }]),
         { label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
       data: { ...character, inventory: session.inventory },
     };

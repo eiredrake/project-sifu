@@ -11,7 +11,7 @@ import { resolveCheck } from './savingThrows';
 
 afterEach(() => vi.restoreAllMocks());
 
-test.each([[7, 0], [6, 1], [4, 1], [3, 2], [1, 2]])(
+test.each([[8, 0], [7, 1], [5, 1], [4, 2], [1, 2]])(
   'car Avoid roll %i applies %i wound points', (face, wounds) => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const module = neighborhoodWatchModule;
@@ -112,10 +112,10 @@ test('Road discovery creates a persisted scene, search reveals loot, and dodge r
     AA: { locationType: 'Road', searched: false, dodgeResolved: false },
   } });
   expect(discovered.events).toContainEqual(expect.objectContaining({
-    type: 'rollRequested', label: 'Roll 1d10 to Dodge (Avoid +2, TN 9)',
+    type: 'rollRequested', label: 'Roll 1d10 to Dodge (Avoid +1, TN 9)',
   }));
 
-  const dodgeFirst = submitRoll(discovered.state, [7], neighborhoodWatchModule);
+  const dodgeFirst = submitRoll(discovered.state, [8], neighborhoodWatchModule);
   const search = selectAction(dodgeFirst.state, 'search-scene', neighborhoodWatchModule);
   const searched = submitRoll(search.state, [8], neighborhoodWatchModule);
   expect(searched.state.moduleState).toMatchObject({ scenes: {
@@ -189,7 +189,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
           ['strength', 'dexterity', 'reaction'],
         ] },
-        { title: 'Skills', rows: [['skills']] },
+        { title: 'Skills', rows: expect.arrayContaining([['skill:notice']]) },
         { title: 'Boons and Banes', rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
         { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
@@ -200,8 +200,11 @@ test('creates one default name and keeps the draft when the name is rejected', (
         ...formEvent!.form.fields.slice(2),
       ],
     });
-    expect(formEvent?.form.fields.map((field) => field.kind === 'file' ? undefined : field.value))
-      .toEqual([10, 'Alex Reed', 10, 10, 10, 2, 2, 2, 'food ×1, water ×1', 'None', 'None', 'None', 2, 2, 2, 'None', 'None', 0]);
+    expect(formEvent?.form.fields).toEqual(expect.arrayContaining([
+      ...['strength', 'dexterity', 'reaction', 'avoid', 'toughness', 'sanity-save'].map((id) =>
+        expect.objectContaining({ id, value: 1 })),
+      expect.objectContaining({ id: 'skill:notice', value: 0 }),
+    ]));
     expect(() => submitForm(opened.state, 'create-character', { name: '   ' }, neighborhoodWatchModule))
       .toThrow('Enter a character name.');
     expect(opened.state.moduleState).toMatchObject({
