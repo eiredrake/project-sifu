@@ -33,15 +33,13 @@ function table(id: string, entries: readonly RollTableOutcome[]): RollTable {
   })) };
 }
 
-const road: RollTable = {
-  id: 'Road', diceExpression: '1d10',
-  rows: [
-    { id: 'events', min: 1, max: 3, outcome: link('road-event') },
-    { id: 'npcs', min: 4, max: 6, outcome: link('road-npc') },
-    { id: 'monsters', min: 7, max: 9, outcome: link('road-monster') },
-    { id: 'loot', min: 10, max: 10, outcome: link('road-loot') },
-  ],
-};
+const contents = [
+  { id: 'nothing', min: 1, max: 1 },
+  { id: 'events', min: 2, max: 3 },
+  { id: 'npcs', min: 4, max: 6 },
+  { id: 'adversaries', min: 7, max: 9 },
+  { id: 'loot', min: 10, max: 10 },
+] as const;
 
 /** Authors an encounter opening without starting combat. */
 function encounter(id: string, opening: string, kind: 'npc' | 'monster'): RollTableOutcome {
@@ -106,42 +104,60 @@ const linked = [
   ]),
 ] as const;
 
-const locations: Record<Exclude<LocationType, 'Road'>, readonly RollTableOutcome[]> = {
-  Alley: [link('alley-events'), result('quiet-alley', 'Brick walls crowd a narrow service lane. Nothing moves.'),
-    result('alley-loot', 'An overturned delivery crate rests near the drain.', { gear: 'work-gloves' }, 'loot')],
-  House: [result('quiet-house', 'Family photos line an otherwise empty hallway.'),
-    result('house-loot', 'The kitchen drawers are open. A first-aid box sits on the counter.', { gear: 'bandages' }, 'loot')],
-  Store: [result('quiet-store', 'Empty shelves cast long stripes across the tiled floor.'),
-    result('store-loot', 'A display has collapsed beside the checkout.', { gear: 'flashlight' }, 'loot')],
-  'Cemetery / Graveyard': [result('quiet-cemetery', 'Headstones lean toward a narrow gravel path.'),
-    result('cemetery-chime', 'A small bell hangs from an iron gate.', { event: 'The bell gives a single faint chime.' }, 'event')],
-  'Sewer Entrance': [result('quiet-sewer', 'Water echoes below a ladder bolted into the shaft.'),
-    result('sewer-loot', 'A maintenance shelf hangs above the first rung.', { gear: 'work-gloves' }, 'loot')],
-  Park: [result('quiet-park', 'A row of benches faces an empty playground.'),
-    result('park-loot', 'An open groundskeeper bag rests beside a bench.', { gear: 'bandages' }, 'loot')],
-  Garage: [result('quiet-garage', 'A workbench and a silent lift fill the garage.'),
-    result('garage-loot', 'A toolbox lies open beneath the workbench.', { gear: 'work-gloves' }, 'loot')],
-  'Holy Place': [result('quiet-holy-place', 'Rows of worn seats face a quiet alcove.'),
-    result('holy-place-loot', 'A small aid station has been left beside the door.', { gear: 'bandages' }, 'loot')],
-  'Parking Lot': [result('quiet-lot', 'Empty parking bays surround a faded payment kiosk.'),
-    result('lot-loot', 'An open trunk faces the payment kiosk.', { gear: 'flashlight' }, 'loot')],
+const locations: Record<LocationType, { base: string;
+  destinations: Partial<Record<'events' | 'npcs' | 'adversaries' | 'loot', string>> }> = {
+  Road: { base: 'Faded lane markings run past a leaning bus stop.',
+    destinations: { events: 'road-event', npcs: 'road-npc', adversaries: 'road-monster', loot: 'road-loot' } },
+  Alley: { base: 'Brick walls crowd a narrow service lane.',
+    destinations: { events: 'alley-events', loot: 'alley-loot' } },
+  House: { base: 'Family photos line an otherwise empty hallway.', destinations: { loot: 'house-loot' } },
+  Store: { base: 'Empty shelves cast long stripes across the tiled floor.', destinations: { loot: 'store-loot' } },
+  'Cemetery / Graveyard': { base: 'Headstones lean toward a narrow gravel path.',
+    destinations: { events: 'cemetery-events' } },
+  'Sewer Entrance': { base: 'Water echoes below a ladder bolted into the shaft.', destinations: { loot: 'sewer-loot' } },
+  Park: { base: 'A row of benches faces an empty playground.', destinations: { loot: 'park-loot' } },
+  Garage: { base: 'A workbench and a silent lift fill the garage.', destinations: { loot: 'garage-loot' } },
+  'Holy Place': { base: 'Rows of worn seats face a quiet alcove.', destinations: { loot: 'holy-place-loot' } },
+  'Parking Lot': { base: 'Empty parking bays surround a faded payment kiosk.', destinations: { loot: 'lot-loot' } },
 };
 
-const tables = [road, ...linked, alleyEvents,
-  ...Object.entries(locations).map(([id, entries]) => table(id, entries))];
+const regionalTables = [
+  ...linked, alleyEvents,
+  table('alley-loot', [result('alley-loot', 'An overturned delivery crate rests near the drain.',
+    { gear: 'work-gloves' }, 'loot')]),
+  table('house-loot', [result('house-loot', 'A first-aid box sits on the kitchen counter.', { gear: 'bandages' }, 'loot')]),
+  table('store-loot', [result('store-loot', 'A display has collapsed beside the checkout.', { gear: 'flashlight' }, 'loot')]),
+  table('cemetery-events', [result('cemetery-chime', 'A small bell hangs from an iron gate.',
+    { event: 'The bell gives a single faint chime.' }, 'event')]),
+  table('sewer-loot', [result('sewer-loot', 'A maintenance shelf hangs above the first rung.', { gear: 'work-gloves' }, 'loot')]),
+  table('park-loot', [result('park-loot', 'An open groundskeeper bag rests beside a bench.', { gear: 'bandages' }, 'loot')]),
+  table('garage-loot', [result('garage-loot', 'A toolbox lies open beneath the workbench.', { gear: 'work-gloves' }, 'loot')]),
+  table('holy-place-loot', [result('holy-place-loot', 'A small aid station sits beside the door.', { gear: 'bandages' }, 'loot')]),
+  table('lot-loot', [result('lot-loot', 'An open trunk faces the payment kiosk.', { gear: 'flashlight' }, 'loot')]),
+];
+const regionalIds = new Set(regionalTables.map(({ id }) => id));
+
+/** Routes the shared Contents ranges to the location's existing destination tables. */
+function contentsTable(type: LocationType): RollTable {
+  const { base, destinations } = locations[type];
+  return { id: 'contents', diceExpression: '1d10', rows: contents.map((row) => {
+    const destination = row.id === 'nothing' ? undefined : destinations[row.id];
+    return { ...row, outcome: destination && regionalIds.has(destination) ? link(destination)
+      : result(row.id === 'nothing' ? 'nothing' : `missing-${row.id}`, base) };
+  }) };
+}
 const indoorTypes: readonly LocationType[] = ['House', 'Store', 'Garage', 'Holy Place', 'Sewer Entrance'];
 
 /** Resolves the discovery table once and returns the contents to persist. */
 export function generateScene(
   id: LocationId, type: LocationType, random = Math.random,
 ): NeighborhoodWatchScene {
-  const found = resolveRollTable(tables, type, (expression) =>
+  const found = resolveRollTable([contentsTable(type), ...regionalTables], 'contents', (expression) =>
     1 + Math.floor(random() * Number(expression.slice(2))));
   const alleyEvent = found.kind === 'alley-event' ? found.id as AlleyEventId : undefined;
   const roadEvent = found.kind === 'road-event' ? found.id as RoadEvent['id'] : undefined;
   const content: SceneContent = alleyEvent || roadEvent
-    ? { description: roadEvent ? 'Faded lane markings run along the road.' :
-      'Brick walls crowd a narrow service lane.', event: String(found.data) }
+    ? { description: locations[type].base, event: String(found.data) }
     : found.data as SceneContent;
   return {
     locationId: id, locationType: type, discoveryId: found.id, description: content.description,

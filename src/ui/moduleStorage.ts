@@ -202,7 +202,7 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0']
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0']
           .includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
@@ -249,7 +249,9 @@ async function upgradeNeighborhoodWatch(
                                             ? 'ddb45958bc615faf6d3868dbe7c8373de79651f940dc75578374cf5b6112c0b5'
                                             : manifest.version === '1.20.0'
                                               ? 'c73a0672421c858c6b0768f5724735f65de3656b73b262e10626461e2af9038b'
-                                              : '778791a84738741c51776b0d2db6b0df77bc0a1ceb88b9df9103dd406c7a4b53';
+                                              : manifest.version === '1.21.0'
+                                                ? '778791a84738741c51776b0d2db6b0df77bc0a1ceb88b9df9103dd406c7a4b53'
+                                                : '29ef2ca00fea9acb8839dc876960a3ae6730065c1fca8373e8dd176f28d1ca4b';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

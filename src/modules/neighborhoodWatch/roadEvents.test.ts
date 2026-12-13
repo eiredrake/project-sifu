@@ -11,9 +11,9 @@ function road(...faces: number[]) {
   return generateScene('AA', 'Road', () => ((faces.shift() ?? 1) - 0.5) / 10);
 }
 
-test('Road Discovery uses the exact ranges and branches', () => {
+test('Road Contents uses the shared ranges and keeps the existing destinations', () => {
   expect(Array.from({ length: 10 }, (_, index) => road(index + 1, 4).discoveryId)).toEqual([
-    'blocked-by-debris', 'blocked-by-debris', 'blocked-by-debris',
+    'nothing', 'blocked-by-debris', 'blocked-by-debris',
     'mugger', 'mugger', 'mugger',
     'mile-marker-killer', 'mile-marker-killer', 'mile-marker-killer', 'discarded-weapon',
   ]);
@@ -27,6 +27,22 @@ test('Road Discovery uses the exact ranges and branches', () => {
   expect(road(10, 10).visibleGear).toEqual([]);
 });
 
+test('Nothing never rolls a subtable and the same event face routes by location', () => {
+  for (const type of ['Road', 'Alley'] as const) {
+    const random = vi.fn(() => 0);
+    expect(generateScene('AA', type, random).discoveryId).toBe('nothing');
+    expect(random).toHaveBeenCalledTimes(1);
+  }
+  expect(road(2, 1).discoveryId).toBe('electrical-disturbance');
+  const rolls = [0.15, 0.05];
+  expect(generateScene('AA', 'Alley', () => rolls.shift() ?? 0).discoveryId).toBe('falling-fire-escape');
+  const missing = vi.fn(() => 0.35);
+  expect(generateScene('AA', 'Store', missing)).toMatchObject({
+    discoveryId: 'missing-npcs', description: expect.stringContaining('Empty shelves'), log: [],
+  });
+  expect(missing).toHaveBeenCalledTimes(1);
+});
+
 /** Enters a Road with a particular event and known seasonal weather. */
 function discover(eventFace: number, seasonRoll = 0) {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)
@@ -34,7 +50,7 @@ function discover(eventFace: number, seasonRoll = 0) {
   const started = startSession(module);
   const created = submitForm(started.state, 'create-character', { name: 'Tester' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-  random.mockReturnValueOnce(0).mockReturnValueOnce((eventFace - 0.5) / 10);
+  random.mockReturnValueOnce(0.15).mockReturnValueOnce((eventFace - 0.5) / 10);
   return submitRoll(entered.state, [1], module);
 }
 

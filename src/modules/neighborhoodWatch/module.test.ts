@@ -16,7 +16,7 @@ test.each([[7, 0], [6, 1], [4, 1], [3, 2], [1, 2]])(
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const module = neighborhoodWatchModule;
     const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, module);
-    vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.85);
+    vi.mocked(Math.random).mockReturnValueOnce(0.15).mockReturnValueOnce(0.85);
     const road = submitRoll(entry.state, [1], module);
     const result = submitRoll(road.state, [face], module);
     expect(result.state.moduleState).toMatchObject({ character: { fields: {
@@ -59,7 +59,7 @@ test('routes each gear choice once and transfers the specific instance atomicall
   vi.spyOn(Math, 'random').mockReturnValue(0);
   const original = neighborhoodWatchModule;
   const entered = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, original);
-  vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.85);
+  vi.mocked(Math.random).mockReturnValueOnce(0.15).mockReturnValueOnce(0.85);
   const road = submitRoll(entered.state, [1], original);
   const handler = vi.fn(original.handleRequest);
   const module = { ...original, handleRequest: handler };
@@ -106,7 +106,7 @@ test('entering AA requests a d10 and a roll of 4 discovers a Store', () => {
 test('Road discovery creates a persisted scene, search reveals loot, and dodge resolves once', () => {
   vi.spyOn(Math, 'random').mockReturnValue(0);
   const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);
-  vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.85);
+  vi.mocked(Math.random).mockReturnValueOnce(0.15).mockReturnValueOnce(0.85);
   const discovered = submitRoll(entry.state, [1], neighborhoodWatchModule);
   expect(discovered.state.moduleState).toMatchObject({ scenes: {
     AA: { locationType: 'Road', searched: false, dodgeResolved: false },

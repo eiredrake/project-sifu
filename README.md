@@ -144,6 +144,14 @@ reserves an optional effect ID for future work.
 Setup drafts appear with a warning supplied by their game system. Selecting a
 draft resumes the saved step and restores saved text inputs.
 
+## Neighborhood Watch Contents gaps
+
+On first discovery, the location type feeds the shared Contents d10. Missing
+destinations leave the base scene playable and are recorded as `missing-*`
+discoveries, without another roll. Road has all four destinations. Outside
+Road, NPC and Adversary tables are still missing. Events are available for
+Alley and Cemetery / Graveyard. Cemetery / Graveyard has no Loot destination.
+
 ## Module tags
 
 Any entity can implement `Taggable` with an optional array of `Tag` IDs.

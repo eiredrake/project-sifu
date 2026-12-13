@@ -10,7 +10,7 @@ test('each ordinary d10 face reaches its authored Alley event through Alley Disc
   const ids = ['falling-fire-escape', 'flooded-drain', 'fresh-trail', 'gate-slams-shut', 'no-event',
     'dumpster-fire', 'giveaway-noise', 'wrong-shadow', 'motion-light', 'something-in-the-drain'];
   expect(ids.map((_, index) => {
-    const rolls = [0, (index + 0.5) / 10];
+    const rolls = [0.15, (index + 0.5) / 10];
     return generateScene('AA', 'Alley', () => rolls.shift() ?? 0).alleyEvent?.id;
   })).toEqual(ids);
 });
@@ -21,7 +21,7 @@ function discover(face: number) {
   const created = submitForm(started.state, 'create-character', { name: 'Tester' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   vi.spyOn(Math, 'random').mockReturnValue(0.99)
-    .mockReturnValueOnce(0).mockReturnValueOnce((face - 0.5) / 10);
+    .mockReturnValueOnce(0.15).mockReturnValueOnce((face - 0.5) / 10);
   return submitRoll(entered.state, [2], module);
 }
 

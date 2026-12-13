@@ -17,6 +17,18 @@
 9 | Shoggoth
 10 | The Hungerer
 
+## Die Roll | Civillian | Notes
+1 | Soldier |
+2 | Squad Leader |
+3 | Specialist |
+4 | Military Police |
+5 | Military Medic |
+6 | Low Level Officer |
+7 | High Level Officer |
+8 | Sniper |
+9 | Demolitions Expert |
+10 | Military Pilot |
+
 ## | A | B | C | D | E | F | G | H | I | J
 A |  |  |  |  |  |  |  |  |  |
 B |  |  |  |  |  |  |  |  |  |
@@ -64,8 +76,18 @@ J |  |  |  |  |  |  |  |  |  |
 6 | Police Officer |
 7 | Fireman |
 8 | Average Adult |
-9 | Gang Member |
-10 | Drug Dealer |
+9 | Dentist |
+10 | EMT |
+
+## Die Roll | Adversary | Notes
+1 | Scarecrow |
+2-3 | Animated Doll |
+4-5 | Wizard |
+6 | Animated Furniture |
+7 | Animated Vehicle |
+8 | Sewer Clown |
+9 | Dream Monster |
+10 | Animated Plants |
 
 ## Property | Value type | Example
 Name | string | Edwardo the Bold
@@ -97,7 +119,7 @@ Electronics |  |
 ## All skill ratings start at 0 and range from 1 to 5.
 Skills costs n+1 where n is the number you are buying.
 
-## Consumable
+## Consumables
 Equipment
 Armor
 Clothing
@@ -108,24 +130,56 @@ Tool
 ## 1 | Food
 2 | Water
 3 | Ammunition
-4 | Medical Supplies
-5 |
-6 |
-7 |
-8 |
-9 |
-10 |
+4 | First Aid Supplies
+5 | Medicine
+6 | Antitoxin
+7 | Fuel
+8 | Batteries
+9 | Repair Supplies
+10 | Hygiene Supplies
+
+## Die Roll | Armor | Bonuses
+1 | No armor | n/a
+2-3 | Civillian Vest | 1
+3-4 | Civillian Helmet | 1
+5-6 | Knee pads | 1
+7 | Elbow pads | 1
+8 | Leather Jacket | 1
+9 | Military vest | 2
+10 | Military helmet | 2
+
+## Die Roll | Armor | notes
+1 | Top | n/a
+2-3 | Pants | 1
+3-4 | Footware | 1
+5-6 | Jacket | 1
+7 | Raincoat | 1
+8 | Heavy Jacket | 1
+9 | Warm Hat | 2
+10 | Gloves | 2
+
+## Die Roll | Criminal | Notes
+1 | Gang Member |
+2 | Drug Dealer |
+3 | Arsonist |
+4 | Mugger |
+5 | Burglar |
+6 | Serial Killer |
+7 | Car Jacker |
+8 | Organized Crime Thug |
+9 | Organized Crime Capo |
+10 | Organized Crime Boss |
 
 ## 1 | Lockpicks
-2 |
-3 |
-4 |
-5 |
-6 |
-7 |
-8 |
-9 |
-10 |
+2 | Two Way Radio
+3 | Cellphone
+4 | Light
+5 | Binoculars
+6 | Street Map
+7 | Rope
+8 | Gas Mask
+9 | Bedroll
+10 | First Aid Kit
 
 ## Weapon | Base Damage | Tags | Notes
 Hand to Hand | 0 | blunt, small |
@@ -161,6 +215,31 @@ Grenade | 4 | thrown, blast, short range | effects groups of enemies
 ## All ranged weapons get the following base tags: weapon, ranged
 All ranged weapons do  (BASE DAMAGE) + (SKILL) + 1d10
 
+## 1-2 | Homeowners Tools
+3-4 | Woodworkers Tools
+5-6 | Electrical Tools
+7-8 | Electronics Tools
+9 | Vehicle Tools
+10 | Medical Tools
+
+## 1-2 | Motorcycle
+3-4 | Bicycle
+5-6 | Consumer Car
+7 | Light Military Vehicle
+8 | Heavy Military Vehicle
+9 | Armored Car
+10 | Construction Vehicle
+
+## Die Roll | Adversary | Notes
+1 | Vampire |
+2-3 | Skelton |
+4-5 | Zombie |
+6 | Shadow |
+7 | Wraith |
+8 | Ghost |
+9 | Revenant |
+10 | Banshee |
+
 ## Statistic | Purpose |
 Name | The name of the adversary |
 Description | A text description (255 characters max) |
@@ -175,6 +254,8 @@ Resistances | Damage types the adversary subtracts from the damage | Listed as: 
 Vulnerabilities | Damage types that the adversary cannot use Toughness against. |
 Weapons | Weapons the adversary is carrying |
 Loot | Any loot the adversary may leave behind |
+Tags | Any tags the adversary might possess |
+Personality | Simple notes for an AI to use to narrate the adversary. |
 
 ## Note: you cannot have both resistance and vulnerability to the same damage type
 You also cannot have immunity and vulnerability to the same damage type.
@@ -184,3 +265,32 @@ You also cannot have immunity and vulnerability to the same damage type.
 4-6 | Power failure | Anything with the 'electrical' tag without the 'battery' tag doesn't work
 7-9 | Electrical Fire | Roll dex save.
 10 | Blown transformer |
+
+## Die Roll | Adversary | Notes
+1 | Dog |
+2 | Cat |
+3 | Rat |
+4 | Mouse |
+5 | Bird |
+6 | Farm Animal |
+7 | Deer |
+8 | Bear |
+9 | Wolf |
+10 | Monkey |
+
+## Statistic | Value
+Name | Possessed Scarecrow
+Description | A vaguely humanoid figure wearing ragged but sturdy clothes. His head is a carved pumpkin with blazing eyes. It is stuffed with straw and armed.
+Health Pool | 15
+Toughness | 2
+Reaction | 2
+Strength | 2
+Dexterity | 3
+Skills | Blades: 2, Dodge: 1
+Immunities | Blunt Damage
+Resistances | Slashing: 4, Piercing: 4
+Vulnerabilities | Fire
+Weapons | Sickle (1)
+Loot | None
+Tags | evil, animated, magical, flammable
+Personality | joking, murderous, unafraid
