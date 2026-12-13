@@ -1,11 +1,24 @@
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, defenses, fists, hitTarget, kitchenKnife, macaronico, npcDefense, opponent,
-  rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight } from './melee';
+  rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState } from './state';
 
 /** Determines whether the current scene is in a melee fight. */
 export function inMelee(scene?: NeighborhoodWatchScene): boolean {
   return Boolean(scene?.melee && scene.melee.phase !== 'finished');
+}
+
+const spawnOptions = [
+  { id: 'ambush-opponent', label: 'Ambush Opponent', surprised: 'enemy' },
+  { id: 'ambush-character', label: 'Ambush Character', surprised: 'player' },
+  { id: 'opponent', label: 'Spawn Opponent', surprised: undefined },
+] as const satisfies readonly { id: string; label: string; surprised?: Side }[];
+
+/** Offers a fresh set of Spawn choices for the current scene. */
+function spawnMenu(scene: NeighborhoodWatchScene): ModuleRequest {
+  const prefix = `melee:spawn:${scene.locationId}:${scene.spawnSequence ?? 0}`;
+  return { type: 'offerAction', actionId: prefix, label: 'Spawn',
+    choices: spawnOptions.map(({ id, label }) => ({ actionId: `${prefix}:${id}`, label })) };
 }
 
 /** Presents melee choices or asks the shared dice UI for the next die. */
@@ -15,9 +28,10 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   const fight = scene.melee;
   const offer = (actionId: string, label: string): ModuleRequest =>
     ({ type: 'offerAction', actionId: 'melee:' + actionId, label });
-  if (!fight) return scene.encounter?.statBlockId === 'scarecrow' && session.character.fields.health > 0
-    ? [offer('start', 'Fight Scarecrow')] : [];
-  if (fight.phase === 'finished') return [];
+  if (!fight || fight.phase === 'finished') return session.character.fields.health > 0 ? [
+    ...(scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
+    spawnMenu(scene),
+  ] : [];
   if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
@@ -59,7 +73,19 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   let defaultDefense = session.defaultDefense;
   let lines: readonly string[] = [];
   let continuation: boolean | undefined;
-  if (!fight) {
+  let nextScene = scene;
+  if (action.startsWith('melee:spawn:')) {
+    if (inMelee(scene) || session.character.fields.health <= 0) return;
+    const sequence = scene.spawnSequence ?? 0;
+    const choice = spawnOptions.find(({ id }) =>
+      action === `melee:spawn:${scene.locationId}:${sequence}:${id}`);
+    if (!choice) return;
+    fight = startFight(playerFighter(session), scarecrow, choice.surprised);
+    nextScene = { ...scene, spawnSequence: sequence + 1, encounter: {
+      id: scarecrow.id, statBlockId: scarecrow.id, kind: scarecrow.kind,
+    } };
+    lines = ['The Scarecrow appears. Roll initiative.'];
+  } else if (!fight) {
     if (action !== 'melee:start' || scene.encounter?.statBlockId !== 'scarecrow' ||
         session.character.fields.health <= 0) return;
     fight = startFight(playerFighter(session), scarecrow);
@@ -81,7 +107,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   return { session: { ...session, defaultDefense,
     character: { ...session.character, fields: { ...session.character.fields,
       health: fight.fighters.player.health } },
-    scenes: { ...session.scenes, [scene.locationId]: { ...scene, melee: fight,
+    scenes: { ...session.scenes, [scene.locationId]: { ...nextScene, melee: fight,
       log: [...(scene.log ?? []), ...lines] } },
   }, lines, continuation };
 }

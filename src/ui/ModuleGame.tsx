@@ -9,7 +9,7 @@ import { getModuleColors, type Appearance } from '../engine/moduleAppearance';
 import type { ModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { ModuleForm } from '../engine/moduleForm';
 import { performAction, selectAction, submitForm } from '../engine/session';
-import { NarrationItem } from './NarrationItem';
+import { ActionMenu, NarrationItem } from './NarrationItem';
 import { EditButton } from './EditButton';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
@@ -377,7 +377,11 @@ export function ModuleGame({
               )}
             </>
           )}
-          {!pending && actions.map(({ actionId, label, icon, description }) => (
+          {!pending && actions.map(({ actionId, label, icon, description, choices }) => choices ? (
+            <ActionMenu key={actionId} label={label} disabled={areControlsDisabled}
+              choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
+              onSelect={handleAction} />
+          ) : (
             <button
               key={actionId}
               type="button"

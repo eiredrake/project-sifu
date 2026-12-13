@@ -400,11 +400,11 @@ a {
   text-decoration: underline dotted;
 }
 
-.module-content .narration-item {
+.narration-item {
   position: relative;
 }
 
-.module-content .narration-item-options {
+.narration-item-options {
   position: absolute;
   z-index: 2;
   inset-block-start: 100%;
@@ -416,6 +416,11 @@ a {
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   white-space: nowrap;
+}
+
+.location-action-choices {
+  flex-direction: column;
+  inset-inline: auto 0;
 }
 
 .roll-controls button svg {

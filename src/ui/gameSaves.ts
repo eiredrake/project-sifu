@@ -157,7 +157,10 @@ function validEvent(event: unknown): boolean {
           (field.kind === 'display' && (typeof field.value === 'string' ||
             (typeof field.value === 'number' && Number.isFinite(field.value))))));
     case 'actionOffered':
-      return typeof event.actionId === 'string' && typeof event.label === 'string';
+      return typeof event.actionId === 'string' && typeof event.label === 'string' &&
+        (event.choices === undefined || (Array.isArray(event.choices) &&
+          event.choices.every((choice: unknown) => isRecord(choice) &&
+            typeof choice.actionId === 'string' && typeof choice.label === 'string')));
     case 'rollOffered':
     case 'rollRequested':
       return typeof event.diceExpression === 'string' &&

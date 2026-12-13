@@ -51,6 +51,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly alleyEvent?: AlleyEvent;
   readonly roadEvent?: RoadEvent;
   readonly melee?: Fight;
+  readonly spawnSequence?: number;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
   readonly encounter?: Partial<Pick<NPC | Adversary, 'name' | 'description' | 'icon' | 'image'>> &

@@ -44,3 +44,19 @@ test('initiative explodes, breaks a total tie by Reaction, and rerolls an exact 
   const tied = startFight(barry, { ...scarecrow, reaction: 3 });
   expect(rollFight(rollFight(tied, 3).fight, 3).fight.initiative).toEqual({});
 });
+
+test.each(['player', 'enemy'] as const)('only round one skips the surprised %s', (surprised) => {
+  for (const playerWins of [true, false]) {
+    const first = playerWins ? 'player' : 'enemy';
+    const second = playerWins ? 'enemy' : 'player';
+    const initial = startFight(barry, scarecrow, surprised);
+    const opening = rollFight(rollFight(initial, playerWins ? 8 : 1).fight, playerWins ? 1 : 8);
+    expect(opening.fight.order).toEqual([first, second]);
+    expect(opening.fight.acting).not.toBe(surprised);
+    expect(opening.fight.round).toBe(1);
+    const miss = (fight: typeof opening.fight) => rollFight(beginAttack(fight, 'Parry'), 1);
+    const roundTwo = miss(opening.fight).fight;
+    expect(roundTwo).toMatchObject({ round: 2, acting: first });
+    expect(miss(roundTwo).fight).toMatchObject({ round: 2, acting: second });
+  }
+});

@@ -7,6 +7,19 @@ export function NarrationItem({ item, disabled, onSelect }: {
   disabled: boolean;
   onSelect: (id: string, action: ItemActionType) => void;
 }) {
+  return <ActionMenu label={item.phrase} disabled={disabled} inline
+    choices={item.actions.map((action) => ({ action, label: itemActionLabels[action] }))}
+    onSelect={(action) => onSelect(item.id, action)} />;
+}
+
+/** Opens a menu of module-supplied choices and dispatches only a selected choice. */
+export function ActionMenu<Action extends string>({ label, choices, disabled, inline, onSelect }: {
+  label: string;
+  choices: readonly { action: Action; label: string }[];
+  disabled: boolean;
+  inline?: boolean;
+  onSelect: (action: Action) => void;
+}) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,16 +48,16 @@ export function NarrationItem({ item, disabled, onSelect }: {
   }, [open]);
 
   return <span className="narration-item" ref={container}>
-    <button type="button" className="narration-action" ref={trigger} disabled={disabled}
-      aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>{item.phrase}</button>
-    {open && <span className="narration-item-options" id={menuId}
-      role="group" aria-label={item.phrase + ' actions'}>
-      {item.actions.map((action, index) => <button type="button" key={action}
+    <button type="button" className={inline ? 'narration-action' : undefined} ref={trigger} disabled={disabled}
+      aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>{label}</button>
+    {open && <span className={inline ? 'narration-item-options' : 'narration-item-options location-action-choices'} id={menuId}
+      role="group" aria-label={label + ' actions'}>
+      {choices.map(({ action, label }, index) => <button type="button" key={action}
         ref={index === 0 ? firstAction : undefined} disabled={disabled} onClick={() => {
           setOpen(false);
           trigger.current?.focus();
-          onSelect(item.id, action);
-        }}>{itemActionLabels[action]}</button>)}
+          onSelect(action);
+        }}>{label}</button>)}
     </span>}
   </span>;
 }
