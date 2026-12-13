@@ -537,7 +537,7 @@ main:has([data-dice-visible="true"]) #dice-tray {
   margin: 0;
 }
 
-.game-menu dl div {
+.game-menu dl > div {
   display: flex;
   justify-content: space-between;
   gap: 0.5rem;
@@ -545,7 +545,14 @@ main:has([data-dice-visible="true"]) #dice-tray {
   padding-block: 0.4rem;
 }
 
+.game-menu dl > .game-rating-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
 .game-menu dd {
+  min-inline-size: 0;
   margin: 0;
 }
 
@@ -593,6 +600,44 @@ main:has([data-dice-visible="true"]) #dice-tray {
 
 .module-form-columns > :is(label:first-of-type, .module-form-actions) {
   grid-column: 1 / -1;
+}
+
+.module-form-shared,
+.module-form-panel:not([hidden]) {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.module-form-shared {
+  inline-size: min(100%, 24rem);
+}
+
+.module-form-shared input[type="number"] {
+  max-inline-size: 8rem;
+}
+
+.module-form-panel h2 {
+  margin: 0;
+}
+
+.module-form-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.module-form-row > label {
+  min-inline-size: 0;
+}
+
+@media (max-width: 40rem) {
+  .module-form-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.module-form-next {
+  margin-inline-start: auto;
 }
 
 .module-form-actions {

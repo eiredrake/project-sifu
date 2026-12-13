@@ -202,7 +202,7 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0']
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0']
           .includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
@@ -253,7 +253,11 @@ async function upgradeNeighborhoodWatch(
                                                 ? '778791a84738741c51776b0d2db6b0df77bc0a1ceb88b9df9103dd406c7a4b53'
                                                 : manifest.version === '1.22.0'
                                                   ? '29ef2ca00fea9acb8839dc876960a3ae6730065c1fca8373e8dd176f28d1ca4b'
-                                                  : '8dbaf2a9fa71e7f2c77dbdb4155a21a116d3d4092312f4f86c82da1576d65292';
+                                                  : manifest.version === '1.23.0'
+                                                    ? '8dbaf2a9fa71e7f2c77dbdb4155a21a116d3d4092312f4f86c82da1576d65292'
+                                                    : manifest.version === '1.24.0'
+                                                      ? '7517ebaf8eef0540760e7a8d20c10c398a0e9d5f2dde2b997034c473eae460cb'
+                                                      : '9617d942dd7d6c35d7f76c5514133a8bd268dfcd947546726ac48bb3d0115a54';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

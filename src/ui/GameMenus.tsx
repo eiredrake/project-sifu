@@ -1,3 +1,4 @@
+import { Rating } from '../engine/controls/rating/rating';
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import type { GameViews } from '../engine/gameViews';
@@ -191,8 +192,11 @@ export function GameMenus({
             )}
             {character && (
               <>
-                {characterTab === 'details' && <dl>{character.fields.map(({ label, value, readOnlyTextbox }, index) => (
-                  <div key={index}><dt>{label}</dt><dd>{readOnlyTextbox
+                {characterTab === 'details' && <dl>{character.fields.map(({ label, value, readOnlyTextbox, rating }, index) => (
+                  <div key={index} className={rating ? 'game-rating-field' : undefined}><dt>{label}</dt><dd>{rating
+                    ? <Rating model={rating} disabled={disabled}
+                      onAction={(actionId) => { void library.selectViewAction(game, actionId); }} />
+                    : readOnlyTextbox
                     ? <input aria-label={label} value={value} readOnly /> : value}</dd></div>
                 ))}</dl>}
                 <button type="button" onClick={() => download(`${page}.json`, {

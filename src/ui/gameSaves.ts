@@ -150,6 +150,11 @@ function validEvent(event: unknown): boolean {
     case 'formRequested':
       return isRecord(event.form) && typeof event.form.id === 'string' &&
         typeof event.form.title === 'string' && typeof event.form.submitLabel === 'string' &&
+        (event.form.panels === undefined || (Array.isArray(event.form.panels) &&
+          event.form.panels.every((panel: unknown) => isRecord(panel) &&
+            typeof panel.title === 'string' && Array.isArray(panel.rows) &&
+            panel.rows.every((row: unknown) => Array.isArray(row) &&
+              row.every((fieldId: unknown) => typeof fieldId === 'string'))))) &&
         Array.isArray(event.form.fields) && event.form.fields.every((field: unknown) =>
           isRecord(field) && typeof field.id === 'string' && typeof field.label === 'string' &&
           ((field.kind === 'text' && typeof field.value === 'string') ||

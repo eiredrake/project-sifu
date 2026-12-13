@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { starterPackages } from 'virtual:sifu-starter-packages';
 import type { EngineResult } from '../engine/applyModuleRequests';
-import { restoreSession, startSession, submitForm } from '../engine/session';
+import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import {
   importCharacter, importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
   type GameLibrary, type SavedGame,
@@ -286,6 +286,22 @@ export function useModuleLibrary() {
     return true;
   }
 
+  /** Passes one view action to the module for the latest saved state. */
+  async function selectViewAction(game: SavedGame, actionId: string): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(game.moduleId);
+      commit((current) => {
+        const existing = current.games.find(({ id }) => id === game.id);
+        if (!existing) throw new Error('That game is no longer available.');
+        const { state, events } = selectAction(existing.snapshot.state, actionId, gameModule);
+        const previous = events.length ? existing.snapshot.events.filter((event) =>
+          event.type === 'textOutput' && !events.some((next) => next.type === 'textOutput' &&
+            next.target === event.target && next.display === 'replace')) : existing.snapshot.events;
+        return replaceGame(current, { ...existing, snapshot: { state, events: [...previous, ...events] } });
+      });
+    });
+  }
+
   /** Submits a view prompt against the latest saved state for the selected game. */
   async function submitViewPrompt(
     game: SavedGame, formId: string, values: Readonly<Record<string, string>>,
@@ -317,7 +333,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt, setShowMap, openGameMap, mapRequest, saveCharacterGallery, importCharacterFile,
+    submitViewPrompt, selectViewAction, setShowMap, openGameMap, mapRequest, saveCharacterGallery, importCharacterFile,
   };
 }
 

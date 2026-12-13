@@ -94,7 +94,9 @@ this site. Install only packages you trust.
 ## Neighborhood Watch character creation
 
 A new game opens a character form with a generated name and fixed starting
-stats. Edit the name and select **Create Character**, then choose the starting location.
+stats. Customization Points and Name stay visible while you step through Statistics,
+Skills, Boons and Banes, Inventory, and Images. Select **Create Character** on
+the Images panel, then choose the starting location.
 Select a square on the A-J grid or roll 2d10 with **Random Start**. Select
 **Begin** to confirm the coordinate and enter that location. After the first location roll,
 **Rename Character** lets you change the name during play.
@@ -122,6 +124,12 @@ startup module opens when the app restarts.
 **Module Store ? Browse Modules** installs from a trusted HTTPS package link
 or a local file. The installed catalog refreshes when installation finishes.
 Hosted package links must allow cross-origin browser downloads.
+
+## Character ratings
+
+Neighborhood Watch's saved character sheet shows skill, attribute, and save
+ratings as typewriter keys. The number above each row is the current rating.
+Browse arrows appear when a longer range exceeds the available width.
 
 ## Character images and transfers
 

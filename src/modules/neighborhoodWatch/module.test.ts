@@ -52,7 +52,7 @@ test('old character sheets retain their pools and inventory and gain default sav
   expect(sheet?.data).toMatchObject({ inventory, fields: {
     ...fields, ratingScale: 2, avoid: 4, toughness: 0, sanitySave: 2, skills: [], boons: [], banes: [],
   } });
-  expect(sheet?.fields).toContainEqual({ label: 'Sanity Save', value: 2 });
+  expect(sheet?.fields).toContainEqual(expect.objectContaining({ label: 'Sanity Save', value: 2 }));
 });
 
 test('routes each gear choice once and transfers the specific instance atomically', () => {
@@ -182,8 +182,26 @@ test('creates one default name and keeps the draft when the name is rejected', (
   try {
     const opened = startSession(neighborhoodWatchModule);
     const formEvent = opened.events.find((event) => event.type === 'formRequested');
+    expect(formEvent?.form).toMatchObject({
+      title: 'Neighborhood Watch - Character Generation',
+      panels: [
+        { title: 'Statistics', rows: [
+          ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
+          ['strength', 'dexterity', 'reaction'],
+        ] },
+        { title: 'Skills', rows: [['skills']] },
+        { title: 'Boons and Banes', rows: [['boons', 'banes']] },
+        { title: 'Inventory', rows: [['inventory']] },
+        { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
+      ],
+      fields: [
+        { id: 'points', label: 'Customization Points', value: 10 },
+        { id: 'name', value: 'Alex Reed' },
+        ...formEvent!.form.fields.slice(2),
+      ],
+    });
     expect(formEvent?.form.fields.map((field) => field.kind === 'file' ? undefined : field.value))
-      .toEqual(['Alex Reed', 10, 10, 10, 10, 2, 2, 2, 'food ×1, water ×1', 'None', 'None', 'None', 2, 2, 2]);
+      .toEqual([10, 'Alex Reed', 10, 10, 10, 2, 2, 2, 'food ×1, water ×1', 'None', 'None', 'None', 2, 2, 2, 'None', 'None', 0]);
     expect(() => submitForm(opened.state, 'create-character', { name: '   ' }, neighborhoodWatchModule))
       .toThrow('Enter a character name.');
     expect(opened.state.moduleState).toMatchObject({

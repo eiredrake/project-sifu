@@ -1,3 +1,4 @@
+import type { RatingModel } from './controls/rating/ratingModel';
 import type { GameState } from './gameState';
 import type { ActionableItem } from './actionableItems';
 import type { GridMap } from './controls/mapgrid/mapModel';
@@ -6,7 +7,7 @@ import type { Adversary, CharacterProfile, NPC } from './character';
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
   readonly fields: readonly { readonly label: string; readonly value: string | number;
-    readonly readOnlyTextbox?: boolean }[];
+    readonly readOnlyTextbox?: boolean; readonly rating?: RatingModel }[];
   readonly grid?: {
     readonly columns: number;
     readonly cells: readonly { readonly label: string; readonly description: string;

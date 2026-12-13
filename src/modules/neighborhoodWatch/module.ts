@@ -80,13 +80,32 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
     type: 'requestForm',
     form: {
       id: isRename ? 'rename-character' : 'create-character',
-      title: isRename ? 'Rename Character' : 'Create Character',
+      title: isRename ? 'Rename Character' : 'Neighborhood Watch - Character Generation',
       submitLabel: isRename ? 'Save name' : 'Create Character',
-      ...(isRename ? {} : { layout: 'columns' as const }),
+      ...(isRename ? {} : { panels: [
+        { title: 'Statistics', rows: [
+          ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
+          ['strength', 'dexterity', 'reaction'],
+        ] },
+        { title: 'Skills', rows: [['skills']] },
+        { title: 'Boons and Banes', rows: [['boons', 'banes']] },
+        { title: 'Inventory', rows: [['inventory']] },
+        { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
+      ] }),
       fields: [
+        ...(isRename ? [] : [{ id: 'points', label: 'Customization Points',
+          kind: 'display' as const, value: session.character.fields.unspentPoints }]),
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
-        ...(isRename ? [] : characterDetails(session).map((field) =>
-          ({ ...field, kind: 'display' as const }))),
+        ...(isRename ? [] : [
+          ...characterDetails(session).filter(({ id }) => id !== 'points' && id !== 'conditions')
+            .map((field) => ({ ...field, kind: 'display' as const })),
+          { id: 'icon', label: 'Icon', kind: 'display' as const,
+            value: session.character.icon || 'None' },
+          { id: 'profile-image', label: 'Profile Image', kind: 'display' as const,
+            value: session.character.image ? 'Set' : 'None' },
+          { id: 'gallery', label: 'Other Images', kind: 'display' as const,
+            value: session.character.gallery?.length ?? 0 },
+        ]),
       ],
     },
   };

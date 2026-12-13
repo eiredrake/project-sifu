@@ -15,6 +15,11 @@ export type ModuleFormControls = {
 /** A form authored by the module and rendered by the host. */
 export type ModuleForm = {
   readonly layout?: 'columns';
+  /** Ordered panels. Fields omitted from panel rows stay visible above every panel. */
+  readonly panels?: readonly {
+    readonly title: string;
+    readonly rows: readonly (readonly string[])[];
+  }[];
   readonly presentation?: 'prompt';
   readonly id: string;
   readonly title: string;
