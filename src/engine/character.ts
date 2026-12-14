@@ -1,3 +1,4 @@
+import type { ImageViewerStyle } from './controls/image/imageModel';
 import type { Taggable } from './tags';
 
 /** Display data shared by player characters and encounters. Images use source strings. */
@@ -7,6 +8,9 @@ export type CharacterProfile = Taggable & {
   readonly description: string;
   readonly icon?: string;
   readonly image?: string;
+  readonly imageAlt?: string;
+  readonly iconAlt?: string;
+  readonly imageStyle?: ImageViewerStyle;
 };
 
 /** A player character with module fields and optional player-added images. */

@@ -1,3 +1,4 @@
+import { ImageControl } from '../image/image';
 import './mapgrid.css';
 import { useId, useRef, type ReactElement } from 'react';
 import type { GridMap, ModuleMap } from './mapModel';
@@ -15,15 +16,19 @@ type MapProps = {
  * @returns An image or grid using the shared surface.
  */
 export function ModuleMapView({ map, disabled, onActivate }: MapProps): ReactElement {
-  return (
+  const selected = map.kind === 'grid' ? map.cells.find((cell) => cell.selected && cell.image) : undefined;
+  return (<>
     <div className="shared-map-viewport" role="region" aria-label={map.name} tabIndex={0}>
       {map.kind === 'image' ? (
         <div className="shared-map-surface" data-map-effect={map.effect}>
-          <img src={map.source} alt={map.name} />
+          <ImageControl src={map.source} alt={map.imageAlt ?? map.name} viewerStyle={map.imageStyle} />
         </div>
       ) : <MapGrid map={map} disabled={disabled} onActivate={onActivate} />}
     </div>
-  );
+    {selected?.image && <ImageControl src={selected.image}
+      alt={selected.imageAlt ?? selected.name ?? selected.text ?? selected.id}
+      viewerStyle={selected.imageStyle} triggerText="View tile artwork" />}
+  </>);
 }
 
 /**
@@ -95,8 +100,10 @@ function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): Re
               }}>
               <polygon className="shared-map-hit" points={grid.points} />
               <g aria-hidden="true" className="shared-map-content" clipPath={`url(#${clipId})`}>
-                {cell.image && <image href={cell.image} width={grid.cellWidth}
-                  height={grid.cellHeight} preserveAspectRatio="xMidYMid meet" />}
+                {cell.image && <foreignObject width={grid.cellWidth} height={grid.cellHeight}>
+                  <ImageControl src={cell.image} alt={cell.imageAlt ?? label}
+                    className="shared-map-cell-art" displayOnly />
+                </foreignObject>}
                 {Boolean(cell.text || cell.icons?.length) && (
                   <foreignObject width={grid.cellWidth} height={grid.cellHeight}>
                     <div className="shared-map-cell-label">

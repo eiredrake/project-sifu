@@ -63,7 +63,7 @@ export const macaronico: Weapon = { name: 'Macaronico', skill: 'swords', damage:
 export const kitchenKnife: Weapon = { name: 'kitchen knife', skill: 'knives', damage: 1, type: 'piercing',
   parry: true, canBeParried: true };
 const scarecrowPortrait = 'data:image/svg+xml,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="180" viewBox="0 0 160 180">' +
   '<image width="160" height="180" href="' + scarecrowImage + '" /></svg>',
 );
 

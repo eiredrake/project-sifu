@@ -1,3 +1,5 @@
+import type { ImageViewerStyle } from '../image/imageModel';
+
 /** Display-only icon with a name announced with the cell. */
 export type MapIcon = { readonly glyph: string; readonly label: string };
 
@@ -7,6 +9,8 @@ export type MapCell = {
   readonly name?: string;
   readonly text?: string;
   readonly image?: string;
+  readonly imageAlt?: string;
+  readonly imageStyle?: ImageViewerStyle;
   readonly icons?: readonly MapIcon[];
   readonly selected?: boolean;
   readonly highlighted?: boolean;
@@ -20,7 +24,7 @@ export type ModuleMap = {
   readonly name: string;
   readonly effect?: string;
 } & (
-  | { readonly kind: 'image'; readonly source: string }
+  | { readonly kind: 'image'; readonly source: string; readonly imageAlt?: string; readonly imageStyle?: ImageViewerStyle }
   | {
       readonly kind: 'grid';
       readonly shape: 'square' | 'hex';

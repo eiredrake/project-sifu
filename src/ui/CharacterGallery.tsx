@@ -1,3 +1,4 @@
+import { ImageControl, ImageViewer } from '../engine/controls/image/image';
 import { faEllipsis } from '@fortawesome/free-solid-svg-icons/faEllipsis';
 import { faImage } from '@fortawesome/free-solid-svg-icons/faImage';
 import { faPlus } from '@fortawesome/free-solid-svg-icons/faPlus';
@@ -21,7 +22,7 @@ type Mode = 'view' | 'options' | 'picker';
 /** Displays a portable image or a legacy text icon in its assigned slot. */
 function SlotImage({ slot }: { readonly slot: Slot }): ReactElement {
   return slot.source && isImageReference(slot.source)
-    ? <img className="character-slot-image" src={slot.source} alt={slot.label} draggable={false} />
+    ? <ImageControl className="character-slot-image" src={slot.source} alt={slot.label} displayOnly />
     : slot.source ? <span className="character-slot-glyph" aria-hidden="true">{slot.source}</span>
       : <MenuIcon definition={slot.shape === 'icon' ? faUser : slot.target.kind === 'gallery' ? faPlus : faImage} />;
 }
@@ -153,11 +154,12 @@ export function CharacterGallery({ icon, image, images, disabled, canEditPrimary
         <ImageSlot slot={addSlot} open={open} disabled={disabled} />
       </div>
     </section>
-    {active && slot && <ImageDialog busy={busy} lightDismiss={active.mode === 'view'} onClose={close}
+    {active?.mode === 'view' && slot?.source && isImageReference(slot.source) &&
+      <ImageViewer src={slot.source} alt={slot.label} onClose={close} />}
+    {active && slot && !(active.mode === 'view' && slot.source && isImageReference(slot.source)) &&
+      <ImageDialog busy={busy} lightDismiss={active.mode === 'view'} onClose={close}
       title={active.mode === 'picker' && slot.source ? 'Replace ' + slot.label : slot.label}>
-      {active.mode === 'view' && (slot.source && isImageReference(slot.source)
-        ? <img className="image-dialog-preview" src={slot.source} alt={slot.label} />
-        : <SlotImage slot={slot} />)}
+      {active.mode === 'view' && <SlotImage slot={slot} />}
       {active.mode === 'options' && <div className="image-picker">
         <button type="button" onClick={() => setActive({ slot, mode: 'view' })}>View</button>
         <button type="button" disabled={busy || disabled || !canEdit}

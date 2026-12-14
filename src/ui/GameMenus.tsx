@@ -180,7 +180,8 @@ export function GameMenus({
               onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
             {character && characterTab === 'details' && (
               <EntityProfile name={character.name} description={character.description}
-                icon={character.icon} image={character.image} />
+                icon={character.icon} image={character.image} iconAlt={character.iconAlt}
+                imageAlt={character.imageAlt} imageStyle={character.imageStyle} />
             )}
             {character && characterTab === 'details' && (
               <form className="module-list" onSubmit={(event) => {

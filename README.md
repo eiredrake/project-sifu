@@ -175,6 +175,13 @@ Use **Images** during character creation or in the saved **View Character**
 screen to manage the icon, portrait, and gallery. Choose a local image through the browser's
 native picker, or take a photo on a supported phone or tablet. Tap an assigned image to view it.
 Right-click, hold, or use its options button to replace or remove it.
+Profile and encounter images open the shared viewer. Close it with the
+upper-left ×, Escape, or a tap outside the image. Select a map tile to use
+**View tile artwork** when the module provides an image. Modules can
+customize a viewer with the optional image style fields or the scoped
+`--image-frame-color`, `--image-frame-radius`, `--image-viewer-background`,
+and `--image-viewer-backdrop` CSS properties.
+
 Character exports include all three image slots and can be imported into
 an empty character slot in the same module.
 

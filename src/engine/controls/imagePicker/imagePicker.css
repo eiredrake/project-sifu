@@ -31,12 +31,3 @@
 .image-dialog > button {
   margin-block-start: 0.75rem;
 }
-
-.image-dialog-preview {
-  display: block;
-  max-inline-size: 100%;
-  max-block-size: min(72dvh, calc(100dvh - 9rem));
-  inline-size: auto;
-  block-size: auto;
-  object-fit: contain;
-}

@@ -22,7 +22,7 @@
   pointer-events: none;
 }
 
-.shared-map-surface > :is(svg, img) {
+.shared-map-surface > :is(svg, .shared-image-trigger) {
   display: block;
   inline-size: 100%;
   block-size: auto;
@@ -110,4 +110,17 @@
   background: var(--surface);
   border-radius: 0.15rem;
   padding-inline: 0.1rem;
+}
+
+.shared-map-surface > .shared-image-trigger img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.shared-map-cell-art {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
 }

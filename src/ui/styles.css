@@ -321,6 +321,10 @@ a {
   gap: 0.5rem;
 }
 
+.entity-profile h3 .shared-image-trigger {
+  vertical-align: middle;
+}
+
 .entity-icon-image {
   inline-size: 1.35em;
   aspect-ratio: 1;

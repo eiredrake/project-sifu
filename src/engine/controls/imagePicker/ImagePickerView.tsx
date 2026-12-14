@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { supportsNativeCapture } from './nativeCapture';
 import './imagePicker.css';
 
@@ -65,10 +65,13 @@ export function ImagePicker({ accept, onSelected, disabled, onBusy }: PickerProp
 }
 
 /** Opens an image dialog above the app menu, with native focus trapping and Escape. */
-export function ImageDialog({ title, busy, lightDismiss, onClose, children }: {
+export function ImageDialog({ title, busy, lightDismiss, hideTitle, className, style, onClose, children }: {
   readonly title: string;
   readonly busy?: boolean;
   readonly lightDismiss?: boolean;
+  readonly hideTitle?: boolean;
+  readonly className?: string;
+  readonly style?: CSSProperties;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -81,12 +84,14 @@ export function ImageDialog({ title, busy, lightDismiss, onClose, children }: {
     element.showModal();
     return () => element.close();
   }, []);
-  return <dialog ref={dialog} className="image-dialog" aria-labelledby={titleId}
+  return <dialog ref={dialog} className={className ? 'image-dialog ' + className : 'image-dialog'}
+    style={style} aria-labelledby={titleId}
     onPointerDown={(event) => {
       pressedOutside.current = event.target instanceof Element &&
         !event.target.closest('.image-dialog-content');
     }}
     onClick={(event) => {
+      event.stopPropagation();
       if (lightDismiss && !busy && pressedOutside.current && event.target instanceof Element &&
           !event.target.closest('.image-dialog-content')) onClose();
       pressedOutside.current = false;
@@ -95,7 +100,7 @@ export function ImageDialog({ title, busy, lightDismiss, onClose, children }: {
       event.preventDefault();
       if (!busy) onClose();
     }}>
-    <h2 id={titleId}>{title}</h2>
+    <h2 id={titleId} className={hideTitle ? 'shared-image-dialog-title' : undefined}>{title}</h2>
     {lightDismiss ? <div className="image-dialog-content">{children}</div> : children}
     {!lightDismiss && <button type="button" disabled={busy} onClick={onClose}>Close</button>}
   </dialog>;
