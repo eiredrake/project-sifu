@@ -33,6 +33,7 @@ function bundleStarterPackages(): Plugin {
           entryPoints: [entry],
           bundle: true,
           format: 'esm',
+          loader: { '.webp': 'dataurl' },
           target: 'es2022',
           write: false,
           metafile: true,

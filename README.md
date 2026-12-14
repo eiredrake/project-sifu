@@ -144,8 +144,8 @@ adversary traits.
 ## Dice settings
 
 Open **Settings → Dice** to set automatic adversary rolls, result duration,
-and the player and adversary dice colors. **Dice settings for** selects the
-application defaults or an installed module. A module with no saved settings
+and the player and adversary dice colors. Use the settings gear next to a
+game system to override its dice preferences. A module with no saved settings
 uses the app defaults until its first character is created. The result can
 be dismissed by tapping anywhere over the game.
 

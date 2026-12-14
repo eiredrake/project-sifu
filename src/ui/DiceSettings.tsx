@@ -1,22 +1,12 @@
-import { useState } from 'react';
 import { moduleDicePreferences, type DicePreferences, type DiceSettingsApi } from './dicePreferences';
 
 /** Shows shared dice controls for the app or an installed module. */
-export function DiceSettings({ api, modules }: { api: DiceSettingsApi;
-  modules: readonly { id: string; name: string }[] }) {
-  const [moduleId, setModuleId] = useState('');
-  const selected = modules.find(({ id }) => id === moduleId);
-  const values = moduleDicePreferences(api.settings, selected?.id);
-  const change = (changes: Partial<DicePreferences>) => selected
-    ? api.setModule(selected.id, changes) : api.setGlobal(changes);
+export function DiceSettings({ api, moduleId }: { api: DiceSettingsApi; moduleId?: string }) {
+  const values = moduleDicePreferences(api.settings, moduleId);
+  const change = (changes: Partial<DicePreferences>) => moduleId
+    ? api.setModule(moduleId, changes) : api.setGlobal(changes);
   return <fieldset className="theme-settings">
     <legend>Dice</legend>
-    <label>Dice settings for
-      <select value={selected?.id ?? ''} onChange={(event) => setModuleId(event.currentTarget.value)}>
-        <option value="">Application defaults</option>
-        {modules.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
-    </label>
     <label>Auto-Roll Adversary Dice
       <select value={values.autoRollAdversary ? 'on' : 'off'} onChange={(event) =>
         change({ autoRollAdversary: event.currentTarget.value === 'on' })}>
@@ -34,6 +24,6 @@ export function DiceSettings({ api, modules }: { api: DiceSettingsApi;
       onChange={(event) => change({ playerColor: event.currentTarget.value })} /></label>
     <label>Adversary Dice Color <input type="color" value={values.adversaryColor}
       onChange={(event) => change({ adversaryColor: event.currentTarget.value })} /></label>
-    {selected && <button type="button" onClick={() => api.inherit(selected.id)}>Use application defaults</button>}
+    {moduleId && <button type="button" onClick={() => api.inherit(moduleId)}>Use application defaults</button>}
   </fieldset>;
 }

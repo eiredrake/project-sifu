@@ -127,7 +127,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             </button>
             {view !== 'modules' && <h2 id="menu-panel-title" tabIndex={-1} ref={heading}>{page.title}</h2>}
             {view === 'modules' && (
-              <GameHome library={library} selection={selection} isRolling={isRolling}
+              <GameHome library={library} dice={dice} selection={selection} isRolling={isRolling}
                 headingId="menu-panel-title" headingRef={heading} onPlay={() => {
                   setView(null);
                   toggle.current?.focus();
@@ -230,7 +230,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                 </label>
               </fieldset>
             )}
-            {view === 'settings' && <DiceSettings api={dice} modules={library.modules} />}
+            {view === 'settings' && <DiceSettings api={dice} />}
             {view === 'settings' && <p><a href="/font-awesome-free-license.txt">Icon license</a></p>}
           </section>
         )}

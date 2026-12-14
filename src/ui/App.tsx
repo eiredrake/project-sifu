@@ -51,7 +51,7 @@ export function App(): ReactElement {
         ) : library.isInitializing ? (
           <p role="status">Checking for a saved game...</p>
         ) : (
-          <GameHome library={library} selection={selection} />
+          <GameHome library={library} dice={dice} selection={selection} />
         )}
         <div id="dice-tray" aria-hidden="true" />
       </main>

@@ -109,7 +109,7 @@ Notice |  |
 Lockpick |  |
 Dodge |  |
 Blades |  |
-Martial Fighting |  |
+Brawling |  |
 Stealth |  |
 Projectiles |  |
 Drive |  |
@@ -126,6 +126,7 @@ Clothing
 Weapon
 Vehicle
 Tool
+Money
 
 ## 1 | Food
 2 | Water
@@ -141,7 +142,7 @@ Tool
 ## Die Roll | Armor | Bonuses
 1 | No armor | n/a
 2-3 | Civillian Vest | 1
-3-4 | Civillian Helmet | 1
+4 | Civillian Helmet | 1
 5-6 | Knee pads | 1
 7 | Elbow pads | 1
 8 | Leather Jacket | 1
@@ -151,12 +152,26 @@ Tool
 ## Die Roll | Armor | notes
 1 | Top | n/a
 2-3 | Pants | 1
-3-4 | Footware | 1
+4 | Footware | 1
 5-6 | Jacket | 1
 7 | Raincoat | 1
 8 | Heavy Jacket | 1
 9 | Warm Hat | 2
 10 | Gloves | 2
+
+## 1 | Lockpicks | User can pick locks
+2 | Two Way Radio | User can communicate via radio
+3 | Cellphone | User can communicate via phone
+4 | Light | User casts light to see in the dark
+5 | Binoculars | User can look up to two room away when not inside a building
+6 | Street Map | User can look into 1 block in any direction.
+7 | Rope | User can climb up and down
+8 | Gas Mask | User is immune to gas attacks
+9 | Bedroll | User can recover health after sleeping
+10 | First Aid Kit | User can recover health in the field by patching wounds. 1-5 uses
+11 | Shooters Earmuffs | User is immune to sound based attacks and events.
+
+## Question: more than 10 items. How should we randomize it?
 
 ## Die Roll | Criminal | Notes
 1 | Gang Member |
@@ -169,17 +184,6 @@ Tool
 8 | Organized Crime Thug |
 9 | Organized Crime Capo |
 10 | Organized Crime Boss |
-
-## 1 | Lockpicks
-2 | Two Way Radio
-3 | Cellphone
-4 | Light
-5 | Binoculars
-6 | Street Map
-7 | Rope
-8 | Gas Mask
-9 | Bedroll
-10 | First Aid Kit
 
 ## Weapon | Base Damage | Tags | Notes
 Hand to Hand | 0 | blunt, small |
@@ -222,33 +226,40 @@ Always Watchful | 3 | Can only be surprised by a 1 on a notice check  to detect 
 Light Eater | 2 | You add +2 to the number of blocks before you need to eat.
 Camelback | 2 | You add +2 to the number of blocks you need to become thirsty.
 Eagle Eyes | 2 | Add +2 to Notice rolls and Investigation rolls
-|  |
-|  |
-|  |
-|  |
+Seen Worse | 2 | +2 Sanity Save for the first time you witness a supernatural event each day
+Makeshift Mechanic | 2 | +2 Mechanical when making temporary repairs with improvised materials
+Surefooted | 1 | +1 to Avoid falls when there is bad footing
+Iron Stomach | 1 | +2 Toughness against illness from spoiled food or dirty water.
+Martial Artist | 3 | Adds +2 to Brawling, Blades and Blunt weapon Damage. Allows for parry and block mechanics
+Master Martial Artist | 5 | Adds +2 to Avoid, Block and Parry rolls.  Treats adversary immunity to blunt/blades as resistance 5 instead of immunity
+Polymath | 1 | Subtracts -1 from the cost of learning new skills.
+Mystic | 5 | Allows the user to understand and use magic.
 
 ## A character may select any number of boons so long as they have the points to pay for them.
 
 ## Bane | Cost | Efect
 Uncooth | 1 | Subtract 1 to rolls for NPC reactions
 Poor eyesight | 2 | Subtract 2 from Notice and Investigation rolls
-|  |
-|  |
-|  |
-|  |
-|  |
-|  |
-|  |
-|  |
+Butterfingers | 1 | -2 on Tool Use when under immediate pressure
+Heavy Footed | 1 | -2 on Stealth rolls
+Squeamish | 1 | -2 Sanity Save when confronted with a gruesome injury or corpse
+Weak Stomach | 1 | -2 Toughness against illness from spoiled food or dirty water
+Claustrophobic | 2 | -2 Sanity save against frightening or supernatural events when in cramped enclosed spaces, like sewer tunnels
+Slow Starter | 2 | -1 Initiative when a fight starts unexpectedly.
+Always Thirsty | 2 | Need water every 4 blocks instead of 5
+White-Knuckle Driver | 1 | -2 to Drive rolls during a chase or sudden road hazard.
 
 ## A character may select up to 10 points worth of banes, which gives them 10 points to spend elsewhere.
 
-## 1-2 | Homeowners Tools
-3-4 | Woodworkers Tools
-5-6 | Electrical Tools
-7-8 | Electronics Tools
-9 | Vehicle Tools
-10 | Medical Tools
+## Kit | Cost | Contents
+Scavenger | 0 | Small bag, flashlight, batteries
+Street Fighter | 0 | Baseball bat, leather jacket
+Firefighter | 2 | Ax, Fire Resistant Jacket, Helmet, Radio
+Gang Member | 1 | Leather jacket, knife, light pistol
+Police Officer | 3 | Civillian Vest, Light Pistol, Radio, Handcuffs, First Aid Kit
+Emergency Medical Technition | 3 | First Aid Kit, Medicine, Antitoxin
+
+## All kits include: Top, Pants, Footwear, 1x food and 1x water.
 
 ## 1-2 | Motorcycle
 3-4 | Bicycle
@@ -257,6 +268,13 @@ Poor eyesight | 2 | Subtract 2 from Notice and Investigation rolls
 8 | Heavy Military Vehicle
 9 | Armored Car
 10 | Construction Vehicle
+
+## 1-2 | Homeowners Tools
+3-4 | Woodworkers Tools
+5-6 | Electrical Tools
+7-8 | Electronics Tools
+9 | Vehicle Tools
+10 | Medical Tools
 
 ## Die Roll | Adversary | Notes
 1 | Vampire |
@@ -267,6 +285,26 @@ Poor eyesight | 2 | Subtract 2 from Notice and Investigation rolls
 8 | Ghost |
 9 | Revenant |
 10 | Banshee |
+
+## Die Roll | Event | Mechanics
+1-3 | No event |
+4-6 | Power failure | Anything with the 'electrical' tag without the 'battery' tag doesn't work
+7-9 | Electrical Fire | Roll dex save.
+10 | Blown transformer |
+
+## Die Roll | Adversary | Notes
+1 | Dog |
+2 | Cat |
+3 | Rat |
+4 | Raven |
+5 | Snake |
+6 | Farm Animal |
+7 | Deer |
+8 | Bear |
+9 | Wolf |
+10 | Monkey |
+
+## Note: Unless otherwise noted, all animals drop food.
 
 ## Statistic | Purpose |
 Name | The name of the adversary |
@@ -284,27 +322,112 @@ Weapons | Weapons the adversary is carrying |
 Loot | Any loot the adversary may leave behind |
 Tags | Any tags the adversary might possess |
 Personality | Simple notes for an AI to use to narrate the adversary. |
+Sanity Loss | the amount of sanity pool loss caused by seeing the creature | Default as 0. Only certain adversaries will cause san loss
+Sanity Save | The target number to avoid or lessen a sanity loss | Default as 0. Only certain adversaries will cause san loss
+Experience | The number of experience points gained for defeating the creature | Default as 0.
 
 ## Note: you cannot have both resistance and vulnerability to the same damage type
 You also cannot have immunity and vulnerability to the same damage type.
 
-## Die Roll | Event | Mechanics
-1-3 | No event |
-4-6 | Power failure | Anything with the 'electrical' tag without the 'battery' tag doesn't work
-7-9 | Electrical Fire | Roll dex save.
-10 | Blown transformer |
+## Statistic | Value
+Name | Cat
+Description | A regular house cat that looks indifferently at you.
+Health Pool | 5
+Toughness | 1
+Reaction | 3
+Strength | 1
+Dexterity | 6
+Skills | Blades: 2, Brawling: 1, Dodge: 3, Chase: 4
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Claws (1), Bite (1)
+Loot | none
+Tags | animal, pet
+Personality | indifferent, aloof, watchful
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
 
-## Die Roll | Adversary | Notes
-1 | Dog |
-2 | Cat |
-3 | Rat |
-4 | Mouse |
-5 | Bird |
-6 | Farm Animal |
-7 | Deer |
-8 | Bear |
-9 | Wolf |
-10 | Monkey |
+## Statistic | Value
+Name | Vampire
+Description | A  pale human with red eyes and fangs
+Health Pool | 15
+Toughness | 5
+Reaction | 4
+Strength | 5
+Dexterity | 5
+Skills | Brawling: 4, Dodge: 3
+Immunities | blunt, slashing
+Resistances | none
+Vulnerabilities | fire, sunlight, holy
+Weapons | Bite (4), Fists (2)
+Loot | 1d10 money, 1x roll for random loot
+Tags | humanoid, predator, dangerous, tough
+Personality | self assured, hungry, playful
+Sanity Loss | 3
+Sanity Save | 3
+Experience | 4
+
+## Statistic | Value
+Name | Dog
+Description | A pet dog of random breed wandering the streets
+Health Pool | 5
+Toughness | 1
+Reaction | 3
+Strength | 1
+Dexterity | 6
+Skills | Brawling: 1, Dodge: 3, Chase: 5
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (1)
+Loot | none
+Tags | animal, pet
+Personality | friendly
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
+
+## Statistic | Value
+Name | Skeleton
+Description | The bleached but animated bones of a humanoid.
+Health Pool | 10
+Toughness | 1
+Reaction | 2
+Strength | 2
+Dexterity | 2
+Skills | Brawling: 4
+Immunities | fire
+Resistances | Slashing (3) Piercing (3)
+Vulnerabilities | holy
+Weapons | Claws (2), Fists (2)
+Loot | none
+Tags | humanoid, undead, predator, dangerous, tough
+Personality | vacant
+Sanity Loss | 1
+Sanity Save | 2
+Experience | 1
+
+## Statistic | Value
+Name | Rat
+Description | A large sized grey or brown rat with a long tail and beady eyes
+Health Pool | 3
+Toughness | 1
+Reaction | 3
+Strength | 1
+Dexterity | 4
+Skills | Brawling: 1, Dodge: 3, Chase: 5
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (1)
+Loot | none
+Tags | animal, wild
+Personality | suspicious
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
 
 ## Statistic | Value
 Name | Possessed Scarecrow
@@ -314,7 +437,7 @@ Toughness | 2
 Reaction | 2
 Strength | 2
 Dexterity | 3
-Skills | Blades: 2, Dodge: 1
+Skills | Blades: 2, Dodge: 1, Chase: 3
 Immunities | Blunt Damage
 Resistances | Slashing: 4, Piercing: 4
 Vulnerabilities | Fire
@@ -322,3 +445,287 @@ Weapons | Sickle (1)
 Loot | None
 Tags | evil, animated, magical, flammable
 Personality | joking, murderous, unafraid
+Sanity Loss | 2
+Sanity Save | TN: 5
+Experience | 2
+
+## Statistic | Value
+Name | Snake
+Description | A long black snake with beady eyes.
+Health Pool | 2
+Toughness | 1
+Reaction | 5
+Strength | 1
+Dexterity | 4
+Skills | Brawling: 2, Dodge: 2, Chase: 1
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (1)
+Loot | none
+Tags | animal, wild
+Personality | suspicious, mischievious, vengeful
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
+
+## when the animal is created there is a 1-4 chance that it is venimous and inflicts the poisoned condition on any bite.
+
+## Statistic | Value
+Name | Zombie
+Description | The hungry reanimated cadaver of a human being
+Health Pool | 8
+Toughness | 3
+Reaction | 1
+Strength | 1
+Dexterity | 1
+Skills | Brawling: 4
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite(3) Fists (2)
+Loot | 1-3  money
+Tags | humanoid, undead, slow, oblivious, hungry
+Personality | vacant, distracted, hungry
+Sanity Loss | 1
+Sanity Save | 2
+Experience | 1
+
+## Statistic | Value
+Name | {type}
+Description | A domesticated farm animal. It peers at you.
+Health Pool | 7
+Toughness | 3
+Reaction | 5
+Strength | 4
+Dexterity | 3
+Skills | Brawling: 4, Dodge: 3, Chase: 3
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (2), Headbutt (3)
+Loot | none
+Tags | animal, farm
+Personality | curious, cautious
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
+
+## When created roll randomly to determine what sort of farm animal
+1-2 Donkey
+3-4 Cow
+5-6 Horse
+7-8 Goat ( * has headbutt)
+9-10 Bull (* has Headbutt)
+
+## Statistic | Value
+Name | Shadow
+Description | The  animated shadow of a humanoid being.
+Health Pool | 10
+Toughness | 3
+Reaction | 3
+Strength | 1
+Dexterity | 3
+Skills | Brawling: 4
+Immunities | non-magical damage
+Resistances | none
+Vulnerabilities | fire, light, holy
+Weapons | Fists (3)
+Loot | none
+Tags | humanoid, predatory, undead, fast, spectral
+Personality | hungry, evil
+Sanity Loss | 2
+Sanity Save | 4
+Experience | 4
+
+## When a shadow does health pool damage, they do the same amount of damage to  power pool
+
+## Statistic | Value
+Name | Deer
+Description | A decent sized deer looks at you with dark soft eyes
+Health Pool | 4
+Toughness | 2
+Reaction | 5
+Strength | 1
+Dexterity | 3
+Skills | Brawling: 2, Dodge: 3, Chase: 7
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (1), * Gore (2)
+Loot | *Antlers, deer skin, 3x food
+Tags | animal, wild
+Personality | suspicious, cautious
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
+
+## When the animal is created, roll 1d10 on a 1-5 the animal is a Doe and a 6-10 that the animal is a buck. Bucks have the additional attack of Gore using their brawling skill
+
+## Statistic | Value
+Name | Wraith
+Description | The  reanimated malevolent spirit of a humanoid being.
+Health Pool | 15
+Toughness | 4
+Reaction | 5
+Strength | 1
+Dexterity | 4
+Skills | Brawling: 4
+Immunities | non-magical damage
+Resistances |
+Vulnerabilities | holy, magic
+Weapons | Fists (3)
+Loot | none
+Tags | humanoid, predatory, undead, fast, spectral
+Personality | hungry, evil
+Sanity Loss | 4
+Sanity Save | 4
+Experience | 5
+
+## A wraith does damage to the target's Power pool only.
+
+## Statistic | Value
+Name | Bear
+Description | A large, dark colored furry predator.
+Health Pool | 8
+Toughness | 4
+Reaction | 5
+Strength | 3
+Dexterity | 3
+Skills | Brawling: 4, Dodge: 3, Chase: 7
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (4), Claws (5)
+Loot | Bear skin, 5x food
+Tags | animal, predator, wild, dangerous, tough, fast
+Personality | cautious
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 2
+
+## Statistic | Value
+Name | Ghost
+Description | The  reanimated malevolent spirit of a humanoid being.
+Health Pool | 10
+Toughness | 2
+Reaction | 3
+Strength | 1
+Dexterity | 3
+Skills | Brawling:  2
+Immunities | non-magical damage
+Resistances |
+Vulnerabilities | holy, magic, light
+Weapons | Fists (3)
+Loot | none
+Tags | humanoid, predatory, undead, fast, spectral
+Personality | wrathful, evil
+Sanity Loss | 2
+Sanity Save | 3
+Experience | 3
+
+## A wraith does damage to the target's Power pool only.
+
+## Statistic | Value
+Name | Raven
+Description | A large black raven, with intelligent eyes
+Health Pool | 3
+Toughness | 1
+Reaction | 3
+Strength | 1
+Dexterity | 4
+Skills | Brawling: 1, Dodge: 3, Chase: 7
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (1), Claws(1)
+Loot | none
+Tags | animal, wild
+Personality | suspicious, mischievious, vengeful
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
+
+## Statistic | Value
+Name | Revenant
+Description | A dangerous humanoid returned from the dead to enact revenge
+Health Pool | 20
+Toughness | 5
+Reaction | 3
+Strength | 3
+Dexterity | 4
+Skills | Brawling (4), Blades (4)
+Immunities | none
+Resistances | Blunt (3), Piercing (3), Slashing (3)
+Vulnerabilities | none
+Weapons | Fists (4), Random Melee Weapon
+Loot | 1x roll on random loot tables
+Tags | humanoid, angry, undead, physical
+Personality | vengeful, evil
+Sanity Loss | 4
+Sanity Save | 3
+Experience | 5
+
+## A wraith does damage to the target's Power pool only.
+
+## Statistic | Value
+Name | Wolf
+Description | A large, dark colored furry predator.
+Health Pool | 6
+Toughness | 2
+Reaction | 5
+Strength | 2
+Dexterity | 3
+Skills | Brawling: 4, Dodge: 3, Chase: 7, Track: 4
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (4)
+Loot | Wolf skin, 5x food
+Tags | animal, wild, dangerous, tough, fast
+Personality | cautious
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 1
+
+## Statistic | Value
+Name | Banshee
+Description | The  reanimated malevolent spirit of a female humanoid.
+Health Pool | 10
+Toughness | 2
+Reaction | 3
+Strength | 1
+Dexterity | 3
+Skills | Brawling (2), Magic (3)
+Immunities | non-magical damage
+Resistances |
+Vulnerabilities | holy, magic, light, sound
+Weapons | Claws (3), Scream (4)
+Loot | none
+Tags | humanoid, undead, fast, spectral
+Personality | wrathful, evil
+Sanity Loss | 3
+Sanity Save | 3
+Experience | 3
+
+## When a Banshee screams it does Power Pool damage, otherwise it does Health Pool damage. A player character using ear protection is immune to sonic damage.
+
+## Statistic | Value
+Name | Monkey
+Description | A small, dark color furry predator.
+Health Pool | 3
+Toughness | 3
+Reaction | 4
+Strength | 3
+Dexterity | 5
+Skills | Brawling: 4, Dodge: 3
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (4), Fists (2)
+Loot | none
+Tags | animal, wild, dangerous, tough
+Personality | mischevious, curious
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 0
