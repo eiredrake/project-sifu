@@ -1,19 +1,26 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { supportsNativeCapture } from './nativeCapture';
 import './imagePicker.css';
 
 type PickerProps = {
+  /** Native file filter. Omit for unrestricted file selection. */
+  readonly accept?: string;
   readonly onSelected: (file: File) => Promise<void>;
   readonly disabled?: boolean;
   readonly onBusy?: (busy: boolean) => void;
 };
 
 /** Acquires a native file without clearing the provider until the asynchronous consumer finishes. */
-export function ImagePicker({ onSelected, disabled, onBusy }: PickerProps) {
+export function ImagePicker({ accept, onSelected, disabled, onBusy }: PickerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const processing = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [canTakePhoto] = useState(() => typeof document !== 'undefined' &&
+    supportsNativeCapture(navigator, 'capture' in document.createElement('input')));
+  const picksImages = accept === 'image/*';
+  const showCamera = picksImages && canTakePhoto;
 
   /** Opens the chosen native provider from the button's user gesture. */
   function open(input: HTMLInputElement | null): void {
@@ -33,7 +40,7 @@ export function ImagePicker({ onSelected, disabled, onBusy }: PickerProps) {
     try {
       await onSelected(file);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load the image.');
+      setError(reason instanceof Error ? reason.message : picksImages ? 'Could not load the image.' : 'Could not load the file.');
     } finally {
       input.value = '';
       processing.current = false;
@@ -43,12 +50,16 @@ export function ImagePicker({ onSelected, disabled, onBusy }: PickerProps) {
   }
 
   return <div className="image-picker">
-    <input ref={fileInput} type="file" hidden onChange={(event) => { void selected(event.currentTarget); }} />
-    <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden
+    <input ref={fileInput} type="file" accept={accept} hidden
       onChange={(event) => { void selected(event.currentTarget); }} />
-    <button type="button" disabled={busy || disabled} onClick={() => open(fileInput.current)}>Choose Image</button>
-    <button type="button" disabled={busy || disabled} onClick={() => open(cameraInput.current)}>Take Photo</button>
-    {busy && <span role="status">Loading image…</span>}
+    {showCamera && <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden
+      onChange={(event) => { void selected(event.currentTarget); }} />}
+    <button type="button" disabled={busy || disabled} onClick={() => open(fileInput.current)}>
+      {picksImages ? 'Choose Image' : 'Choose File'}
+    </button>
+    {showCamera && <button type="button" disabled={busy || disabled}
+      onClick={() => open(cameraInput.current)}>Take Photo</button>}
+    {busy && <span role="status">{picksImages ? 'Loading image…' : 'Loading file…'}</span>}
     {error && <span role="alert">{error}</span>}
   </div>;
 }

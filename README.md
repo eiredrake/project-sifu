@@ -144,8 +144,8 @@ adversary traits.
 ## Character images and transfers
 
 Use **Images** during character creation or in the saved **View Character**
-screen to manage the icon, portrait, and gallery. Choose a local image or take a photo
-through the browser's native picker. Tap an assigned image to view it.
+screen to manage the icon, portrait, and gallery. Choose a local image through the browser's
+native picker, or take a photo on a supported phone or tablet. Tap an assigned image to view it.
 Right-click, hold, or use its options button to replace or remove it.
 Character exports include all three image slots and can be imported into
 an empty character slot in the same module.

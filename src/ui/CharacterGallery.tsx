@@ -175,7 +175,7 @@ export function CharacterGallery({ icon, image, images, disabled, canEditPrimary
         }}>{slot.target.kind === 'gallery' ? 'Delete' : 'Clear'}</button>
         {error && <span role="alert">{error}</span>}
       </div>}
-      {active.mode === 'picker' && <ImagePicker disabled={disabled || !canEdit} onBusy={setBusy}
+      {active.mode === 'picker' && <ImagePicker accept="image/*" disabled={disabled || !canEdit} onBusy={setBusy}
         onSelected={async (file) => {
           const source = slot.shape === 'icon' ? await prepareImage(file, 256, 256)
             : await prepareImage(file, 600, 800);

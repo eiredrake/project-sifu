@@ -25,6 +25,7 @@ export async function prepareImage(file: File, maxWidth: number, maxHeight: numb
     image.src = url;
     try {
       await image.decode();
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error('Empty image.');
     } catch {
       throw new Error('This file could not be opened as an image.');
     }
