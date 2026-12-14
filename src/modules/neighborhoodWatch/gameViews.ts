@@ -12,7 +12,7 @@ import type { LocationType } from './locationTypes';
 import { locationIds, mapLabels } from './map';
 import type { LocationId } from './map';
 import { characterFields, type NeighborhoodWatchState, type RatedTrait } from './state';
-import { gearTable } from './gear';
+import { findGear } from './gear';
 import { saveLabels } from './savingThrows';
 
 const locationIcons: Record<LocationType, string> = {
@@ -181,7 +181,7 @@ function readState(state: GameState): NeighborhoodWatchState {
 export function characterDetails(session: NeighborhoodWatchState) {
   const fields = characterFields(session.character.fields);
   const inventory = session.inventory.map(({ itemId, quantity }) => {
-    const gear = Object.hasOwn(gearTable, itemId) ? gearTable[itemId as keyof typeof gearTable] : undefined;
+    const gear = findGear(itemId);
     return `${gear?.name ?? itemId} ×${quantity}`;
   }).join(', ') || 'None';
   return [

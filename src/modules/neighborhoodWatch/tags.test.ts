@@ -6,7 +6,7 @@ import { environmentObjects, neighborhoodTags as tags } from './tags';
 
 test('power failure and EMP queries select different objects from the same metadata', () => {
   const objects = [
-    { id: 'phone', ...gearTable['mobile-phone'] },
+    { ...gearTable['mobile-phone'], id: 'phone' },
     environmentObjects.elevator,
   ];
   expect(objects.filter((item) => hasTag(item, tags.electrical) && !hasTag(item, tags.battery))

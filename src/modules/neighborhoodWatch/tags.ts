@@ -12,6 +12,7 @@ export const neighborhoodTags = {
   hardened: 'neighborhood-watch:hardened',
   small: 'neighborhood-watch:small',
   weapon: 'neighborhood-watch:weapon',
+  tool: 'neighborhood-watch:tool',
   bladed: 'neighborhood-watch:bladed',
 } as const satisfies Record<string, Tag>;
 

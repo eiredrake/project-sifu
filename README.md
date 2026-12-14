@@ -141,6 +141,13 @@ Pool maximums lock when the character is created. Character creation finishes on
 The Boons and Banes lists show unavailable traits with their missing mechanics. Damage immunities, resistances, and vulnerabilities are
 adversary traits.
 
+## Neighborhood Watch item catalog
+
+Neighborhood Watch defines ordinary d10 tables for consumables, equipment,
+armor, clothing, tools, and vehicles. Weapon stats and tags are also available
+as catalog data. The catalog tables are available for future loot and starting
+kit rules.
+
 ## Neighborhood Watch travel supplies
 
 Successful travel uses one Water every five blocks and one Food every ten.

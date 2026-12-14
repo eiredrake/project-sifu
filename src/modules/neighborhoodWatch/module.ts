@@ -1,3 +1,4 @@
+export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
 import { travelTo } from './survival';
@@ -15,7 +16,7 @@ import { characterFields, createInitialState, type NeighborhoodWatchScene, type 
 import { resolveCheck, type Check } from './savingThrows';
 import { alleyChecks, type AlleyEvent } from './alleyEvents';
 import type { ModulePreferences } from '../../engine/modulePreferences';
-import { gearTable, type GearInstance } from './gear';
+import { findGear, gearTable, type GearInstance } from './gear';
 import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
 import { changeWeather, startTime, type NeighborhoodTime } from './weather';
@@ -223,7 +224,8 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
     text: sceneDescription(scene, preferences, name, time),
     actionableItems: [locationEdit(scene.locationId), ...visibleGear(scene).map(({ id, gearId }) => ({
-      id, phrase: gearTable[gearId].name, actions: ['examine', 'pick-up'],
+      id, phrase: gearTable[gearId].name,
+      actions: gearTable[gearId].isPortable ? ['examine', 'pick-up'] as const : ['examine'] as const,
     } as const))] };
 }
 
@@ -697,7 +699,10 @@ const moduleDefinition = {
         throw new Error('That item action is no longer available.');
       }
       const pickedUp = request.actionType === 'pick-up';
-      const definition = gearTable[item.gearId];
+      const definition = findGear(item.gearId);
+      if (!definition || (pickedUp && !definition.isPortable)) {
+        throw new Error('That item action is no longer available.');
+      }
       const message = pickedUp ? `You pick up the ${definition.name}.` : definition.examination;
       const updatedScene = { ...scene,
         visibleGear: visibleGear(scene).filter(({ id }) => !pickedUp || id !== item.id),
