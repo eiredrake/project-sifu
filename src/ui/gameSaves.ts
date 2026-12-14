@@ -114,6 +114,7 @@ export function validateSnapshot(snapshot: unknown, module: GameModule): asserts
         !module.roomIds.includes(currentRoomId))) ||
       (pendingRoll !== null && (!isRecord(pendingRoll) ||
         typeof pendingRoll.actionId !== 'string' || !pendingRoll.actionId.trim() ||
+        (pendingRoll.owner !== undefined && pendingRoll.owner !== 'player' && pendingRoll.owner !== 'adversary') ||
         typeof pendingRoll.diceExpression !== 'string' || !pendingRoll.diceExpression.trim())) ||
       !snapshot.events.every(validEvent)) {
     throw new TypeError('Invalid saved room, roll, or game controls.');

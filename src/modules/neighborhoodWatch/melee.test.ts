@@ -114,3 +114,19 @@ test('Spawn and session restore preserve Health and pending dice in a legacy fig
   expect(resumedFight?.fighters.enemy.skills).not.toHaveProperty('resistance:slashing');
   expect(resumedFight?.initiative.player).toBe(14);
 });
+
+test('the Scarecrow owns its initiative and every exploding continuation', () => {
+  const started = startSession(module);
+  const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
+  const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  const discovered = submitRoll(entered.state, [4], module);
+  const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+  expect(spawned.state.pendingRoll?.owner).toBeUndefined();
+  const enemy = submitRoll(spawned.state, [3], module);
+  expect(enemy.state.pendingRoll?.owner).toBe('adversary');
+  const exploding = submitRoll(enemy.state, [10], module);
+  const restored = restoreSession(JSON.parse(JSON.stringify(exploding)), module);
+  expect(restored.state.pendingRoll?.owner).toBe('adversary');
+  const resolved = submitRoll(restored.state, [3], module);
+  expect((resolved.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee?.initiative.enemy).toBe(15);
+});

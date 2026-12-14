@@ -22,6 +22,7 @@ export function startRoll(
     pendingRoll: {
       actionId: offer.actionId,
       diceExpression: offer.diceExpression,
+      ...(offer.owner ? { owner: offer.owner } : {}),
     },
   };
 }

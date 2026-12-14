@@ -1,3 +1,4 @@
+import { getDiceShape } from '../engine/diceExpression';
 import type DiceBox from '@3d-dice/dice-box';
 
 let diceBoxReady: Promise<DiceBox> | undefined;
@@ -7,7 +8,7 @@ let diceBoxReady: Promise<DiceBox> | undefined;
  * @param diceExpression - Dice notation supported by Dice Box, such as '1d6'.
  * @returns The settled die values and whether Dice Box created a visible renderer.
  */
-export async function rollOnScreen(diceExpression: string): Promise<{
+export async function rollOnScreen(diceExpression: string, color: string): Promise<{
   faces: number[];
   hasCanvas: boolean;
 }> {
@@ -22,10 +23,21 @@ export async function rollOnScreen(diceExpression: string): Promise<{
     throw error;
   });
 
-  const diceBox = await diceBoxReady;
-  const diceResults = await diceBox.roll(diceExpression);
-  return {
-    faces: diceResults.map((die) => die.value),
-    hasCanvas: Boolean(document.querySelector('#dice-tray canvas')),
-  };
+  try {
+    const diceBox = await diceBoxReady;
+    const diceResults = await diceBox.roll(diceExpression, { themeColor: color });
+    return {
+      faces: diceResults.map((die) => die.value),
+      hasCanvas: Boolean(document.querySelector('#dice-tray canvas')),
+    };
+  } catch {
+    const { diceCount, sides } = getDiceShape(diceExpression);
+    return { faces: Array.from({ length: diceCount }, () => 1 + Math.floor(Math.random() * sides)),
+      hasCanvas: false };
+  }
+}
+
+/** Removes rendered dice after the result is dismissed or expires. */
+export function clearOnScreenDice(): void {
+  void diceBoxReady?.then((box) => box.clear()).catch(() => undefined);
 }

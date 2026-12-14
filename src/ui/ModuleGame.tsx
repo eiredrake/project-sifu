@@ -1,6 +1,7 @@
+import { defaultDicePreferences, type DicePreferences } from './dicePreferences';
 import type { CharacterImageTarget } from '../engine/characterImages';
 import { CharacterGallery } from './CharacterGallery';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import type { EngineEvent } from '../engine/engineEvents';
 import type { GameModule } from '../engine/gameModule';
@@ -21,7 +22,7 @@ import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
 import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
-import { rollOnScreen } from './rollOnScreen';
+import { clearOnScreenDice, rollOnScreen } from './rollOnScreen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
 import { MenuIcon } from './MenuIcon';
@@ -63,6 +64,8 @@ type ModuleGameProps = {
   readonly showMap: boolean;
   readonly mapRequest?: number;
   readonly initial: EngineResult;
+  readonly dicePreferences?: DicePreferences;
+  readonly onCharacterCreated?: () => void;
   readonly onSave: (snapshot: EngineResult) => void;
   readonly onSaveCharacterImage: (target: CharacterImageTarget, source?: string) => Promise<boolean>;
   readonly gameModule: GameModule;
@@ -112,7 +115,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onSaveCharacterImage, gameModule, appearance, preferences, disabled, onRollingChange, showMap, mapRequest,
+  initial, onSave, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, mapRequest,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -124,9 +127,14 @@ export function ModuleGame({
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
-  const [settledRoll, setSettledRoll] = useState<Awaited<ReturnType<typeof rollOnScreen>> | null>(null);
+  const [settledRoll, setSettledRoll] = useState<{
+    faces: readonly number[]; hasCanvas: boolean; color: string; durationSeconds: number;
+  } | null>(null);
+  const rolling = useRef(false);
+  const [failedAutoRoll, setFailedAutoRoll] = useState<GameState['pendingRoll']>(null);
   const { state, narration, sceneLog, actions, map, form, rollOffer, rollPrompt } = play;
   const pending = state.pendingRoll;
+  const owner = pending?.owner ?? gameModule.pendingRollOwner?.(state) ?? 'player';
   const views = gameModule.gameViews;
   const draftImages = form?.panels?.some(({ layout }) => layout === 'character-images')
     ? views?.characterImages?.(state) : undefined;
@@ -156,7 +164,10 @@ export function ModuleGame({
     if (settledRoll === null) {
       return;
     }
-    const timer = window.setTimeout(() => setSettledRoll(null), 10_000);
+    const timer = window.setTimeout(() => {
+      clearOnScreenDice();
+      setSettledRoll(null);
+    }, settledRoll.durationSeconds * 1000);
     return () => window.clearTimeout(timer);
   }, [settledRoll]);
 
@@ -209,7 +220,11 @@ export function ModuleGame({
         [id, typeof value === 'string' ? value : await value.text()] as const,
       ));
       const values = Object.fromEntries(fields);
-      applyResult(submitForm(state, formId, values, gameModule, actionId));
+      const character = gameModule.gameViews?.character;
+      const hadCharacter = Boolean(character?.(state));
+      const result = submitForm(state, formId, values, gameModule, actionId);
+      applyResult(result);
+      if (!hadCharacter && character?.(result.state)) onCharacterCreated?.();
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not submit the form.');
     }
@@ -241,9 +256,11 @@ export function ModuleGame({
       const faces = rollInput.trim().split(/[\s,]+/).map(Number);
       const result = submitRoll(state, faces, gameModule);
       applyResult(result);
-      if (result.events.some((event) => event.type === 'rollRequested' && event.continuation)) {
-        setIsManual(true);
-      }
+      const continuation = result.events.some((event) => event.type === 'rollRequested' && event.continuation);
+      if (continuation) setIsManual(true);
+      setSettledRoll({ faces, hasCanvas: false,
+        color: owner === 'adversary' ? dicePreferences.adversaryColor : dicePreferences.playerColor,
+        durationSeconds: dicePreferences.durationSeconds });
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not submit the roll.');
     }
@@ -252,32 +269,44 @@ export function ModuleGame({
   /** Animates and submits the current pending or optional roll. */
   async function handleAnimatedRoll(): Promise<void> {
     const pendingState = !pending && rollOffer ? startRoll(state, rollOffer) : state;
-    if (!pendingState.pendingRoll) {
+    if (!pendingState.pendingRoll || rolling.current) {
       return;
     }
+    rolling.current = true;
     setIsRolling(true);
     onRollingChange(true);
     setSettledRoll(null);
     setPlayError('');
+    let nextState = pendingState;
     try {
-      let nextState = pendingState;
       const faces: number[] = [];
+      const color = owner === 'adversary' ? dicePreferences.adversaryColor : dicePreferences.playerColor;
+      let hasCanvas = false;
       while (nextState.pendingRoll) {
-        const roll = await rollOnScreen(nextState.pendingRoll.diceExpression);
+        const roll = await rollOnScreen(nextState.pendingRoll.diceExpression, color);
         faces.push(...roll.faces);
+        hasCanvas = roll.hasCanvas;
         const result = submitRoll(nextState, roll.faces, gameModule);
         applyResult(result);
-        setSettledRoll({ ...roll, faces: [...faces] });
-        if (!result.events.some((event) => event.type === 'rollRequested' && event.continuation)) break;
         nextState = result.state;
+        if (!result.events.some((event) => event.type === 'rollRequested' && event.continuation)) break;
       }
+      setSettledRoll({ faces, hasCanvas, color, durationSeconds: dicePreferences.durationSeconds });
     } catch (error) {
+      setFailedAutoRoll(nextState.pendingRoll);
       setPlayError(error instanceof Error ? error.message : 'Could not roll on screen.');
     } finally {
+      rolling.current = false;
       setIsRolling(false);
       onRollingChange(false);
     }
   }
+
+  const autoRoll = useEffectEvent(() => { void handleAnimatedRoll(); });
+  useEffect(() => {
+    if (pending && pending !== failedAutoRoll && owner === 'adversary' &&
+        dicePreferences.autoRollAdversary && !isRolling && !settledRoll && !disabled) autoRoll();
+  }, [pending, failedAutoRoll, owner, dicePreferences.autoRollAdversary, isRolling, settledRoll, disabled]);
 
   const { formControls } = gameModule;
   const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>
@@ -286,7 +315,7 @@ export function ModuleGame({
     ? (promptText?.type === 'textOutput' ? promptText.text : undefined) ??
       rollPrompt?.label ?? `Roll ${pending.diceExpression}`
     : rollOffer?.label;
-  const areControlsDisabled = disabled || isRolling;
+  const areControlsDisabled = disabled || isRolling || settledRoll !== null;
   const encounter = useMemo(() => {
     try {
       return state.currentRoomId ? gameModule.gameViews?.encounter?.(state) : undefined;
@@ -316,14 +345,20 @@ export function ModuleGame({
     }
   }
   return (
-    <div data-dice-visible={isRolling || settledRoll !== null}>
+    <div data-dice-visible={isRolling || settledRoll?.hasCanvas === true}>
       {settledRoll && (
-        <output className="dice-result">
+        <>
+        <button type="button" className="dice-dismiss" aria-label="Dismiss dice result" onClick={() => {
+          clearOnScreenDice();
+          setSettledRoll(null);
+        }} />
+        <output className="dice-result" style={{ '--roll-color': settledRoll.color } as CSSProperties}>
           {!settledRoll.hasCanvas && <span className="fallback-dice" aria-hidden="true">
             {settledRoll.faces.map((face, index) => <span key={index}>{face}</span>)}
           </span>}
           Rolled {settledRoll.faces.join(', ')}
         </output>
+        </>
       )}
       <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit} request={mapRequest}>
       {encounter && <EntityProfile {...encounter} />}

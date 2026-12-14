@@ -701,6 +701,14 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 /** Neighborhood Watch's entry point for the Sifu engine. */
 const moduleDefinition = {
   roomIds: locationIds,
+  pendingRollOwner(state) {
+    if (state.pendingRoll?.actionId !== 'melee:roll') return;
+    const session = state.moduleState as NeighborhoodWatchState | undefined;
+    const fight = session?.scenes?.[session.currentLocationId]?.melee;
+    if (fight && (fight.phase === 'absorb' ? fight.acting === 'player' : fight.acting === 'enemy')) {
+      return 'adversary';
+    }
+  },
   gameViews,
   setupStatus(state) {
     const session = state.moduleState as NeighborhoodWatchState | undefined;

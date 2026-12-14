@@ -39,17 +39,17 @@ export function applyModuleRequests(
         events.push({ ...request, type: 'actionOffered' });
         break;
       case 'requestRoll': {
-        const { actionId, label, diceExpression, mode } = request;
+        const { actionId, label, diceExpression, mode, owner } = request;
         if (mode === 'optional') {
           events.push({
-            type: 'rollOffered', actionId, label, diceExpression,
+            type: 'rollOffered', actionId, label, diceExpression, ...(owner ? { owner } : {}),
             ...(request.allowManual === undefined ? {} : { allowManual: request.allowManual }),
           });
         } else if (mode === 'required') {
           if (state.pendingRoll !== null) {
             throw new Error('Finish the pending roll before starting another.');
           }
-          state = { ...state, pendingRoll: { actionId, diceExpression } };
+          state = { ...state, pendingRoll: { actionId, diceExpression, ...(owner ? { owner } : {}) } };
           events.push({ type: 'rollRequested', diceExpression, label,
             ...(request.continuation ? { continuation: true } : {}) });
         }

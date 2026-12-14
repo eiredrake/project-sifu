@@ -1,3 +1,4 @@
+import type { RollOwner } from './gameState';
 import type { ModuleMap } from './controls/mapgrid/mapModel';
 import type { ActionableItem } from './actionableItems';
 import type { ModuleForm } from './moduleForm';
@@ -46,6 +47,7 @@ export type ModuleRequest =
   | {
       /** Offers a button the player can select to start a roll. */
       readonly type: 'requestRoll';
+      readonly owner?: RollOwner;
       readonly continuation?: boolean;
       readonly allowManual?: boolean;
 

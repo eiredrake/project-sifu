@@ -2,7 +2,7 @@ import type { EngineResult } from './applyModuleRequests';
 import { runSessionRequest } from './session';
 import type { GameModule } from './gameModule';
 import type { GameState } from './gameState';
-import { fromFormula } from '@diegesis/dice-notation';
+import { getDiceShape } from './diceExpression';
 
 /**
  * Validates a pending roll and passes the individual faces to the module.
@@ -26,25 +26,7 @@ export function submitRoll(
   }
 
   const { diceExpression } = pendingRoll;
-  const parsed = fromFormula(diceExpression);
-  let dice = parsed;
-  
-  if (typeof parsed === 'object' && '+' in parsed && Number.isSafeInteger(parsed['+'][1])) {
-    dice = parsed['+'][0];
-  } else if (typeof parsed === 'object' && '-' in parsed && Number.isSafeInteger(parsed['-'][1])) {
-    dice = parsed['-'][0];
-  }
-  
-  if (typeof dice !== 'object' || !('type' in dice) || dice.type !== 'die') {
-    throw new Error(`Unsupported dice expression: ${diceExpression}`);
-  }
-  
-  if (dice.faces.kind !== 'number' || dice.modifiers?.length) {
-    throw new Error(`Unsupported dice expression: ${diceExpression}`);
-  }
-  
-  const diceCount = dice.count;
-  const sides = dice.faces.value;
+  const { diceCount, sides } = getDiceShape(diceExpression);
 
   if (faces.length !== diceCount) {
     throw new RangeError(`Expected ${diceCount} die result(s).`);

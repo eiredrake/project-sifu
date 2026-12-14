@@ -589,12 +589,25 @@ main:has([data-dice-visible="true"]) #dice-tray {
   place-items: center;
   min-inline-size: 2.25rem;
   aspect-ratio: 1;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--roll-color, var(--accent));
   border-radius: 0.4rem;
   background: var(--surface-raised);
 }
 
+.dice-dismiss,
+.dice-dismiss:hover:not(:disabled) {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
 .dice-result {
+
   position: fixed;
   top: 50%;
   left: 50%;

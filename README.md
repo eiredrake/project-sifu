@@ -141,6 +141,14 @@ Pool maximums lock when the character is created. Character creation finishes on
 The Boons and Banes lists show unavailable traits with their missing mechanics. Damage immunities, resistances, and vulnerabilities are
 adversary traits.
 
+## Dice settings
+
+Open **Settings → Dice** to set automatic adversary rolls, result duration,
+and the player and adversary dice colors. **Dice settings for** selects the
+application defaults or an installed module. A module with no saved settings
+uses the app defaults until its first character is created. The result can
+be dismissed by tapping anywhere over the game.
+
 ## Neighborhood Watch item catalog
 
 Neighborhood Watch defines ordinary d10 tables for consumables, equipment,

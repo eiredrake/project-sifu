@@ -1,3 +1,4 @@
+import { moduleDicePreferences, useDicePreferences } from './dicePreferences';
 import { useState, type ReactElement } from 'react';
 import { AppMenu } from './AppMenu';
 import { GameHome } from './GameHome';
@@ -9,6 +10,7 @@ import { useTheme } from './theme';
 export function App(): ReactElement {
   const { appearance, preferences, setPreferences } = useTheme();
   const library = useModuleLibrary();
+  const dice = useDicePreferences();
   const [isRolling, setIsRolling] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
   const selection = { selectedId, onSelect: setSelectedId };
@@ -22,6 +24,7 @@ export function App(): ReactElement {
         preferences={preferences}
         onThemeChange={setPreferences}
         library={library}
+        dice={dice}
         selection={selection}
         isRolling={isRolling}
       />
@@ -36,6 +39,8 @@ export function App(): ReactElement {
             showMap={active.showMap ?? false}
             mapRequest={library.mapRequest?.gameId === active.id ? library.mapRequest.sequence : undefined}
             onSave={library.saveProgress}
+            dicePreferences={moduleDicePreferences(dice.settings, active.moduleId)}
+            onCharacterCreated={() => dice.initialize(active.moduleId)}
             onSaveCharacterImage={(target, source) => library.saveCharacterImage(active, target, source)}
             gameModule={opened.gameModule}
             appearance={appearance}

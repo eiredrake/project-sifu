@@ -1,3 +1,5 @@
+import { DiceSettings } from './DiceSettings';
+import type { DiceSettingsApi } from './dicePreferences';
 import { faAnglesLeft } from '@fortawesome/free-solid-svg-icons/faAnglesLeft';
 import { faBars } from '@fortawesome/free-solid-svg-icons/faBars';
 import { faGear } from '@fortawesome/free-solid-svg-icons/faGear';
@@ -25,6 +27,7 @@ type AppMenuProps = {
   readonly appearance: Appearance;
   readonly onThemeChange: (preferences: AppPreferences) => void;
   readonly library: ModuleLibrary;
+  readonly dice: DiceSettingsApi;
   readonly isRolling: boolean;
   readonly selection: GamePickerSelection;
 };
@@ -36,7 +39,7 @@ type AppMenuProps = {
  */
 export function AppMenu(props: AppMenuProps): ReactElement {
   const {
-    preferences, appearance, onThemeChange, library, isRolling, selection,
+    preferences, appearance, onThemeChange, library, isRolling, selection, dice,
   } = props;
   const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
@@ -227,6 +230,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                 </label>
               </fieldset>
             )}
+            {view === 'settings' && <DiceSettings api={dice} modules={library.modules} />}
             {view === 'settings' && <p><a href="/font-awesome-free-license.txt">Icon license</a></p>}
           </section>
         )}

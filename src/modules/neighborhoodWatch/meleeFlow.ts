@@ -60,6 +60,7 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   const side = fight.phase === 'absorb' ? opponent(fight.acting) : fight.acting;
   const stage = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Block' : 'Toughness' : fight.phase;
   return [{ type: 'requestRoll', actionId: 'melee:roll', diceExpression: '1d10', mode: 'required',
+    ...(side === 'enemy' ? { owner: 'adversary' as const } : {}),
     continuation, label: `Roll ${continuation ? 'another d10' : '1d10'}: ${fight.fighters[side].name} ${stage} (${rollBonus(fight) >= 0 ? '+' : ''}${rollBonus(fight)})` }];
 }
 
