@@ -1,3 +1,4 @@
+import { withCreationPoints } from './creationTestFixtures';
 import { afterEach, expect, test, vi } from 'vitest';
 import { selectAction, startSession, submitForm, restoreSession } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
@@ -18,7 +19,7 @@ test('each ordinary d10 face reaches its authored Alley event through Alley Disc
 /** Creates a playthrough and forces its first Alley event. */
 function discover(face: number) {
   const started = startSession(module);
-  const created = submitForm(started.state, 'create-character', { name: 'Tester' }, module);
+  const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Tester' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   vi.spyOn(Math, 'random').mockReturnValue(0.99)
     .mockReturnValueOnce(0.15).mockReturnValueOnce((face - 0.5) / 10);

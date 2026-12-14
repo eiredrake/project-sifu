@@ -1,3 +1,4 @@
+import { withCreationPoints } from '../modules/neighborhoodWatch/creationTestFixtures';
 import { expect, test } from 'vitest';
 import type { GameModule } from './gameModule';
 import { neighborhoodWatchModule } from '../modules/neighborhoodWatch/module';
@@ -31,7 +32,7 @@ function opensModuleWithActions(): void {
 function opensNeighborhoodWatch(): void {
   const opened = startSession(neighborhoodWatchModule);
   expect(opened.state.currentRoomId).toBeNull();
-  const created = submitForm(opened.state, 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
+  const created = submitForm(withCreationPoints(opened.state), 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
   const entered = selectAction(selectAction(created.state, 'AA', neighborhoodWatchModule).state, 'begin', neighborhoodWatchModule);
   expect(entered.state.currentRoomId).toBe('AA');
   expect(entered.events).toContainEqual(expect.objectContaining({
@@ -57,9 +58,9 @@ test('Neighborhood Watch offers only Create Character and enables it for valid d
   expect(() => submitForm(opened.state, 'create-character', { name: ' ' },
     neighborhoodWatchModule, 'create-character')).toThrow('This form action is unavailable.');
 
-  const ready = formControls('create-character', { name: 'Morgan' }, opened.state);
+  const ready = formControls('create-character', { name: 'Morgan' }, withCreationPoints(opened.state));
   expect(ready.primary?.disabled).toBe(false);
-  const created = submitForm(opened.state, 'create-character', { name: 'Morgan' },
+  const created = submitForm(withCreationPoints(opened.state), 'create-character', { name: 'Morgan' },
     neighborhoodWatchModule, 'create-character');
   expect(created.events).toContainEqual(expect.objectContaining({
     type: 'rollOffered', actionId: 'random-start',

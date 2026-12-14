@@ -8,7 +8,18 @@ export type ModuleFormAction = {
   readonly icon?: 'gold-exclamation';
 };
 
+/** A module-owned toggle and its read-only details. */
+export type ModuleTraitChoice = {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+  readonly points: string;
+  readonly selected: boolean;
+  readonly actionId: string;
+};
+
 export type ModuleFormControls = {
+  readonly message?: string;
   readonly back?: ModuleFormAction;
   readonly next?: Omit<ModuleFormAction, 'label' | 'icon'>;
   readonly primary?: ModuleFormAction;
@@ -32,6 +43,8 @@ export type ModuleForm = {
   readonly fields: readonly (
     | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string }
     | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
+    | { readonly id: string; readonly label: string; readonly kind: 'trait-list';
+        readonly items: readonly ModuleTraitChoice[] }
     | { readonly id: string; readonly label: string; readonly kind: 'choice';
         readonly description: string; readonly preview: string; readonly action: ModuleFormAction }
     | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number; readonly rating?: RatingModel }

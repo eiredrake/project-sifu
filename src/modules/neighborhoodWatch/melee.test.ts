@@ -1,3 +1,4 @@
+import { withCreationPoints } from './creationTestFixtures';
 import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
@@ -85,7 +86,7 @@ test('adversary definitions reject conflicting traits and overly long descriptio
 
 test('Spawn and session restore preserve Health and pending dice in a legacy fight', () => {
   const started = startSession(module);
-  const created = submitForm(started.state, 'create-character', { name: 'Barry' }, module);
+  const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   const discovered = submitRoll(entered.state, [4], module);
   const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);

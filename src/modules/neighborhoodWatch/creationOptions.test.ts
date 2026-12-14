@@ -1,3 +1,4 @@
+import { withCreationPoints } from './creationTestFixtures';
 import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { neighborhoodWatchModule as module } from './module';
@@ -29,12 +30,12 @@ test('obsolete damage-trait actions leave player choices and points unchanged', 
 test('finalized pool maximums and points survive reload', () => {
   const initial = startSession(module);
   const draft = selectAction(initial.state, 'creation:pool:health:13', module);
-  const finished = submitForm(draft.state, 'create-character', { name: 'Tester' }, module);
+  const finished = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Tester' }, module);
   const restored = restoreSession(JSON.parse(JSON.stringify(finished)), module);
   expect(module.gameViews?.character(restored.state)?.fields).toContainEqual(
     expect.objectContaining({ label: 'Health Pool', value: '13/13' }),
   );
-  expect(restored.state.moduleState).toMatchObject({ character: { fields: { unspentPoints: 44 } } });
+  expect(restored.state.moduleState).toMatchObject({ character: { fields: { unspentPoints: 0 } } });
   expect(() => selectAction(restored.state, 'creation:pool:health:12', module)).toThrow('locked');
 });
 

@@ -162,6 +162,11 @@ function validEvent(event: unknown): boolean {
           isRecord(field) && typeof field.id === 'string' && typeof field.label === 'string' &&
           ((field.kind === 'text' && typeof field.value === 'string') ||
           (field.kind === 'file' && (field.accept === undefined || typeof field.accept === 'string')) ||
+          (field.kind === 'trait-list' && Array.isArray(field.items) &&
+            field.items.every((item: unknown) => isRecord(item) && typeof item.id === 'string' &&
+              typeof item.label === 'string' && typeof item.description === 'string' &&
+              typeof item.points === 'string' && typeof item.selected === 'boolean' &&
+              typeof item.actionId === 'string')) ||
           (field.kind === 'choice' && typeof field.description === 'string' &&
             typeof field.preview === 'string' && isRecord(field.action) &&
             typeof field.action.id === 'string' && typeof field.action.label === 'string' &&

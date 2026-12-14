@@ -1,3 +1,4 @@
+import { withCreationPoints } from './creationTestFixtures';
 import { afterEach, expect, test, vi } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
@@ -48,7 +49,7 @@ function discover(eventFace: number, seasonRoll = 0) {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)
     .mockReturnValueOnce(0).mockReturnValueOnce(seasonRoll).mockReturnValueOnce(0);
   const started = startSession(module);
-  const created = submitForm(started.state, 'create-character', { name: 'Tester' }, module);
+  const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Tester' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   random.mockReturnValueOnce(0.15).mockReturnValueOnce((eventFace - 0.5) / 10);
   return submitRoll(entered.state, [1], module);

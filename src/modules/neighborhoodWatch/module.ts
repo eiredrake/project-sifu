@@ -1,3 +1,5 @@
+import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
+  validateCreationTraits, type CreationTrait } from './creationTraits';
 import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
 import { changeRating, customizationRatings, ratingActionPrefix } from './customization';
 import type { ModuleRequest } from '../../engine/moduleRequests';
@@ -77,7 +79,7 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
  * @param isRename - Whether the player is editing a finished character.
  * @returns The module form request.
  */
-function characterForm(session: NeighborhoodWatchState, isRename: boolean): ModuleRequest {
+function characterForm(session: NeighborhoodWatchState, isRename: boolean, catalog: readonly CreationTrait[] = []): ModuleRequest {
   const ratings = isRename ? [] : customizationRatings(session);
   return {
     type: 'requestForm',
@@ -108,8 +110,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
                 ? poolField(session.character.fields, id, label)
                 : { ...field, kind: 'display' as const, rating: ratings.find((rating) => rating.id === id)?.rating };
             }),
-          { id: 'boons', label: 'Boons', kind: 'display' as const, value: 'None' },
-          { id: 'banes', label: 'Banes', kind: 'display' as const, value: 'None' },
+          ...traitLists(session, catalog),
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
         ]),
       ],
@@ -581,7 +582,7 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 }
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
-export const neighborhoodWatchModule: GameModule = {
+const moduleDefinition = {
   roomIds: locationIds,
   gameViews,
   setupStatus(state) {
@@ -593,10 +594,12 @@ export const neighborhoodWatchModule: GameModule = {
     const session = state.moduleState as NeighborhoodWatchState | undefined;
     const hasName = Boolean(values.name?.trim());
     if (formId === 'create-character' && session && !session.isCharacterCreated) {
+      const message = unspentPointsMessage(session.character.fields.unspentPoints);
       return {
+        message,
         primary: {
           id: 'create-character', label: 'Create Character',
-          disabled: !hasName, icon: 'gold-exclamation',
+          disabled: !hasName || Boolean(message), icon: 'gold-exclamation',
         },
       };
     }
@@ -606,7 +609,8 @@ export const neighborhoodWatchModule: GameModule = {
     return {};
   },
 
-  handleRequest(request) {
+  handleRequest(request: Parameters<NonNullable<GameModule['handleRequest']>>[0],
+    catalog: readonly CreationTrait[] = []) {
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
         request.actionId.startsWith('melee:')) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
@@ -632,10 +636,12 @@ export const neighborhoodWatchModule: GameModule = {
         request.actionId.startsWith(creationActionPrefix))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) throw new Error('Open a character before changing ratings.');
-      const updated = request.actionId.startsWith(creationActionPrefix)
-        ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
+      const updated = request.actionId.startsWith(traitActionPrefix)
+        ? changeTrait(session, request.actionId, catalog)
+        : request.actionId.startsWith(creationActionPrefix)
+          ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
       return [{ type: 'replaceModuleState', moduleState: updated },
-        ...(!updated.isCharacterCreated ? [characterForm(updated, false)] : [])];
+        ...(!updated.isCharacterCreated ? [characterForm(updated, false, catalog)] : [])];
     }
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
         request.actionId.startsWith('road:')) {
@@ -713,7 +719,7 @@ export const neighborhoodWatchModule: GameModule = {
       const moduleState = createInitialState();
       return [
         { type: 'replaceModuleState', moduleState },
-        characterForm(moduleState, false),
+        characterForm(moduleState, false, catalog),
       ];
     }
 
@@ -727,7 +733,7 @@ export const neighborhoodWatchModule: GameModule = {
         fields: characterFields(existing.character.fields) } } : existing);
       return [
         ...(session !== existing ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
-        ...(!session.isCharacterCreated ? [characterForm(session, false)]
+        ...(!session.isCharacterCreated ? [characterForm(session, false, catalog)]
           : request.state.currentRoomId === null ? startingPicker(session.selectedStartId)
           : !request.state.pendingRoll && session.discoveredLocations[session.currentLocationId]
             ? locationRequests(session) : []),
@@ -818,6 +824,8 @@ export const neighborhoodWatchModule: GameModule = {
       }
 
       const name = validateName(request.values.name);
+      const pointError = isCreating && unspentPointsMessage(session.character.fields.unspentPoints);
+      if (pointError) throw new RangeError(pointError);
       return [
         {
           type: 'replaceModuleState',
@@ -961,5 +969,13 @@ export const neighborhoodWatchModule: GameModule = {
       diceExpression: '1d10',
     }];
   },
-};
+} satisfies GameModule;
+
+/** Creates a module instance with an authored catalog. The bundled catalog is empty. */
+export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] = []): GameModule {
+  validateCreationTraits(catalog);
+  return { ...moduleDefinition, handleRequest: (request) => moduleDefinition.handleRequest(request, catalog) };
+}
+
+export const neighborhoodWatchModule = createNeighborhoodWatchModule();
 export default neighborhoodWatchModule;

@@ -1,3 +1,4 @@
+import { TraitChoice } from './TraitChoice';
 import { Rating } from '../engine/controls/rating/rating';
 import { faExclamation } from '@fortawesome/free-solid-svg-icons/faExclamation';
 import { useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -79,6 +80,14 @@ export function ModuleFormView({
 
   /** Renders one module-authored field and binds editable text to the saved draft. */
   function renderField(field: ModuleForm['fields'][number]): ReactElement {
+    if (field.kind === 'trait-list') {
+      return <div key={field.id} className="module-trait-list">
+        <h3>{field.label}</h3>
+        {field.items.length ? <ul>{field.items.map((item) => (
+          <TraitChoice key={item.id} item={item} onAction={onAction} />
+        ))}</ul> : <p>None</p>}
+      </div>;
+    }
     if (field.kind === 'choice') {
       return <div key={field.id} className="module-form-choice">
         <strong>{field.label}</strong>
@@ -170,6 +179,7 @@ export function ModuleFormView({
             </section>
           ))}
         </> : form.fields.map(renderField)}
+        {!hasNextPanel && controls.message && <p role="status">{controls.message}</p>}
         {(back || primary || activePanel >= 0) && (
           <div className="module-form-actions">
             {activePanel > 0 ? <button type="button" disabled={!canNavigate(activePanel - 1)}

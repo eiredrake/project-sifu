@@ -1,3 +1,4 @@
+import { withCreationPoints } from './creationTestFixtures';
 import { afterEach, expect, test, vi } from 'vitest';
 import { enterRoom } from '../../engine/enterRoom';
 import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
@@ -153,7 +154,7 @@ test('two outdoor tiles share daily weather and revisits preserve discovery afte
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
   const module = neighborhoodWatchModule;
   const started = startSession(module);
-  const created = submitForm(started.state, 'create-character', { name: 'Riley' }, module);
+  const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Riley' }, module);
   random.mockReturnValueOnce(0).mockReturnValueOnce(0);
   const entry = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   const road = submitRoll(entry.state, [1], module);
@@ -215,12 +216,12 @@ test('creates one default name and keeps the draft when the name is rejected', (
     expect(opened.state.moduleState).toMatchObject({
       isCharacterCreated: false, character: { name: 'Alex Reed' },
     });
-    const created = submitForm(opened.state, 'create-character', {
+    const created = submitForm(withCreationPoints(opened.state), 'create-character', {
       name: '  Riley Chen  ', health: '99',
     }, neighborhoodWatchModule);
     expect(created.state.moduleState).toMatchObject({
       isCharacterCreated: true,
-      character: { name: 'Riley Chen', fields: { health: 10, power: 10, sanity: 10, unspentPoints: 50 } },
+      character: { name: 'Riley Chen', fields: { health: 10, power: 10, sanity: 10, unspentPoints: 0 } },
     });
     expect(created.events).toContainEqual(expect.objectContaining({
       type: 'rollOffered', actionId: 'random-start',
@@ -233,7 +234,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
 
 test('renames a character during play without changing stats, inventory, or discoveries', () => {
   const opened = startSession(neighborhoodWatchModule);
-  const created = submitForm(opened.state, 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
+  const created = submitForm(withCreationPoints(opened.state), 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
   const entered = selectAction(selectAction(created.state, 'AA', neighborhoodWatchModule).state, 'begin', neighborhoodWatchModule);
   const played = submitRoll(entered.state, [4], neighborhoodWatchModule);
   expect(played.events).not.toContainEqual(expect.objectContaining({
@@ -259,7 +260,7 @@ test('renames a character during play without changing stats, inventory, or disc
 test('keeps starting selections provisional and enters the confirmed room exactly once', () => {
   const module = neighborhoodWatchModule;
   const started = startSession(module);
-  const created = submitForm(started.state, 'create-character', { name: 'Riley' }, module);
+  const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Riley' }, module);
   expect(created.state.currentRoomId).toBeNull();
   expect(created.events.find((event) => event.type === 'mapRequested')?.map)
     .toMatchObject({ columns: 10, rows: 10, shape: 'square' });

@@ -1,3 +1,4 @@
+import { withCreationPoints } from '../modules/neighborhoodWatch/creationTestFixtures';
 import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import type { NeighborhoodWatchState } from '../modules/neighborhoodWatch/state';
@@ -7,7 +8,7 @@ import { exportGame, importCharacter, importGame, renameGame, resumeTarget, upda
 /** Creates a named save awaiting its first location roll. */
 function makeGame(): SavedGame {
   const initial = startSession(module);
-  const created = submitForm(initial.state, 'create-character', { name: 'Bubba' }, module);
+  const created = submitForm(withCreationPoints(initial.state), 'create-character', { name: 'Bubba' }, module);
   const game = updateGame({
     id: 'original', moduleId: 'neighborhood-watch', title: 'New Game',
     useCharacterTitle: true, snapshot: initial,
@@ -119,7 +120,7 @@ test('resolves the exact selected save and retains its pending roll', () => {
 test('identifies the setup step from module state, independent of the saved title', () => {
   const initial = startSession(module);
   expect(module.setupStatus?.(initial.state)).toBe('Character creation is incomplete.');
-  const named = submitForm(initial.state, 'create-character', { name: 'Bubba' }, module);
+  const named = submitForm(withCreationPoints(initial.state), 'create-character', { name: 'Bubba' }, module);
   expect(module.setupStatus?.(named.state)).toBe('Starting location has not been confirmed.');
   const ready = renameGame(makeGame(), 'Unfinished game');
   expect(module.setupStatus?.(ready.snapshot.state)).toBeNull();

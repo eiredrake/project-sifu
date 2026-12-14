@@ -74,6 +74,7 @@ export function ImageDialog({ title, busy, lightDismiss, onClose, children }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const pressedOutside = useRef(false);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -81,9 +82,14 @@ export function ImageDialog({ title, busy, lightDismiss, onClose, children }: {
     return () => element.close();
   }, []);
   return <dialog ref={dialog} className="image-dialog" aria-labelledby={titleId}
+    onPointerDown={(event) => {
+      pressedOutside.current = event.target instanceof Element &&
+        !event.target.closest('.image-dialog-content');
+    }}
     onClick={(event) => {
-      if (lightDismiss && !busy && event.target instanceof Element &&
+      if (lightDismiss && !busy && pressedOutside.current && event.target instanceof Element &&
           !event.target.closest('.image-dialog-content')) onClose();
+      pressedOutside.current = false;
     }}
     onCancel={(event) => {
       event.preventDefault();
