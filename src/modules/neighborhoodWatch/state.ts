@@ -20,6 +20,9 @@ type StartingStats = Partial<SaveRatings> & {
   readonly health: number;
   readonly power: number;
   readonly sanity: number;
+  readonly healthMax?: number;
+  readonly powerMax?: number;
+  readonly sanityMax?: number;
   readonly unspentPoints: number;
   readonly wounds?: number;
   readonly flaws?: readonly string[];
@@ -107,6 +110,8 @@ function generateName(): string {
   return names[Math.floor(Math.random() * names.length)];
 }
 
+const startingCustomizationPoints = 50;
+
 /** Creates a fresh character draft and starter supplies. */
 export function createInitialState(): NeighborhoodWatchState {
   return {
@@ -114,7 +119,7 @@ export function createInitialState(): NeighborhoodWatchState {
     character: {
       id: 'player', description: '',
       name: generateName(),
-      fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: 10,
+      fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: startingCustomizationPoints, healthMax: 10, powerMax: 10, sanityMax: 10,
         ratingScale: 2, strength: 1, dexterity: 1, reaction: 1, avoid: 1, toughness: 1, sanitySave: 1 }),
     },
     isCharacterCreated: false,

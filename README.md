@@ -94,7 +94,7 @@ this site. Install only packages you trust.
 ## Neighborhood Watch character creation
 
 A new game opens a character form with a generated name and fixed starting
-stats. Customization Points and Name stay visible while you step through Statistics,
+stats. Name and Points Left stay visible while you step through the tabs for Statistics,
 Skills, Boons and Banes, Inventory, and Images. Select **Create Character** on
 the Images panel, then choose the starting location.
 Select a square on the A-J grid or roll 2d10 with **Random Start**. Select
@@ -128,21 +128,27 @@ Hosted package links must allow cross-origin browser downloads.
 ## Character ratings
 
 Neighborhood Watch's saved character sheet shows skill, attribute, and save
-ratings as typewriter keys. The number above each row is the current rating.
+ratings as CSS-rendered typewriter keys. The number above each row is the current rating.
 Browse arrows appear when a longer range exceeds the available width.
-Select a key to preview its cost or refund, then choose **Apply**. Each level
+During character generation, tap a Statistics or Skills key to buy or refund
+levels immediately. The highest filled key marks the current level. The saved
+character sheet shows a preview before you choose **Apply**. Each level
 costs its new rating plus one point. Character generation allows refunds down
 to a rating's starting value. The saved character sheet allows increases
-within the remaining customization budget.
+within the remaining customization budget. New characters have 50 points.
+During creation, pool maximums cost two points per increase from 10 to 15.
+Pool maximums lock when the character is created. The player Boons and Banes
+lists are empty. Damage immunities, resistances, and vulnerabilities are
+adversary traits.
 
 ## Character images and transfers
 
-Open a saved game's **View Character** screen and choose **Images** to add,
-view, or remove gallery images. The portrait and icon remain separate.
-Gallery images are included in game saves and character exports. Use
-**Import Character** from an unfinished character slot in the same module.
-The gallery accepts PNG, JPEG, WebP, and GIF files, with a limit of 12 images,
-260 KB per image, and 1.4 MB of encoded gallery data.
+Open a saved game's **View Character** screen and choose **Images** to
+manage the icon, portrait, and gallery. Choose a local image or take a photo
+through the browser's native picker. Tap an assigned image to view it.
+Right-click, hold, or use its options button to replace or remove it.
+Character exports include all three image slots and can be imported into
+an empty character slot in the same module.
 
 ## Module maps
 

@@ -59,7 +59,7 @@ test('the icy car wounds once and revisiting keeps the result while another Road
   const failed = submitRoll(icy.state, [3], module);
   const restored = restoreSession(JSON.parse(JSON.stringify(failed)), module);
   expect(module.gameViews?.character(restored.state)?.fields).toEqual(expect.arrayContaining([
-    { label: 'Health Pool', value: 8 }, { label: 'Banes', value: 'Broken limb' },
+    { label: 'Health Pool', value: '8/10' }, { label: 'Banes', value: 'Broken limb' },
   ]));
   const east = selectAction(restored.state, 'travel:BA', module);
   const otherRoad = submitRoll(east.state, [1], module);

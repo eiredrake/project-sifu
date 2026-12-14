@@ -1,7 +1,9 @@
 .rating {
+  --rating-key-size: 40px;
   display: grid;
   gap: 0.35rem;
   min-inline-size: 0;
+  position: relative;
 }
 
 .rating-summary,
@@ -12,26 +14,32 @@
 }
 
 .rating-track {
-  padding-block: 4px;
+  padding: 4px 3px;
   overflow-x: auto;
 }
 
 .rating .rating-key,
 .rating-gap {
-  flex: 0 0 40px;
-  block-size: 40px;
+  flex: 0 0 var(--rating-key-size);
+  inline-size: var(--rating-key-size);
+  block-size: var(--rating-key-size);
+  min-inline-size: var(--rating-key-size);
+  min-block-size: var(--rating-key-size);
   box-sizing: border-box;
   display: grid;
   place-items: center;
 }
 
 .rating .rating-key {
+  position: relative;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
   background: var(--surface);
   color: var(--text);
-  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .rating .rating-filled {
@@ -50,11 +58,46 @@
 }
 
 .rating-key img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   min-width: 0;
   object-fit: contain;
+  border-radius: inherit;
 }
+
+.rating-key:has(img) .rating-key-text {
+  visibility: hidden;
+}
+
+.rating-typewriter .rating-key {
+  border: 2px solid #77736a;
+  background: radial-gradient(circle, #494741 48%, #302e29 78%);
+  box-shadow: inset 0 0 0 2px #24231f, inset 0 0 0 3px #aaa397;
+  color: #f2ebda;
+  font-family: Georgia, serif;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.rating-typewriter .rating-filled {
+  border-color: #aa8c54;
+  background: radial-gradient(circle, #f6eacb 47%, #d1b884 76%);
+  color: #231b13;
+}
+
+.rating-typewriter .rating-current {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  text-decoration: none;
+}
+
+.rating-typewriter .rating-key:focus-visible {
+  outline: 2px dashed var(--focus-ring);
+  outline-offset: 1px;
+}
+
 
 .rating-proposal {
   display: grid;
@@ -65,4 +108,49 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.rating-pips .rating-track {
+  padding-block: 7px;
+}
+
+.rating-pips:not(.rating-browsing) .rating-summary {
+  position: absolute;
+}
+
+.rating-pips:not(.rating-browsing) output {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.rating-pips {
+  --rating-key-size: 32px;
+}
+
+.rating-pips .rating-filled {
+  border-color: var(--accent);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+.rating-pips .rating-current {
+  animation: rating-pulse 2.8s ease-in-out infinite;
+}
+
+.rating-pips .rating-proposal {
+  grid-column: 1 / -1;
+}
+
+@keyframes rating-pulse {
+  50% {
+    filter: drop-shadow(0 0 5px var(--accent));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rating-pips .rating-current {
+    animation: none;
+  }
 }

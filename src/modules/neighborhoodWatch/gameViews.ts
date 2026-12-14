@@ -1,7 +1,8 @@
+import { poolMaximum } from './creationOptions';
 import { customizationRatings } from './customization';
 import type { GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
-import { isCharacterGallery } from '../../engine/characterImages';
+import { isCharacterGallery, isPortableCharacterImage } from '../../engine/characterImages';
 import type { Character } from '../../engine/character';
 import { scarecrow } from './melee';
 import { locationEdit, locationName } from './locationNames';
@@ -52,6 +53,12 @@ function formatTraits(traits: readonly RatedTrait[]): string {
     .join(', ') || 'None';
 }
 
+/** Hides retired adversary-only traits while preserving the underlying save data. */
+function formatPlayerTraits(traits: readonly RatedTrait[]): string {
+  return formatTraits(traits.filter((trait) =>
+    !/^(immunity|resistance|vulnerability):/.test(typeof trait === 'string' ? trait : trait.id)));
+}
+
 /**
  * Validates a Neighborhood Watch session before using its fields.
  * @param state - The generic save state.
@@ -70,7 +77,9 @@ function readState(state: GameState): NeighborhoodWatchState {
       !isRecord(session.character) || !isRecord(session.character.fields) ||
       !['id', 'description', 'icon', 'image'].every((key) => {
         const value = (session.character as Record<string, unknown>)[key];
-        return value === undefined || typeof value === 'string';
+        return value === undefined || (typeof value === 'string' &&
+          (!(key === 'icon' || key === 'image') || !value.startsWith('data:') ||
+            isPortableCharacterImage(value)));
       }) ||
       (session.character.gallery !== undefined && !isCharacterGallery(session.character.gallery)) ||
       validateName(session.character.name) !== session.character.name ||
@@ -78,6 +87,12 @@ function readState(state: GameState): NeighborhoodWatchState {
         const fields = session.character as { fields: Record<string, unknown> };
         const amount = fields.fields[key];
         return typeof amount === 'number' && Number.isSafeInteger(amount) && amount >= 0;
+      }) ||
+      !['health', 'power', 'sanity'].every((pool) => {
+        const { fields } = session.character as { fields: Record<string, unknown> };
+        const max = fields[pool + 'Max'];
+        return max === undefined || (typeof max === 'number' && Number.isInteger(max) &&
+          max >= 10 && max <= 15 && Number(fields[pool]) <= max);
       }) ||
       (session.character.fields.ratingScale !== undefined && session.character.fields.ratingScale !== 2) ||
       !['strength', 'dexterity', 'reaction'].every((key) => {
@@ -160,8 +175,8 @@ export function characterDetails(session: NeighborhoodWatchState) {
     { id: 'sanity-save', label: saveLabels.sanitySave, value: fields.sanitySave },
     { id: 'inventory', label: 'Inventory', value: inventory },
     { id: 'skills', label: 'Skills', value: formatTraits(fields.skills) },
-    { id: 'boons', label: 'Boons', value: formatTraits(fields.boons) },
-    { id: 'banes', label: 'Banes', value: formatTraits(fields.banes) },
+    { id: 'boons', label: 'Boons', value: formatPlayerTraits(fields.boons) },
+    { id: 'banes', label: 'Banes', value: formatPlayerTraits(fields.banes) },
     { id: 'strength', label: 'Strength', value: fields.strength },
     { id: 'dexterity', label: 'Dexterity', value: fields.dexterity },
     { id: 'reaction', label: 'Reaction', value: fields.reaction },
@@ -189,7 +204,9 @@ export const gameViews: GameViews = {
       ...character,
       fields: [...characterDetails(session).flatMap(({ id, label, value }) =>
         id === 'skills' ? ratings.filter((entry) => entry.skill)
-          : [{ label, value, rating: ratings.find((entry) => entry.id === id)?.rating }]),
+          : [{ label, value: id === 'health' || id === 'power' || id === 'sanity'
+            ? `${value}/${poolMaximum(fields, id)}` : value,
+          rating: ratings.find((entry) => entry.id === id)?.rating }]),
         { label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
       data: { ...character, inventory: session.inventory },
     };
@@ -235,6 +252,13 @@ export const gameViews: GameViews = {
     return { ...state, moduleState: {
       ...session, character: { ...session.character, name: validateName(name) },
     } };
+  },
+  updateCharacterImage(state, slot, source) {
+    const session = readState(state);
+    if (!session.isCharacterCreated) throw new Error('Create a character first.');
+    if (slot !== 'icon' && slot !== 'image') throw new TypeError('Invalid character image slot.');
+    if (source !== undefined && !isPortableCharacterImage(source)) throw new TypeError('Invalid character image.');
+    return { ...state, moduleState: { ...session, character: { ...session.character, [slot]: source } } };
   },
   updateCharacterGallery(state, gallery) {
     const session = readState(state);

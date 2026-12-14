@@ -1,6 +1,6 @@
 import { Rating } from '../engine/controls/rating/rating';
 import { faExclamation } from '@fortawesome/free-solid-svg-icons/faExclamation';
-import { useRef, useState, type ReactElement } from 'react';
+import { useId, useRef, useState, type ReactElement } from 'react';
 import type { ModuleForm, ModuleFormControls } from '../engine/moduleForm';
 import { MenuIcon } from './MenuIcon';
 
@@ -24,12 +24,18 @@ export function ModuleFormView({
   const [values, setValues] = useState(() => Object.fromEntries(
     form.fields.flatMap((field) => field.kind === 'text' ? [[field.id, field.value]] : []),
   ));
+  const tabId = useId();
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const [panelIndex, setPanelIndex] = useState(0);
   const panels = form.panels ?? [];
   const activePanel = Math.min(panelIndex, panels.length - 1);
   const hasNextPanel = activePanel >= 0 && activePanel < panels.length - 1;
   const panelFields = new Set(panels.flatMap(({ rows }) => rows.flat()));
   const fields = new Map(form.fields.map((field) => [field.id, field]));
+  const titleField = fields.get(form.header?.titleField ?? '');
+  const counterField = fields.get(form.header?.counterField ?? '');
+  const hasHeader = titleField?.kind === 'text' && counterField?.kind === 'display' &&
+    typeof counterField.value === 'number';
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
   const controls = getControls
@@ -38,6 +44,18 @@ export function ModuleFormView({
   const { back, next } = controls;
   const primary = next ? { ...next, label: 'Next' } : controls.primary;
   const blocked = disabled || isSubmitting;
+
+  /** Checks the same navigation constraints for the tabs and the step buttons. */
+  function canNavigate(index: number): boolean {
+    if (blocked || index < 0 || index >= panels.length) return false;
+    if (index < activePanel) return !back?.disabled;
+    return index === activePanel || !next?.disabled;
+  }
+
+  /** Changes only the visible panel, leaving the mounted draft fields intact. */
+  function navigate(index: number): void {
+    if (canNavigate(index)) setPanelIndex(index);
+  }
 
   /**
    * Sends the current draft and selected control to the module.
@@ -60,6 +78,16 @@ export function ModuleFormView({
 
   /** Renders one module-authored field and binds editable text to the saved draft. */
   function renderField(field: ModuleForm['fields'][number]): ReactElement {
+    if (field.kind === 'choice') {
+      return <div key={field.id} className="module-form-choice">
+        <strong>{field.label}</strong>
+        <span>{field.description}</span>
+        <span>{field.preview}</span>
+        <button type="button" disabled={field.action.disabled}
+          aria-label={field.action.label + ' ' + field.label}
+          onClick={() => onAction(field.action.id)}>{field.action.label}</button>
+      </div>;
+    }
     if (field.kind === 'display' && field.rating) {
       return <div key={field.id} className="module-form-rating">
         <span>{field.label}</span>
@@ -93,12 +121,41 @@ export function ModuleFormView({
         disabled={blocked}>
         <legend>{form.title}</legend>
         {panels.length ? <>
+          {hasHeader && <div className="module-form-header">
+            {renderField(titleField)}
+            <output className="module-form-counter" aria-label={counterField.label}>
+              <strong>{counterField.value}</strong>
+              <span>{counterField.label}</span>
+            </output>
+          </div>}
           <div className="module-form-shared">
-            {form.fields.filter(({ id }) => !panelFields.has(id)).map(renderField)}
+            {form.fields.filter(({ id }) => !panelFields.has(id) &&
+              (!hasHeader || (id !== titleField.id && id !== counterField.id))).map(renderField)}
           </div>
-          {panels.map(({ title, rows }, index) => (
-            <section key={index} className="module-form-panel" hidden={index !== activePanel}
-              aria-label={title}>
+          {hasHeader && <div className="module-form-tabs" role="tablist" aria-label="Character creation sections">
+            {panels.map(({ title }, index) => (
+              <button key={index} id={tabId + '-tab-' + index} type="button" role="tab"
+                ref={(element) => { tabButtons.current[index] = element; }}
+                aria-controls={tabId + '-panel-' + index} aria-selected={index === activePanel}
+                tabIndex={index === activePanel ? 0 : -1} disabled={!canNavigate(index)}
+                onClick={() => navigate(index)} onKeyDown={(event) => {
+                  const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+                  const target = event.key === 'Home' ? 0 : event.key === 'End' ? panels.length - 1
+                    : direction ? (index + direction + panels.length) % panels.length : index;
+                  if (target === index || !canNavigate(target)) return;
+                  event.preventDefault();
+                  navigate(target);
+                  tabButtons.current[target]?.focus();
+                }}>{title}</button>
+            ))}
+          </div>}
+          {panels.map(({ title, rows, layout }, index) => (
+            <section key={index} className={'module-form-panel' + (layout ? ' module-form-' + layout : '')}
+              hidden={index !== activePanel}
+              id={hasHeader ? tabId + '-panel-' + index : undefined}
+              role={hasHeader ? 'tabpanel' : undefined}
+              aria-labelledby={hasHeader ? tabId + '-tab-' + index : undefined}
+              aria-label={hasHeader ? undefined : title}>
               <h2>{title}</h2>
               {rows.map((row, rowIndex) => (
                 <div className="module-form-row" key={rowIndex}>
@@ -113,17 +170,18 @@ export function ModuleFormView({
         </> : form.fields.map(renderField)}
         {(back || primary || activePanel >= 0) && (
           <div className="module-form-actions">
-            {activePanel > 0 ? <button type="button"
-              onClick={() => setPanelIndex(activePanel - 1)}>Back</button> : back && (
+            {activePanel > 0 ? <button type="button" disabled={!canNavigate(activePanel - 1)}
+              onClick={() => navigate(activePanel - 1)}>Back</button> : back && (
               <button type="button" disabled={back.disabled}
                 onClick={(event) => { void submit(event.currentTarget.form, back); }}>
                 {back.label}
               </button>
             )}
             {hasNextPanel ? <button type="button" className="module-form-next"
+              disabled={!canNavigate(activePanel + 1)}
               onClick={(event) => {
                 event.preventDefault();
-                setPanelIndex(activePanel + 1);
+                navigate(activePanel + 1);
               }}>Next</button> : primary && (
               <button type="submit" disabled={primary.disabled}>
                 {primary.label}

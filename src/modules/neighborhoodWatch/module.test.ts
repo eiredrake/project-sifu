@@ -184,26 +184,30 @@ test('creates one default name and keeps the draft when the name is rejected', (
     const formEvent = opened.events.find((event) => event.type === 'formRequested');
     expect(formEvent?.form).toMatchObject({
       title: 'Neighborhood Watch - Character Generation',
+      header: { titleField: 'name', counterField: 'points' },
       panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
           ['strength', 'dexterity', 'reaction'],
         ] },
         { title: 'Skills', rows: expect.arrayContaining([['skill:notice']]) },
-        { title: 'Boons and Banes', rows: [['boons', 'banes']] },
+        { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
         { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
       ],
       fields: [
-        { id: 'points', label: 'Customization Points', value: 10 },
+        { id: 'points', label: 'Points Left', value: 50 },
         { id: 'name', value: 'Alex Reed' },
         ...formEvent!.form.fields.slice(2),
       ],
     });
     expect(formEvent?.form.fields).toEqual(expect.arrayContaining([
       ...['strength', 'dexterity', 'reaction', 'avoid', 'toughness', 'sanity-save'].map((id) =>
-        expect.objectContaining({ id, value: 1 })),
-      expect.objectContaining({ id: 'skill:notice', value: 0 }),
+        expect.objectContaining({ id, value: 1, rating: expect.objectContaining({ commit: 'immediate' }) })),
+      expect.objectContaining({ id: 'health', value: 10,
+        rating: expect.objectContaining({ commit: 'immediate' }) }),
+      expect.objectContaining({ id: 'skill:notice', value: 0,
+        rating: expect.objectContaining({ appearance: 'pips', commit: 'immediate' }) }),
     ]));
     expect(() => submitForm(opened.state, 'create-character', { name: '   ' }, neighborhoodWatchModule))
       .toThrow('Enter a character name.');
@@ -215,7 +219,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     }, neighborhoodWatchModule);
     expect(created.state.moduleState).toMatchObject({
       isCharacterCreated: true,
-      character: { name: 'Riley Chen', fields: { health: 10, power: 10, sanity: 10, unspentPoints: 10 } },
+      character: { name: 'Riley Chen', fields: { health: 10, power: 10, sanity: 10, unspentPoints: 50 } },
     });
     expect(created.events).toContainEqual(expect.objectContaining({
       type: 'rollOffered', actionId: 'random-start',

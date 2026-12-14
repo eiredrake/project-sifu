@@ -1,3 +1,4 @@
+import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
 import { changeRating, customizationRatings, ratingActionPrefix } from './customization';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
@@ -84,24 +85,31 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
       id: isRename ? 'rename-character' : 'create-character',
       title: isRename ? 'Rename Character' : 'Neighborhood Watch - Character Generation',
       submitLabel: isRename ? 'Save name' : 'Create Character',
-      ...(isRename ? {} : { panels: [
+      ...(isRename ? {} : { header: { titleField: 'name', counterField: 'points' }, panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
           ['strength', 'dexterity', 'reaction'],
         ] },
-        { title: 'Skills', rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
-        { title: 'Boons and Banes', rows: [['boons', 'banes']] },
+        { title: 'Skills', layout: 'rating-list' as const, rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
+        { title: 'Boons and Banes', layout: 'split' as const, rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
         { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
       ] }),
       fields: [
-        ...(isRename ? [] : [{ id: 'points', label: 'Customization Points',
+        ...(isRename ? [] : [{ id: 'points', label: 'Points Left',
           kind: 'display' as const, value: session.character.fields.unspentPoints }]),
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
         ...(isRename ? [] : [
-          ...characterDetails(session).filter(({ id }) => !['points', 'conditions', 'skills'].includes(id))
-            .map((field) => ({ ...field, kind: 'display' as const,
-              rating: ratings.find(({ id }) => id === field.id)?.rating })),
+          ...characterDetails(session).filter(({ id }) =>
+            !['points', 'conditions', 'skills', 'boons', 'banes'].includes(id))
+            .map((field) => {
+              const { id, label } = field;
+              return id === 'health' || id === 'power' || id === 'sanity'
+                ? poolField(session.character.fields, id, label + ' Maximum')
+                : { ...field, kind: 'display' as const, rating: ratings.find((rating) => rating.id === id)?.rating };
+            }),
+          { id: 'boons', label: 'Boons', kind: 'display' as const, value: 'None' },
+          { id: 'banes', label: 'Banes', kind: 'display' as const, value: 'None' },
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
           { id: 'icon', label: 'Icon', kind: 'display' as const,
             value: session.character.icon || 'None' },
@@ -626,10 +634,12 @@ export const neighborhoodWatchModule: GameModule = {
         throw new Error('Finish the fight before exploring.');
       }
     }
-    if (request.type === 'actionSelected' && request.actionId.startsWith(ratingActionPrefix)) {
+    if (request.type === 'actionSelected' && (request.actionId.startsWith(ratingActionPrefix) ||
+        request.actionId.startsWith(creationActionPrefix))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) throw new Error('Open a character before changing ratings.');
-      const updated = changeRating(session, request.actionId);
+      const updated = request.actionId.startsWith(creationActionPrefix)
+        ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
       return [{ type: 'replaceModuleState', moduleState: updated },
         ...(!updated.isCharacterCreated ? [characterForm(updated, false)] : [])];
     }
@@ -817,7 +827,8 @@ export const neighborhoodWatchModule: GameModule = {
       return [
         {
           type: 'replaceModuleState',
-          moduleState: { ...session, isCharacterCreated: true, character: { ...session.character, name } },
+          moduleState: { ...session, isCharacterCreated: true, character: { ...session.character, name,
+            fields: isCreating ? finalizePools(session.character.fields) : session.character.fields } },
         },
         ...(isCreating ? startingPicker() : []),
       ];

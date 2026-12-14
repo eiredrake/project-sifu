@@ -1,3 +1,4 @@
+import type { CharacterImageTarget } from '../engine/characterImages';
 import { useEffect, useState } from 'react';
 import { starterPackages } from 'virtual:sifu-starter-packages';
 import type { EngineResult } from '../engine/applyModuleRequests';
@@ -235,17 +236,37 @@ export function useModuleLibrary() {
     });
   }
 
-  /** Commits an image gallery through the module's character API. */
-  async function saveCharacterGallery(game: SavedGame, gallery: readonly string[]): Promise<boolean> {
+  /** Commits one image edit against the latest saved character. */
+  async function saveCharacterImage(game: SavedGame, target: CharacterImageTarget, source?: string): Promise<boolean> {
     return run(async () => {
       const { gameModule } = await loadModule(game.moduleId);
-      const update = gameModule.gameViews?.updateCharacterGallery;
-      if (!update) throw new Error('This module does not support character images.');
+      const views = gameModule.gameViews;
       commit((current) => {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
-        const state = update(existing.snapshot.state, gallery);
-        return replaceGame(current, { ...existing, snapshot: { ...existing.snapshot, state } });
+        const state = existing.snapshot.state;
+        const character = views?.character(state);
+        if (!character) throw new Error('That character is no longer available.');
+        let next;
+        if (target.kind === 'gallery') {
+          const gallery = [...(character.gallery ?? [])];
+          if (target.index === undefined) {
+            if (source === undefined) throw new Error('Choose an image first.');
+            gallery.push(source);
+          } else {
+            if (gallery[target.index] !== target.previous || target.previous === undefined) {
+              throw new Error('That gallery entry has changed. Reopen it and try again.');
+            }
+            if (source === undefined) gallery.splice(target.index, 1);
+            else gallery[target.index] = source;
+          }
+          next = views?.updateCharacterGallery?.(state, gallery);
+        } else {
+          if (character[target.kind] !== target.previous) throw new Error('That image has changed.');
+          next = views?.updateCharacterImage?.(state, target.kind, source);
+        }
+        if (!next) throw new Error('This module does not support editing that image.');
+        return replaceGame(current, { ...existing, snapshot: { ...existing.snapshot, state: next } });
       });
     });
   }
@@ -333,7 +354,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt, selectViewAction, setShowMap, openGameMap, mapRequest, saveCharacterGallery, importCharacterFile,
+    submitViewPrompt, selectViewAction, setShowMap, openGameMap, mapRequest, saveCharacterImage, importCharacterFile,
   };
 }
 

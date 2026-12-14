@@ -65,15 +65,11 @@ function playerFighter(session: NeighborhoodWatchState): Fighter {
   const fields = characterFields(character.fields);
   const weapon = inventory.some(({ itemId }) => itemId === 'macaronico') ? macaronico
     : inventory.some(({ itemId }) => itemId === 'kitchen-knife') ? kitchenKnife : fists;
-  const immunity = (['slashing', 'piercing', 'blunt', 'fire'] as const).filter((type) =>
-    fields.boons.some((boon) => (typeof boon === 'string' ? boon : boon.id) === 'immunity:' + type));
-  const vulnerability = (['slashing', 'piercing', 'blunt', 'fire'] as const).filter((type) =>
-    fields.banes.some((bane) => (typeof bane === 'string' ? bane : bane.id) === 'vulnerability:' + type));
   return { name: character.name ?? 'Player', health: fields.health, reaction: fields.reaction,
     dexterity: fields.dexterity, strength: fields.strength, toughness: fields.toughness, weapon,
     skills: Object.fromEntries(fields.skills.flatMap((entry) => typeof entry === 'string'
       ? [] : [[entry.id.toLowerCase(), entry.rating]])),
-    roomToEvade: true, immunity, vulnerability };
+    roomToEvade: true };
 }
 
 /** Applies one valid combat choice or one completed die to the saved combat state. */

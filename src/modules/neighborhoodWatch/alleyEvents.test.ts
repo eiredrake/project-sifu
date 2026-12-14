@@ -26,9 +26,9 @@ function discover(face: number) {
 }
 
 test.each([
-  [1, undefined, 'Health Pool', 9, 10],
+  [1, undefined, 'Health Pool', '9/10', '10/10'],
   [2, 'alley:wade', 'Conditions', 'Diseased', undefined],
-  [8, undefined, 'Sanity Pool', 9, 10],
+  [8, undefined, 'Sanity Pool', '9/10', '10/10'],
 ] as const)('Alley event %i applies its failed save effect once and success leaves it alone',
   (face, choice, label, failed, passed) => {
     const entry = discover(face);

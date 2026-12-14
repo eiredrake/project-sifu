@@ -10,6 +10,9 @@ export type RatingModel = {
   readonly unranked?: number;
   readonly artwork?: Readonly<Partial<Record<number, RatingArtwork>>>;
   readonly actionPrefix?: string;
+  readonly appearance?: 'pips';
+  readonly keyStyle?: 'typewriter';
+  readonly commit?: 'immediate';
   /** Module-authored previews. When provided, a key opens a confirmation before dispatch. */
   readonly choices?: Readonly<Partial<Record<number, {
     readonly description: string;

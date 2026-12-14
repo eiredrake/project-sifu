@@ -24,6 +24,7 @@ export type GameViews = {
     Partial<Omit<CharacterProfile, 'name'>> & { readonly gallery?: readonly string[] }) | null;
   readonly map: (state: GameState) => GameView;
   readonly renameCharacter: (state: GameState, name: string) => GameState;
+  readonly updateCharacterImage?: (state: GameState, slot: 'icon' | 'image', source?: string) => GameState;
   readonly updateCharacterGallery?: (state: GameState, gallery: readonly string[]) => GameState;
   readonly importCharacter?: (state: GameState, data: unknown) => GameState;
   readonly encounter?: (state: GameState) => NPC | Adversary | undefined;

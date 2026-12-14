@@ -166,7 +166,7 @@ export function GameMenus({
                   if (file) void library.importCharacterFile(game, file);
                 }} />
             </label>}
-            {character && views?.updateCharacterGallery && <div className="character-tabs" role="group"
+            {character && (views?.updateCharacterGallery || views?.updateCharacterImage) && <div className="character-tabs" role="group"
               aria-label="Character Sheet tabs">
               <button type="button" aria-pressed={characterTab === 'details'}
                 onClick={() => setCharacterTab('details')}>Details</button>
@@ -174,8 +174,9 @@ export function GameMenus({
                 onClick={() => setCharacterTab('images')}>Images</button>
             </div>}
             {character && characterTab === 'images' && <CharacterGallery
-              images={character.gallery ?? []} disabled={disabled}
-              onSave={(gallery) => library.saveCharacterGallery(game, gallery)} />}
+              icon={character.icon} image={character.image} images={character.gallery ?? []} disabled={disabled}
+              canEditPrimary={Boolean(views?.updateCharacterImage)} canEditGallery={Boolean(views?.updateCharacterGallery)}
+              onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
             {character && characterTab === 'details' && (
               <EntityProfile name={character.name} description={character.description}
                 icon={character.icon} image={character.image} />

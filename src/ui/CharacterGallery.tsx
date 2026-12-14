@@ -1,63 +1,186 @@
-import { useState } from 'react';
-import { isCharacterGallery } from '../engine/characterImages';
+import { faEllipsis } from '@fortawesome/free-solid-svg-icons/faEllipsis';
+import { faImage } from '@fortawesome/free-solid-svg-icons/faImage';
+import { faPlus } from '@fortawesome/free-solid-svg-icons/faPlus';
+import { faUser } from '@fortawesome/free-solid-svg-icons/faUser';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import type { CharacterImageTarget } from '../engine/characterImages';
+import { isImageReference } from '../engine/characterImages';
+import { ImageDialog, ImagePicker, prepareImage } from '../engine/controls/imagePicker/imagePicker';
+import { MenuIcon } from './MenuIcon';
 
-/** Reads an uploaded image as a portable source string. */
-function readImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string'
-      ? resolve(reader.result) : reject(new Error('Could not read the image.'));
-    reader.onerror = () => reject(new Error('Could not read the image.'));
-    reader.readAsDataURL(file);
-  });
+type Slot = {
+  readonly label: string;
+  readonly target: CharacterImageTarget;
+  readonly source?: string;
+  readonly disabled?: boolean;
+  readonly shape: 'icon' | 'portrait' | 'thumb';
+};
+
+type Mode = 'view' | 'options' | 'picker';
+
+/** Displays a portable image or a legacy text icon in its assigned slot. */
+function SlotImage({ slot }: { readonly slot: Slot }): ReactElement {
+  return slot.source && isImageReference(slot.source)
+    ? <img className="character-slot-image" src={slot.source} alt={slot.label} draggable={false} />
+    : slot.source ? <span className="character-slot-glyph" aria-hidden="true">{slot.source}</span>
+      : <MenuIcon definition={slot.shape === 'icon' ? faUser : slot.target.kind === 'gallery' ? faPlus : faImage} />;
 }
 
-/** Lets players add, view and remove images without changing their primary portrait. */
-export function CharacterGallery({ images, disabled, onSave }: {
-  images: readonly string[];
-  disabled: boolean;
-  onSave: (gallery: readonly string[]) => Promise<boolean>;
+/** Opens a slot by click, context menu, or stationary touch hold, while leaving scroll native. */
+function ImageSlot({ slot, open, disabled }: {
+  readonly slot: Slot;
+  readonly open: (slot: Slot, mode: Mode, opener: HTMLButtonElement) => void;
+  readonly disabled: boolean;
+}): ReactElement {
+  const press = useRef<{ timer: number; x: number; y: number } | undefined>(undefined);
+  const suppressClick = useRef(false);
+  const moved = useRef(false);
+
+  /** Cancels a pending hold after moving, releasing or leaving the slot. */
+  function cancelHold(): void {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = undefined;
+  }
+
+  useEffect(() => () => window.clearTimeout(press.current?.timer), []);
+  return <div className={'character-slot character-slot-' + slot.shape}>
+    <button type="button" className="character-slot-face"
+      disabled={slot.disabled || (!slot.source && disabled)}
+      aria-label={slot.source ? 'View ' + slot.label : slot.label === 'Add Image' ? slot.label : 'Choose ' + slot.label}
+      onClick={(event) => {
+        if (event.detail && (suppressClick.current || moved.current)) return;
+        open(slot, slot.source ? 'view' : 'picker', event.currentTarget);
+      }}
+      onContextMenu={(event) => {
+        if (!slot.source) return;
+        event.preventDefault();
+        cancelHold();
+        if (!moved.current && !suppressClick.current) {
+          suppressClick.current = true;
+          open(slot, 'options', event.currentTarget);
+        }
+      }}
+      onPointerDown={(event) => {
+        cancelHold();
+        suppressClick.current = false;
+        moved.current = false;
+        if (!slot.source || event.pointerType === 'mouse' || !event.isPrimary) return;
+        const opener = event.currentTarget;
+        press.current = { x: event.clientX, y: event.clientY, timer: window.setTimeout(() => {
+          suppressClick.current = true;
+          cancelHold();
+          open(slot, 'options', opener);
+        }, 550) };
+      }}
+      onPointerMove={(event) => {
+        if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 9) {
+          moved.current = true;
+          cancelHold();
+        }
+      }}
+      onPointerUp={cancelHold}
+      onPointerCancel={() => { moved.current = true; cancelHold(); }}
+      onPointerLeave={cancelHold}>
+      <SlotImage slot={slot} />
+      {!slot.source && slot.label === 'Add Image' && <span>{slot.label}</span>}
+    </button>
+    {slot.source && <button type="button" className="character-slot-options"
+      aria-label={'Options for ' + slot.label} aria-haspopup="dialog"
+      onClick={(event) => open(slot, 'options', event.currentTarget)}>
+      <MenuIcon definition={faEllipsis} />
+    </button>}
+  </div>;
+}
+
+/** Shows and edits the independent character image slots through the existing save library. */
+export function CharacterGallery({ icon, image, images, disabled, canEditPrimary, canEditGallery, onSave }: {
+  readonly icon?: string;
+  readonly image?: string;
+  readonly images: readonly string[];
+  readonly disabled: boolean;
+  readonly canEditPrimary: boolean;
+  readonly canEditGallery: boolean;
+  readonly onSave: (target: CharacterImageTarget, source?: string) => Promise<boolean>;
 }) {
-  const [viewed, setViewed] = useState<number>();
+  const [active, setActive] = useState<{ slot: Slot; mode: Mode }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const blocked = busy || disabled;
-  return <div className="character-gallery">
-    <label>Add images <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple
-      disabled={blocked} onChange={(event) => {
-        const files = Array.from(event.currentTarget.files ?? []);
-        event.currentTarget.value = '';
-        if (!files.length) return;
-        setError('');
-        if (files.some((file) => file.size > 260_000) || files.length + images.length > 12) {
-          setError('Choose up to 12 images, each no larger than 260 KB.');
-          return;
-        }
-        setBusy(true);
-        void Promise.all(files.map(readImage)).then(async (added) => {
-          const next = [...images, ...added];
-          if (!isCharacterGallery(next)) throw new Error('Use PNG, JPEG, WebP or GIF within the gallery size limit.');
-          await onSave(next);
-        }).catch((reason: unknown) => {
-          setError(reason instanceof Error ? reason.message : 'Could not add images.');
-        }).finally(() => setBusy(false));
-      }} /></label>
-    {error && <p role="alert">{error}</p>}
-    {!images.length && <p>No gallery images.</p>}
-    {viewed !== undefined && images[viewed] && <figure>
-      <img src={images[viewed]} alt={`Gallery image ${viewed + 1}`} />
-      <button type="button" onClick={() => setViewed(undefined)}>Close image</button>
-    </figure>}
-    <ul>{images.map((image, index) => <li key={index}>
-      <button type="button" aria-label={`View image ${index + 1}`} onClick={() => setViewed(index)}>
-        <img src={image} alt="" />
-      </button>
-      <button type="button" disabled={blocked} aria-label={`Remove image ${index + 1}`} onClick={() => {
-        setBusy(true);
-        void onSave(images.filter((_, position) => position !== index)).then((ok) => {
-          if (ok) setViewed(undefined);
-        }).finally(() => setBusy(false));
-      }}>Remove</button>
-    </li>)}</ul>
+  const focusReturn = useRef<HTMLButtonElement | null>(null);
+
+  /** Opens the requested slot and remembers where to return keyboard focus. */
+  function open(slot: Slot, mode: Mode, opener: HTMLButtonElement): void {
+    focusReturn.current = opener;
+    setError('');
+    setActive({ slot, mode });
+  }
+
+  /** Closes the overlay and restores focus if the opening button still exists. */
+  function close(): void {
+    setActive(undefined);
+    const opener = focusReturn.current;
+    queueMicrotask(() => {
+      if (opener?.isConnected) opener.focus();
+    });
+  }
+
+  /** Commits one slot mutation, leaving the current image intact when storage rejects it. */
+  async function save(slot: Slot, source?: string): Promise<void> {
+    if (!await onSave(slot.target, source)) throw new Error('Could not save the image change.');
+    close();
+  }
+
+  const iconSlot: Slot = { label: 'Icon', shape: 'icon', source: icon,
+    target: { kind: 'icon', previous: icon }, disabled: !icon && !canEditPrimary };
+  const portraitSlot: Slot = { label: 'Portrait', shape: 'portrait', source: image,
+    target: { kind: 'image', previous: image }, disabled: !image && !canEditPrimary };
+  const addSlot: Slot = { label: 'Add Image', shape: 'thumb',
+    target: { kind: 'gallery' }, disabled: !canEditGallery || images.length >= 12 };
+  const slot = active?.slot;
+  const canEdit = slot?.target.kind === 'gallery' ? canEditGallery : canEditPrimary;
+
+  return <div className="character-images">
+    <div className="character-primary-images">
+      <section><h3>Icon</h3><ImageSlot slot={iconSlot} open={open} disabled={disabled} /></section>
+      <section><h3>Portrait</h3><ImageSlot slot={portraitSlot} open={open} disabled={disabled} /></section>
+    </div>
+    <section className="character-other-images">
+      <h3>Other Images</h3>
+      <div className="character-image-strip" role="region" aria-label="Other Images gallery" tabIndex={0}>
+        {images.map((source, index) => <ImageSlot key={index}
+          slot={{ label: 'Gallery image ' + (index + 1), shape: 'thumb', source,
+            target: { kind: 'gallery', index, previous: source } }}
+          open={open} disabled={disabled} />)}
+        <ImageSlot slot={addSlot} open={open} disabled={disabled} />
+      </div>
+    </section>
+    {active && slot && <ImageDialog busy={busy} onClose={close}
+      title={active.mode === 'picker' && slot.source ? 'Replace ' + slot.label : slot.label}>
+      {active.mode === 'view' && (slot.source && isImageReference(slot.source)
+        ? <img className="image-dialog-preview" src={slot.source} alt={slot.label} />
+        : <SlotImage slot={slot} />)}
+      {active.mode === 'options' && <div className="image-picker">
+        <button type="button" onClick={() => setActive({ slot, mode: 'view' })}>View</button>
+        <button type="button" disabled={busy || disabled || !canEdit}
+          onClick={() => setActive({ slot, mode: 'picker' })}>Replace</button>
+        <button type="button" disabled={busy || disabled || !canEdit} onClick={async () => {
+          setError('');
+          setBusy(true);
+          try {
+            await save(slot);
+          } catch (reason) {
+            setError(reason instanceof Error ? reason.message : 'Could not change the image.');
+          } finally {
+            setBusy(false);
+          }
+        }}>{slot.target.kind === 'gallery' ? 'Delete' : 'Clear'}</button>
+        {error && <span role="alert">{error}</span>}
+      </div>}
+      {active.mode === 'picker' && <ImagePicker disabled={disabled || !canEdit} onBusy={setBusy}
+        onSelected={async (file) => {
+          const source = slot.shape === 'icon' ? await prepareImage(file, 256, 256)
+            : await prepareImage(file, 600, 800);
+          await save(slot, source);
+        }} />}
+    </ImageDialog>}
   </div>;
 }

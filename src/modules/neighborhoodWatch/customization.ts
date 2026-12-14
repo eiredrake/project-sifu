@@ -1,5 +1,4 @@
 import type { RatingModel } from '../../engine/controls/rating/ratingModel';
-import { ratingArtwork } from './ratingArtwork';
 import { characterFields, type NeighborhoodWatchState } from './state';
 
 const stats = [
@@ -38,6 +37,19 @@ function price(from: number, to: number): number {
   return total(to) - total(from);
 }
 
+/** Describes a signed customization cost and the resulting shared balance. */
+export function pointPreview(points: number, cost: number): string {
+  const label = cost > 0 ? 'Cost: ' + cost + ' points.' : 'Refund: ' + -cost + ' points.';
+  return label + (points < cost ? ' Not enough customization points.'
+    : ' Points remaining after applying: ' + (points - cost) + '.');
+}
+
+/** Applies a signed charge only when the resulting balance is valid. */
+export function spendPoints(points: number, cost: number): number {
+  if (points < cost) throw new RangeError('Not enough customization points.');
+  return points - cost;
+}
+
 /** Legacy drafts may contain free ratings above the current starting baseline. */
 function minimum(session: NeighborhoodWatchState, id: string, value: number): number {
   const floor = session.ratingFloors?.[id];
@@ -50,20 +62,19 @@ export function customizationRatings(session: NeighborhoodWatchState) {
   return ratings(session).map(({ id, label, value, skill, field }) => {
     const floor = minimum(session, id, value);
     const model: RatingModel = {
-      label, value, min: 1, max: 5, artwork: ratingArtwork,
+      label, value, min: 1, max: 5, keyStyle: 'typewriter',
       ...(skill || value === 0 ? { unranked: 0 } : {}),
       actionPrefix: ratingActionPrefix + id,
+      ...(!session.isCharacterCreated ? { appearance: 'pips', commit: 'immediate' } : {}),
       choices: Object.fromEntries(Array.from({ length: 6 }, (_, target) => {
         const cost = price(value, target);
         const disabled = target === value || target < floor ||
           (session.isCharacterCreated && target < value) ||
           cost > session.character.fields.unspentPoints;
-        const balance = session.character.fields.unspentPoints - cost;
-        const priceLabel = cost > 0 ? 'Cost: ' + cost + ' points.' : 'Refund: ' + -cost + ' points.';
+        const points = session.character.fields.unspentPoints;
         const description = cost === 0 ? 'Current rating.'
-          : balance < 0 ? priceLabel + ' Not enough customization points.'
-          : disabled ? 'This rating cannot be lowered to that level.'
-          : priceLabel + ' Points remaining after applying: ' + balance + '.';
+          : disabled && points >= cost ? 'This rating cannot be lowered to that level.'
+          : pointPreview(points, cost);
         return [target, { disabled, description }];
       })),
     };
@@ -86,8 +97,7 @@ export function changeRating(session: NeighborhoodWatchState, actionId: string):
     throw new RangeError('This rating cannot be lowered to that level.');
   }
   const fields = characterFields(session.character.fields);
-  const unspentPoints = fields.unspentPoints - price(entry.value, target);
-  if (unspentPoints < 0) throw new RangeError('Not enough customization points.');
+  const unspentPoints = spendPoints(fields.unspentPoints, price(entry.value, target));
   const previousSkill = fields.skills.find((skill) =>
     typeof skill !== 'string' && skill.id === entry.field);
   const updated = entry.skill ? {

@@ -72,7 +72,7 @@ test('validates and preserves physical stats and character tags in saved games',
   expect(sheet?.fields).toEqual(expect.arrayContaining([
     expect.objectContaining({ label: 'Strength', rating: expect.objectContaining({ value: 2 }) }),
     expect.objectContaining({ label: 'Notice', rating: expect.objectContaining({ value: 0, unranked: 0 }) }),
-    { label: 'Health Pool', value: 10 },
+    { label: 'Health Pool', value: '10/10' },
   ]));
   expect(sheet?.data).toMatchObject({ fields: { strength: 2, dexterity: 5 },
     tags: ['neighborhood-watch:hardened'] });
@@ -123,4 +123,26 @@ test('identifies the setup step from module state, independent of the saved titl
   expect(module.setupStatus?.(named.state)).toBe('Starting location has not been confirmed.');
   const ready = renameGame(makeGame(), 'Unfinished game');
   expect(module.setupStatus?.(ready.snapshot.state)).toBeNull();
+});
+
+test('saved character image changes survive reload and export with independent slots', () => {
+  const game = makeGame();
+  const views = module.gameViews!;
+  const icon = 'data:image/png;base64,AAAA';
+  const image = 'data:image/webp;base64,AAAB';
+  const gallery = ['data:image/gif;base64,AAAC'];
+  const withIcon = views.updateCharacterImage!(game.snapshot.state, 'icon', icon);
+  const portrait = views.updateCharacterImage!(withIcon, 'image', image);
+  const state = views.updateCharacterGallery!(portrait, gallery);
+  expect(() => views.updateCharacterImage!(state, 'icon', 'invalid')).toThrow('Invalid character image');
+  const loaded = restoreSession(JSON.parse(JSON.stringify({ ...game.snapshot, state })), module);
+  expect(views.character(loaded.state)).toMatchObject({ icon, image, gallery });
+  const empty = { ...game, snapshot: startSession(module) };
+  const document = { format: 'sifu.character', version: 1, moduleId: game.moduleId,
+    data: views.character(loaded.state)?.data };
+  const imported = importCharacter(JSON.parse(JSON.stringify(document)), empty, module);
+  expect(views.character(imported.snapshot.state)).toMatchObject({ icon, image, gallery });
+  const cleared = views.character(views.updateCharacterImage!(loaded.state, 'icon'));
+  expect(cleared?.icon).toBeUndefined();
+  expect(cleared).toMatchObject({ image, gallery });
 });

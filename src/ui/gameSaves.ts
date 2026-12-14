@@ -150,6 +150,9 @@ function validEvent(event: unknown): boolean {
     case 'formRequested':
       return isRecord(event.form) && typeof event.form.id === 'string' &&
         typeof event.form.title === 'string' && typeof event.form.submitLabel === 'string' &&
+        (event.form.header === undefined || (isRecord(event.form.header) &&
+          typeof event.form.header.titleField === 'string' &&
+          typeof event.form.header.counterField === 'string')) &&
         (event.form.panels === undefined || (Array.isArray(event.form.panels) &&
           event.form.panels.every((panel: unknown) => isRecord(panel) &&
             typeof panel.title === 'string' && Array.isArray(panel.rows) &&
@@ -159,6 +162,10 @@ function validEvent(event: unknown): boolean {
           isRecord(field) && typeof field.id === 'string' && typeof field.label === 'string' &&
           ((field.kind === 'text' && typeof field.value === 'string') ||
           (field.kind === 'file' && (field.accept === undefined || typeof field.accept === 'string')) ||
+          (field.kind === 'choice' && typeof field.description === 'string' &&
+            typeof field.preview === 'string' && isRecord(field.action) &&
+            typeof field.action.id === 'string' && typeof field.action.label === 'string' &&
+            (field.action.disabled === undefined || typeof field.action.disabled === 'boolean')) ||
           (field.kind === 'display' && (typeof field.value === 'string' ||
             (typeof field.value === 'number' && Number.isFinite(field.value))))));
     case 'actionOffered':

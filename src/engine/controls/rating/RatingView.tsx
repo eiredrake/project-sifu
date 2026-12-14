@@ -8,9 +8,22 @@ type RatingProps = {
   readonly onAction?: (actionId: string) => void;
 };
 
+/** Shows optional artwork over a text fallback and removes failed images. */
+function KeyFace({ artwork, value }: { readonly artwork?: string; readonly value: number }): ReactElement {
+  const [failedArtwork, setFailedArtwork] = useState<string>();
+  return <>
+    <span className="rating-key-text">{value}</span>
+    {artwork && artwork !== failedArtwork &&
+      <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} />}
+  </>;
+}
+
 /** Displays a module-controlled rating and dispatches one action per selected key. */
 export function RatingView({ model, disabled, onAction }: RatingProps): ReactElement {
   const range = ratingRange(model);
+  const usesPips = model.appearance === 'pips';
+  const commitsImmediately = model.commit === 'immediate';
+  const keySize = usesPips ? 32 : 40;
   const track = useRef<HTMLDivElement>(null);
   const [slots, setSlots] = useState(5);
   const [selection, setSelection] = useState<{ value: number; target: number }>();
@@ -18,22 +31,28 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
   const choice = proposal === undefined ? undefined : model.choices?.[proposal];
   const [browse, setBrowse] = useState<{ value: number; index: number }>();
   const center = browse?.value === model.value ? browse.index : range.index;
-  const window = ratingWindow(range.count, center, slots);
+  const hasUnrankedKey = Boolean(model.actionPrefix && onAction) && model.unranked !== undefined;
+  const rankedSlots = slots - Number(hasUnrankedKey);
+  const window = ratingWindow(range.count, center, rankedSlots);
   const visibleCenter = Math.ceil((window.start + window.end) / 2);
-  const isCompact = range.count > slots;
+  const isCompact = range.count > rankedSlots;
   const isInteractive = Boolean(model.actionPrefix && onAction);
   const isUnranked = model.value === model.unranked;
 
   useLayoutEffect(() => {
     const element = track.current;
     if (!element) return;
-    /** Measures the number of 40px keys plus 4px gaps that fit. */
-    const measure = () => setSlots(Math.max(1, Math.floor((element.clientWidth + 4) / 44)));
+    /** Measures the number of keys plus 4px gaps that fit. */
+    const measure = () => {
+      const styles = getComputedStyle(element);
+      const padding = parseFloat(styles.paddingInlineStart) + parseFloat(styles.paddingInlineEnd);
+      setSlots(Math.max(1, Math.floor((element.clientWidth - padding + 4) / (keySize + 4))));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [keySize]);
 
   /** Emits one module action without changing the displayed value locally. */
   function select(value: number): void {
@@ -42,19 +61,28 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
 
   /** Opens a module-provided preview, or selects immediately when no preview is configured. */
   function choose(value: number): void {
-    if (model.choices) setSelection({ value: model.value, target: value });
-    else select(value);
+    if (value === model.value && commitsImmediately) {
+      setSelection(undefined);
+      return;
+    }
+    const option = model.choices?.[value];
+    if (model.choices && (!commitsImmediately || option?.disabled)) {
+      setSelection({ value: model.value, target: value });
+      return;
+    }
+    setSelection(undefined);
+    select(value);
   }
 
-  /** Renders a single indexed key using the module's state-specific artwork when present. */
-  function keyFor(index: number): ReactElement {
-    const value = range.at(index);
-    const current = !isUnranked && index === range.index;
-    const filled = !isUnranked && index <= range.index;
+  /** Renders a numbered key, including the optional unranked selection. */
+  function keyFor(index: number | 'unranked'): ReactElement {
+    const value = index === 'unranked' ? model.unranked! : range.at(index);
+    const current = index === 'unranked' ? isUnranked : !isUnranked && index === range.index;
+    const filled = index !== 'unranked' && !isUnranked && index <= range.index;
     const art = model.artwork?.[value]?.[filled ? 'filled' : 'unfilled'];
     const label = model.label + ': ' + value;
     const classes = 'rating-key' + (filled ? ' rating-filled' : '') + (current ? ' rating-current' : '');
-    const content = art ? <img src={art} alt="" draggable={false} /> : value;
+    const content = <KeyFace key={art ?? ''} artwork={art} value={value} />;
     return isInteractive
       ? <button type="button" key={index} className={classes} aria-label={label}
         aria-pressed={current} disabled={disabled} onClick={() => choose(value)}>{content}</button>
@@ -62,15 +90,14 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
   }
 
   return (
-    <div className="rating" role="group" aria-label={model.label}>
+    <div className={'rating' + (usesPips ? ' rating-pips' : '') +
+      (isCompact ? ' rating-browsing' : '') + (model.keyStyle === 'typewriter' ? ' rating-typewriter' : '')}
+      role="group" aria-label={model.label}>
       <div className="rating-summary">
         <output aria-label={model.label + ' current value'}>{model.value}</output>
-        {isInteractive && model.unranked !== undefined &&
-          <button type="button" disabled={disabled} aria-pressed={isUnranked}
-            aria-label={model.label + ': ' + model.unranked}
-            onClick={() => choose(model.unranked!)}>{model.unranked}</button>}
       </div>
       <div className="rating-track" ref={track}>
+        {hasUnrankedKey && keyFor('unranked')}
         {isCompact && <button className="rating-key" type="button"
           aria-label={'Browse lower ' + model.label + ' values'} disabled={window.start === 0}
           onClick={() => setBrowse({ value: model.value, index: visibleCenter - 1 })}>‹</button>}
@@ -85,13 +112,13 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
       {choice && proposal !== undefined && <div className="rating-proposal" role="group"
         aria-label={model.label + ' proposed change'}>
         <span role="status">{model.label} {model.value} to {proposal}. {choice.description}</span>
-        <div className="rating-proposal-actions">
+        {!commitsImmediately && <div className="rating-proposal-actions">
           <button type="button" disabled={disabled || choice.disabled} onClick={() => {
             setSelection(undefined);
             select(proposal);
           }}>Apply</button>
           <button type="button" onClick={() => setSelection(undefined)}>Cancel</button>
-        </div>
+        </div>}
       </div>}
     </div>
   );

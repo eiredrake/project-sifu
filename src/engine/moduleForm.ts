@@ -17,9 +17,12 @@ export type ModuleFormControls = {
 /** A form authored by the module and rendered by the host. */
 export type ModuleForm = {
   readonly layout?: 'columns';
+  /** Presents a draft title and a numeric counter above tabbed panels. */
+  readonly header?: { readonly titleField: string; readonly counterField: string };
   /** Ordered panels. Fields omitted from panel rows stay visible above every panel. */
   readonly panels?: readonly {
     readonly title: string;
+    readonly layout?: 'rating-list' | 'split';
     readonly rows: readonly (readonly string[])[];
   }[];
   readonly presentation?: 'prompt';
@@ -29,6 +32,8 @@ export type ModuleForm = {
   readonly fields: readonly (
     | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string }
     | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
+    | { readonly id: string; readonly label: string; readonly kind: 'choice';
+        readonly description: string; readonly preview: string; readonly action: ModuleFormAction }
     | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number; readonly rating?: RatingModel }
   )[];
 };

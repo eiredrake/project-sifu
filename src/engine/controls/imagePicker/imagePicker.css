@@ -1,0 +1,42 @@
+.image-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.image-picker :is([role="status"], [role="alert"]) {
+  flex-basis: 100%;
+}
+
+.image-dialog {
+  box-sizing: border-box;
+  max-inline-size: min(52rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: 1rem;
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.image-dialog::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.image-dialog h2 {
+  margin: 0 0 0.75rem;
+}
+
+.image-dialog > button {
+  margin-block-start: 0.75rem;
+}
+
+.image-dialog-preview {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: min(72dvh, calc(100dvh - 9rem));
+  inline-size: auto;
+  block-size: auto;
+  object-fit: contain;
+}

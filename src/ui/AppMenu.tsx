@@ -63,7 +63,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
      * @param event - The keyboard event.
      */
     function closeOnEscape(event: KeyboardEvent): void {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
         event.preventDefault();
         setView(null);
         toggle.current?.focus();

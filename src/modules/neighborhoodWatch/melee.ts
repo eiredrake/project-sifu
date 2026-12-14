@@ -127,9 +127,12 @@ function migrateFighter(fighter: Fighter): Fighter {
 
 /** Upgrades a saved fight's data without changing Health, turns or pending dice. */
 export function migrateFight(fight: Fight): Fight {
-  const player = migrateFighter(fight.fighters.player);
+  const savedPlayer = fight.fighters.player;
+  const migratedPlayer = migrateFighter(savedPlayer);
+  const player = migratedPlayer.immunity || migratedPlayer.resistances || migratedPlayer.vulnerability
+    ? { ...migratedPlayer, immunity: undefined, resistances: undefined, vulnerability: undefined }
+    : migratedPlayer;
   const enemy = migrateFighter(fight.fighters.enemy);
-  validateDamageTraits(player);
   validateDamageTraits(enemy);
   return player === fight.fighters.player && enemy === fight.fighters.enemy ? fight
     : { ...fight, fighters: { player, enemy } };
