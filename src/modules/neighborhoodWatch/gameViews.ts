@@ -1,3 +1,4 @@
+import { carryingCapacity, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
 import { poolMaximum } from './creationOptions';
 import { customizationRatings } from './customization';
@@ -137,6 +138,7 @@ function readState(state: GameState): NeighborhoodWatchState {
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
+      (session.capacityGear !== undefined && !isCapacityGear(session.capacityGear)) ||
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
         typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0) ||
@@ -184,6 +186,8 @@ export function characterDetails(session: NeighborhoodWatchState) {
     const gear = findGear(itemId);
     return `${gear?.name ?? itemId} ×${quantity}`;
   }).join(', ') || 'None';
+  const { used, total, excess } = carryingCapacity(session);
+  const capacity = used + ' / ' + total + ' slots used' + (excess ? ' (' + excess + ' over capacity)' : '');
   return [
     { id: 'health', label: 'Health Pool', value: fields.health },
     { id: 'power', label: 'Power Pool', value: fields.power },
@@ -192,7 +196,7 @@ export function characterDetails(session: NeighborhoodWatchState) {
     { id: 'avoid', label: saveLabels.avoid, value: fields.avoid },
     { id: 'toughness', label: saveLabels.toughness, value: fields.toughness },
     { id: 'sanity-save', label: saveLabels.sanitySave, value: fields.sanitySave },
-    { id: 'inventory', label: 'Inventory', value: inventory },
+    { id: 'inventory', label: 'Inventory', value: capacity + ' · ' + inventory },
     { id: 'skills', label: 'Skills', value: formatTraits(fields.skills) },
     { id: 'boons', label: 'Boons', value: formatPlayerTraits(fields.boons) },
     { id: 'banes', label: 'Banes', value: formatPlayerTraits(fields.banes) },
@@ -227,7 +231,23 @@ export const gameViews: GameViews = {
             ? `${value}/${poolMaximum(fields, id)}` : value,
           rating: ratings.find((entry) => entry.id === id)?.rating }]),
         { label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
-      data: { ...character, inventory: session.inventory },
+      actions: [
+        ...Object.entries(session.capacityGear ?? {}).map(([slot, stack]) => ({
+          id: inventoryActionPrefix + 'remove:' + slot + ':' + stackReference(stack),
+          label: 'Unequip ' + (findGear(stack.itemId)?.name ?? stack.itemId),
+        })),
+        ...session.inventory.flatMap((stack, index) => {
+          const gear = findGear(stack.itemId);
+          const name = gear?.name ?? stack.itemId;
+          const ref = index + ':' + stackReference(stack);
+          return [
+            ...(gear?.capacity ? [{ id: inventoryActionPrefix + 'equip:' + ref, label: 'Equip ' + name }] : []),
+            { id: inventoryActionPrefix + 'discard:' + ref, label: 'Discard ' + name + ' ×' + stack.quantity,
+              confirmation: 'Discard this stack of ' + name + '?' },
+          ];
+        }),
+      ],
+      data: { ...character, inventory: session.inventory, capacityGear: session.capacityGear },
     };
   },
   map(state) {
@@ -291,11 +311,11 @@ export const gameViews: GameViews = {
     const session = readState(state);
     if (session.isCharacterCreated) throw new Error('Choose an empty character slot.');
     if (!isRecord(data)) throw new TypeError('Invalid character data.');
-    const { inventory, ...profile } = data;
+    const { inventory, capacityGear, ...profile } = data;
     const candidate: GameState = { ...state, moduleState: { ...session, isCharacterCreated: true,
       character: { ...profile, id: profile.id === undefined ? 'player' : profile.id,
         description: profile.description === undefined ? '' : profile.description },
-      inventory: inventory === undefined ? session.inventory : inventory } };
+      inventory: inventory === undefined ? session.inventory : inventory, capacityGear } };
     const validated = readState(candidate);
     return { ...candidate, moduleState: { ...validated, character: {
       ...validated.character, fields: characterFields(validated.character.fields),

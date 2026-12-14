@@ -1,3 +1,4 @@
+import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
@@ -643,6 +644,11 @@ const moduleDefinition = {
         throw new Error('Finish the fight before exploring.');
       }
     }
+    if (request.type === 'actionSelected' && request.actionId.startsWith(inventoryActionPrefix)) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session) throw new Error('Open a character before changing inventory.');
+      return [{ type: 'replaceModuleState', moduleState: changeInventory(session, request.actionId) }];
+    }
     if (request.type === 'actionSelected' && (request.actionId.startsWith(ratingActionPrefix) ||
         request.actionId.startsWith(creationActionPrefix))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
@@ -695,7 +701,8 @@ const moduleDefinition = {
       const item = scene && visibleGear(scene).find(({ id }) => id === request.itemId);
       if (!session || !scene || request.state.currentRoomId !== scene.locationId || !item ||
           !['examine', 'pick-up'].includes(request.actionType) ||
-          session.inventory.some(({ instanceId }) => instanceId === item.id)) {
+          session.inventory.some(({ instanceId }) => instanceId === item.id) ||
+          Object.values(session.capacityGear ?? {}).some(({ instanceId }) => instanceId === item.id)) {
         throw new Error('That item action is no longer available.');
       }
       const pickedUp = request.actionType === 'pick-up';
@@ -703,13 +710,15 @@ const moduleDefinition = {
       if (!definition || (pickedUp && !definition.isPortable)) {
         throw new Error('That item action is no longer available.');
       }
+      const inventory = pickedUp ? [...session.inventory,
+        { itemId: item.gearId, instanceId: item.id, quantity: 1 }] : session.inventory;
+      if (pickedUp) requireSpace({ inventory, capacityGear: session.capacityGear });
       const message = pickedUp ? `You pick up the ${definition.name}.` : definition.examination;
       const updatedScene = { ...scene,
         visibleGear: visibleGear(scene).filter(({ id }) => !pickedUp || id !== item.id),
         log: [...sceneHistory(scene), message] };
       const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: updatedScene },
-        inventory: pickedUp ? [...session.inventory,
-          { itemId: item.gearId, instanceId: item.id, quantity: 1 }] : session.inventory };
+        inventory };
       return [{ type: 'replaceModuleState', moduleState: updated },
         ...(request.state.pendingRoll
           ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId), updated.time)] : []

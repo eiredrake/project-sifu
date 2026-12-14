@@ -1,3 +1,4 @@
+import type { CapacitySlot } from './gear';
 import type { Adversary, CharacterInventory, CharacterSheet, NPC } from '../../engine/character.ts';
 import type { LocationType } from './locationTypes';
 import type { GameState } from '../../engine/gameState';
@@ -84,6 +85,8 @@ export type NeighborhoodWatchScene = Taggable & {
 };
 
 /** The player's location, character sheet, and supplies in Neighborhood Watch. */
+export type CarriedStack = CharacterInventory[number] & { readonly instanceId?: string };
+
 export type NeighborhoodWatchState = {
   readonly defaultDefense?: Defense;
   readonly time?: NeighborhoodTime;
@@ -98,7 +101,8 @@ export type NeighborhoodWatchState = {
   /** Amount paid per skill rank in the draft, indexed by rank minus one. */
   readonly skillRankPayments?: Readonly<Record<string, readonly number[]>>;
   readonly ratingFloors?: Readonly<Record<string, number>>;
-  readonly inventory: readonly (CharacterInventory[number] & { readonly instanceId?: string })[];
+  readonly inventory: readonly CarriedStack[];
+  readonly capacityGear?: Readonly<Partial<Record<CapacitySlot, CarriedStack>>>;
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
   readonly scenes?: Readonly<Partial<Record<LocationId, NeighborhoodWatchScene>>>;

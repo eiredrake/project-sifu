@@ -148,6 +148,11 @@ armor, clothing, tools, and vehicles. Weapon stats and tags are also available
 as catalog data. The catalog tables are available for future loot and starting
 kit rules.
 
+The Character Sheet shows used carrying slots. Open **Inventory actions** to
+equip or remove a bag or outer layer, or discard a stack to free space.
+Equipped capacity gear does not occupy a slot. Food and Water each use one
+slot per five rations, and each ammunition type uses one slot.
+
 ## Neighborhood Watch travel supplies
 
 Successful travel uses one Water every five blocks and one Food every ten.

@@ -200,6 +200,17 @@ export function GameMenus({
                     : readOnlyTextbox
                     ? <input aria-label={label} value={value} readOnly /> : value}</dd></div>
                 ))}</dl>}
+                {characterTab === 'details' && character.actions && character.actions.length > 0 &&
+                  <details className="module-list">
+                    <summary>Inventory actions</summary>
+                    {character.actions.map((action) => (
+                      <button key={action.id} type="button" disabled={disabled} onClick={() => {
+                        if (!action.confirmation || window.confirm(action.confirmation)) {
+                          void library.selectViewAction(game, action.id);
+                        }
+                      }}>{action.label}</button>
+                    ))}
+                  </details>}
                 <button type="button" onClick={() => download(`${page}.json`, {
                   format: `sifu.${page}`, version: 1, moduleId, data: character.data,
                 })}>Export Character</button>

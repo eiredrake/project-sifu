@@ -3,6 +3,8 @@ import type { Tag, Taggable } from '../../engine/tags';
 import type { DamageType } from './melee';
 import { neighborhoodTags as tags } from './tags';
 
+export type CapacitySlot = 'bag' | 'outerLayer';
+type ItemSize = 'small' | 'medium' | 'large';
 type Category = 'consumable' | 'equipment' | 'armor' | 'clothing' | 'tool' | 'vehicle' | 'weapon';
 
 export type GearDefinition = Taggable & {
@@ -12,6 +14,9 @@ export type GearDefinition = Taggable & {
   readonly description: string;
   readonly examination: string;
   readonly isPortable: boolean;
+  readonly size?: ItemSize;
+  readonly stackRule?: 'ration' | 'ammunition';
+  readonly capacity?: { readonly slot: CapacitySlot; readonly bonus: number };
   readonly armorBonus?: number;
   readonly clothingNote?: number | null;
   readonly baseDamage?: number;
@@ -22,7 +27,7 @@ export type GearDefinition = Taggable & {
 /** Defines one item, keeping the existing examination and pickup conventions. */
 function item(id: string, name: string, category: Category, description: string,
   data: Partial<Pick<GearDefinition, 'tags' | 'armorBonus' | 'clothingNote' |
-    'baseDamage' | 'damageType' | 'notes'>> = {}): GearDefinition {
+    'baseDamage' | 'damageType' | 'notes' | 'size' | 'stackRule' | 'capacity'>> = {}): GearDefinition {
   return { id, name, category, description, examination: description,
     isPortable: category !== 'vehicle' && id !== 'hand-to-hand', ...data };
 }
@@ -33,7 +38,10 @@ function weapon(id: string, name: string, description: string, baseDamage: numbe
   notes?: string): GearDefinition {
   const weaponTags: Tag[] = [tags.weapon, `neighborhood-watch:${mode}`,
     ...labels.map((label): Tag => `neighborhood-watch:${label}`)];
-  return item(id, name, 'weapon', description, { baseDamage, damageType, tags: weaponTags, notes });
+  const size = ['bow', 'compound-bow', 'crossbow', 'shotgun', 'carbine', 'rifle', 'assault-rifle'].includes(id)
+    ? 'large' : id === 'macaronico' ? 'medium' : labels.includes('large') ? 'large'
+      : labels.includes('medium') ? 'medium' : 'small';
+  return item(id, name, 'weapon', description, { baseDamage, damageType, tags: weaponTags, notes, size });
 }
 
 /** Neighborhood Watch gear definitions, keyed by the stable inventory and scene ID. */
@@ -43,15 +51,23 @@ export const gearTable = {
   'mobile-phone': item('mobile-phone', 'Cellphone', 'equipment', 'A battery powers the handset.', { tags: [tags.communications, tags.battery, tags.electrical] }),
   'bandages': item('bandages', 'bandage roll', 'consumable', 'The wrapper is still sealed.'),
   'work-gloves': item('work-gloves', 'pair of work gloves', 'clothing', 'The palms are reinforced.'),
-  'food': item('food', 'Food', 'consumable', 'The food is still wrapped.'),
-  'water': item('water', 'Water', 'consumable', 'The bottle is sealed.'),
+  'food': item('food', 'Food', 'consumable', 'The food is still wrapped.', { stackRule: 'ration' }),
+  'water': item('water', 'Water', 'consumable', 'The bottle is sealed.', { stackRule: 'ration' }),
   'clothing': item('clothing', 'discarded clothing', 'clothing', 'The clothing is worn but usable.'),
   'weapon': item('weapon', 'discarded weapon', 'weapon', 'It is scratched from use.', { tags: [tags.weapon] }),
   'book': item('book', 'discarded book', 'equipment', 'A few of its pages are creased.'),
-  'adult-backpack': item('adult-backpack', 'empty adult backpack', 'equipment', 'All its pockets are empty.'),
+  'small-bag': item('small-bag', 'Small Bag', 'equipment', 'A compact bag with a shoulder strap.',
+    { capacity: { slot: 'bag', bonus: 2 } }),
+  'adult-backpack': item('adult-backpack', 'Adult Backpack', 'equipment', 'All its pockets are empty.',
+    { size: 'large', capacity: { slot: 'bag', bonus: 10 } }),
   'briefcase': item('briefcase', 'empty briefcase', 'equipment', 'The case is empty.'),
-  'child-backpack': item('child-backpack', 'empty child’s backpack', 'equipment', 'There is nothing inside.'),
-  'ammunition': item('ammunition', 'Ammunition', 'consumable', 'A supply of cartridges.'),
+  'child-backpack': item('child-backpack', 'Child’s Backpack', 'equipment', 'There is nothing inside.',
+    { size: 'medium', capacity: { slot: 'bag', bonus: 5 } }),
+  'ammunition': item('ammunition', 'Ammunition', 'consumable', 'A supply of cartridges.', { stackRule: 'ammunition' }),
+  'pistol-ammunition': item('pistol-ammunition', 'Pistol Ammunition', 'consumable', 'Pistol cartridges.',
+    { stackRule: 'ammunition' }),
+  'rifle-ammunition': item('rifle-ammunition', 'Rifle Ammunition', 'consumable', 'Rifle cartridges.',
+    { stackRule: 'ammunition' }),
   'first-aid-supplies': item('first-aid-supplies', 'First Aid Supplies', 'consumable', 'Dressings and disposable medical supplies.'),
   'medicine': item('medicine', 'Medicine', 'consumable', 'A supply of packaged medication.'),
   'antitoxin': item('antitoxin', 'Antitoxin', 'consumable', 'A sealed dose of antitoxin.'),
@@ -63,10 +79,10 @@ export const gearTable = {
   'two-way-radio': item('two-way-radio', 'Two-Way Radio', 'equipment', 'A handheld radio for two-way communication.', { tags: [tags.communications, tags.battery, tags.electrical] }),
   'binoculars': item('binoculars', 'Binoculars', 'equipment', 'A compact pair of field binoculars.'),
   'street-map': item('street-map', 'Street Map', 'equipment', 'A folded map of the surrounding streets.'),
-  'rope': item('rope', 'Rope', 'equipment', 'A coil of utility rope.'),
+  'rope': item('rope', 'Rope', 'equipment', 'A coil of utility rope.', { size: 'medium' }),
   'gas-mask': item('gas-mask', 'Gas Mask', 'equipment', 'A face mask with a filter housing.'),
   'bedroll': item('bedroll', 'Bedroll', 'equipment', 'A rolled sleeping mat and bedding.'),
-  'first-aid-kit': item('first-aid-kit', 'First Aid Kit', 'equipment', 'A case containing basic first aid equipment.'),
+  'first-aid-kit': item('first-aid-kit', 'First Aid Kit', 'equipment', 'A case containing basic first aid equipment.', { size: 'medium' }),
   'civilian-vest': item('civilian-vest', 'Civilian Vest', 'armor', 'A civilian protective vest.', { armorBonus: 1 }),
   'civilian-helmet': item('civilian-helmet', 'Civilian Helmet', 'armor', 'A civilian protective helmet.', { armorBonus: 1 }),
   'knee-pads': item('knee-pads', 'Knee Pads', 'armor', 'A pair of protective knee pads.', { armorBonus: 1 }),
@@ -77,8 +93,11 @@ export const gearTable = {
   'top': item('top', 'Top', 'clothing', 'An ordinary shirt.', { clothingNote: null }),
   'pants': item('pants', 'Pants', 'clothing', 'A pair of everyday pants.', { clothingNote: 1 }),
   'footwear': item('footwear', 'Footwear', 'clothing', 'A pair of shoes or boots.', { clothingNote: 1 }),
-  'jacket': item('jacket', 'Jacket', 'clothing', 'A general-purpose jacket.', { clothingNote: 1 }),
+  'jacket': item('jacket', 'Jacket', 'clothing', 'A general-purpose jacket.',
+    { clothingNote: 1, size: 'medium', capacity: { slot: 'outerLayer', bonus: 5 } }),
   'raincoat': item('raincoat', 'Raincoat', 'clothing', 'A coat designed to shed rain.', { clothingNote: 1 }),
+  'trench-coat': item('trench-coat', 'Trench Coat', 'clothing', 'A long coat with deep pockets.',
+    { size: 'large', capacity: { slot: 'outerLayer', bonus: 10 } }),
   'heavy-jacket': item('heavy-jacket', 'Heavy Jacket', 'clothing', 'A thick outer jacket.', { clothingNote: 1 }),
   'warm-hat': item('warm-hat', 'Warm Hat', 'clothing', 'An insulated hat.', { clothingNote: 2 }),
   'gloves': item('gloves', 'Gloves', 'clothing', 'A pair of warm gloves.', { clothingNote: 2 }),

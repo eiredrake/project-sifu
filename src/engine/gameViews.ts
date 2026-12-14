@@ -8,6 +8,8 @@ import type { Adversary, CharacterProfile, NPC } from './character';
 export type GameView = {
   readonly fields: readonly { readonly label: string; readonly value: string | number;
     readonly readOnlyTextbox?: boolean; readonly rating?: RatingModel }[];
+  readonly actions?: readonly { readonly id: string; readonly label: string;
+    readonly confirmation?: string }[];
   readonly grid?: {
     readonly columns: number;
     readonly cells: readonly { readonly label: string; readonly description: string;
