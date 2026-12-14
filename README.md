@@ -138,8 +138,14 @@ to a rating's starting value. The saved character sheet allows increases
 within the remaining customization budget. New characters have 50 points.
 During creation, pool maximums cost two points per increase from 10 to 15.
 Pool maximums lock when the character is created. Character creation finishes only when the shared balance reaches zero.
-The player Boons and Banes lists are empty pending their catalog. Damage immunities, resistances, and vulnerabilities are
+The Boons and Banes lists show unavailable traits with their missing mechanics. Damage immunities, resistances, and vulnerabilities are
 adversary traits.
+
+## Neighborhood Watch travel supplies
+
+Successful travel uses one Water every five blocks and one Food every ten.
+Revisits count. Each missing ration costs one Health, and missed rations
+do not carry forward. Uses and shortages appear in the destination Scene Log.
 
 ## Character images and transfers
 

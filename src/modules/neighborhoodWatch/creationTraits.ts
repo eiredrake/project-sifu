@@ -7,6 +7,7 @@ export type CreationTrait = {
   readonly name: string;
   readonly description: string;
   readonly points: number;
+  readonly unavailable?: string;
   readonly kind: 'boons' | 'banes';
 };
 
@@ -31,14 +32,21 @@ function traitId(trait: RatedTrait): string {
   return typeof trait === 'string' ? trait : trait.id;
 }
 
+/** Matches a selected trait in either of the supported save representations. */
+export function hasCreationTrait(session: NeighborhoodWatchState, kind: CreationTrait['kind'],
+  id: string): boolean {
+  return session.character.fields[kind]?.some((item) => traitId(item) === id) ?? false;
+}
+
 /** Builds both lists without applying any trait effects. */
 export function traitLists(session: NeighborhoodWatchState, catalog: readonly CreationTrait[]):
   ModuleForm['fields'] {
   return (['boons', 'banes'] as const).map((kind) => ({
     id: kind, label: kind === 'boons' ? 'Boons' : 'Banes', kind: 'trait-list',
     items: catalog.filter((trait) => trait.kind === kind).map((trait) => {
-      const selected = session.character.fields[kind]?.some((item) => traitId(item) === trait.id) ?? false;
+      const selected = hasCreationTrait(session, kind, trait.id);
       return { id: trait.id, label: trait.name, description: trait.description, selected,
+        unavailable: selected ? undefined : trait.unavailable,
         points: (kind === 'boons' ? 'Cost: ' : 'Award: ') + trait.points + ' points',
         actionId: traitActionPrefix + (selected ? 'remove:' : 'add:') + trait.id };
     }),
@@ -56,6 +64,8 @@ export function changeTrait(session: NeighborhoodWatchState, actionId: string,
   const existing = fields[trait.kind] ?? [];
   const selected = existing.some((item) => traitId(item) === id);
   if (verb !== (selected ? 'remove' : 'add')) throw new Error('That trait choice has already changed.');
+
+  if (!selected && trait.unavailable) throw new RangeError(trait.unavailable);
 
   const isBane = trait.kind === 'banes';
   if (isBane && !selected) {

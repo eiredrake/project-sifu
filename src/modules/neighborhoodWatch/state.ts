@@ -47,6 +47,11 @@ export function characterFields(fields: StartingStats) {
   };
 }
 
+export type SceneLogEntry = string | {
+  readonly text: string;
+  readonly emphasis: 'highlight' | 'warning';
+};
+
 export type NeighborhoodWatchScene = Taggable & {
   readonly locationId: LocationId;
   readonly locationType: LocationType;
@@ -73,7 +78,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly shovelInspected?: boolean;
   readonly visibleGear?: readonly GearInstance[];
   readonly gearMessage?: string;
-  readonly log?: readonly string[];
+  readonly log?: readonly SceneLogEntry[];
   readonly temperatureFahrenheit: number;
   readonly snowDepthInches: number;
 };
@@ -83,6 +88,10 @@ export type NeighborhoodWatchState = {
   readonly defaultDefense?: Defense;
   readonly time?: NeighborhoodTime;
   readonly currentLocationId: LocationId;
+  readonly blocksTraveled?: number;
+  readonly seenWorseDay?: number;
+  /** Arrival messages awaiting the destination's first discovery. */
+  readonly arrivalLog?: readonly SceneLogEntry[];
   readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
@@ -94,7 +103,7 @@ export type NeighborhoodWatchState = {
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
   readonly scenes?: Readonly<Partial<Record<LocationId, NeighborhoodWatchScene>>>;
   readonly locationNames?: Readonly<Partial<Record<LocationId, string>>>;
-  readonly earlierVisits?: Readonly<Partial<Record<LocationId, readonly (readonly string[])[]>>>;
+  readonly earlierVisits?: Readonly<Partial<Record<LocationId, readonly (readonly SceneLogEntry[])[]>>>;
   readonly exits?: Readonly<Record<string, TravelObstruction | null>>;
 };
 

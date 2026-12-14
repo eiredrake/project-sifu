@@ -988,3 +988,19 @@ main:has([data-dice-visible="true"]) #dice-tray {
 @keyframes trait-selection {
   50% { box-shadow: 0 0 0.6rem var(--accent), inset 0 0 0 1px var(--accent); }
 }
+
+.scene-log-highlight,
+.scene-log-warning {
+  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: 0.5rem;
+  font-weight: 600;
+}
+
+.scene-log-warning {
+  border-inline-start-style: double;
+}
+
+.module-trait-toggle[data-unavailable="true"] {
+  color: var(--muted);
+  cursor: default;
+}

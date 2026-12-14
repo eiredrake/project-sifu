@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
-import { createNeighborhoodWatchModule, neighborhoodWatchModule } from './module';
+import { createNeighborhoodWatchModule } from './module';
 import type { CreationTrait } from './creationTraits';
 import { withCreationPoints } from './creationTestFixtures';
 
@@ -38,8 +38,8 @@ test('fixture traits charge and refund fixed values, reject duplicates, and cap 
   });
 });
 
-test('the shipped player lists are empty and only a zero balance can finalize', () => {
-  const module = neighborhoodWatchModule;
+test('an empty fixture catalog stays empty and only a zero balance can finalize', () => {
+  const module = createNeighborhoodWatchModule();
   const initial = startSession(module);
   const form = initial.events.find((event) => event.type === 'formRequested')?.form;
   expect(form?.fields).toEqual(expect.arrayContaining([

@@ -1,3 +1,7 @@
+import { traitCatalog } from './traitCatalog';
+import { traitCheckBonus } from './traitChecks';
+import { travelTo } from './survival';
+import type { SceneLogEntry } from './state';
 import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
   validateCreationTraits, type CreationTrait } from './creationTraits';
 import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
@@ -14,7 +18,7 @@ import type { ModulePreferences } from '../../engine/modulePreferences';
 import { gearTable, type GearInstance } from './gear';
 import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
-import { advanceTime, changeWeather, startTime, type NeighborhoodTime } from './weather';
+import { changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
 import { inMelee, meleeControls, meleeStep, migrateSavedMelee } from './meleeFlow';
 
@@ -165,23 +169,25 @@ function selectStart(
 const carWarning = 'A car skids sideways toward you.';
 
 /** Returns the scene history, with a fallback for saves predating the log. */
-function sceneHistory(scene: NeighborhoodWatchScene): readonly string[] {
+function sceneHistory(scene: NeighborhoodWatchScene): readonly SceneLogEntry[] {
   return scene.log ?? [carWarning, scene.dodgeOutcome, scene.gearMessage].filter(
     (message): message is string => Boolean(message),
   );
 }
 
 /** Sends a module message to the Scene Log. */
-function logText(text: string, display: 'replace' | 'append' = 'append', logDivider = false): ModuleRequest {
-  return { type: 'showText', target: 'sceneLog', format: 'plain', display, text, logDivider };
+function logText(entry: SceneLogEntry, display: 'replace' | 'append' = 'append',
+  logDivider = false): ModuleRequest {
+  const content = typeof entry === 'string' ? { text: entry } : entry;
+  return { type: 'showText', target: 'sceneLog', format: 'plain', display, logDivider, ...content };
 }
 
 /** Restores the saved log for this scene, replacing the previous location's log. */
 function showSceneLog(
-  scene?: NeighborhoodWatchScene, earlier: readonly (readonly string[])[] = [],
+  scene?: NeighborhoodWatchScene, earlier: readonly (readonly SceneLogEntry[])[] = [],
+  arrival: readonly SceneLogEntry[] = [],
 ): readonly ModuleRequest[] {
-  if (!scene && !earlier.length) return [logText('Visit 1', 'replace', true)];
-  return [...earlier, scene ? sceneHistory(scene) : []].flatMap((messages, index) => [
+  return [...earlier, scene ? sceneHistory(scene) : arrival].flatMap((messages, index) => [
     logText(`Visit ${index + 1}`, index === 0 ? 'replace' : 'append', true),
     ...messages.map((message) => logText(message)),
   ]);
@@ -238,12 +244,12 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   const scene = session.scenes?.[location];
   if (inMelee(scene)) return [
     ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session.time)] : []),
-    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location]) : []),
+    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...meleeControls(session, scene),
   ];
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
-    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location]) : []),
+    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
     ...meleeControls(session, scene),
@@ -337,9 +343,7 @@ function finishRoad(session: NeighborhoodWatchState, scene: NeighborhoodWatchSce
   const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
     ...scene, log: [...sceneHistory(scene), message],
   } } };
-  if (destination) return [{ type: 'replaceModuleState', moduleState: {
-    ...updated, currentLocationId: destination, time: advanceTime(updated.time ?? startTime(() => 0)),
-  } }, { type: 'enterRoom', roomId: destination }];
+  if (destination) return travelTo(updated, destination);
   return [{ type: 'replaceModuleState', moduleState: updated },
     ...locationRequests(updated, false), logText(message)];
 }
@@ -372,7 +376,8 @@ function handleRoad(session: NeighborhoodWatchState, actionId: string, face?: nu
   const id = choice as RoadCheckId;
   const fields = characterFields(session.character.fields);
   const dice = face === undefined ? [] : [...(event.dice ?? []), face];
-  const result = face === undefined ? null : resolveCheck(dice, fields, roadChecks[id]);
+  const result = face === undefined ? null : resolveCheck(dice, fields, roadChecks[id],
+    traitCheckBonus(session, roadChecks[id], id === 'wade' ? 'dirty-water' : undefined));
   if (!result) return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
     ...session.scenes, [scene.locationId]: { ...scene, roadEvent: { ...event, choice, dice } },
   } } }, roadRoll(id, face !== undefined)];
@@ -520,7 +525,10 @@ function handleAlley(
   const checkId = choice as AlleyCheckId;
   const fields = characterFields(session.character.fields);
   const dice = [...(event.dice ?? []), face];
-  const result = resolveCheck(dice, fields, alleyChecks[checkId]);
+  const context = checkId === 'wade' ? 'dirty-water' : checkId === 'sanity' && event.id === 'wrong-shadow'
+    ? 'supernatural' : undefined;
+  const traitBonus = traitCheckBonus(session, alleyChecks[checkId], context);
+  const result = resolveCheck(dice, fields, alleyChecks[checkId], traitBonus);
   if (!result) return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
     ...session.scenes, [scene.locationId]: { ...scene, alleyEvent: { ...event, choice, dice } },
   } } }, alleyRoll(checkId, true)];
@@ -549,13 +557,14 @@ function handleAlley(
       const [saved] = finishAlley(cleared, scene, resolved, 'You get past the smoke. The route is usable.');
       if (saved.type !== 'replaceModuleState') return [];
       const updated = saved.moduleState as NeighborhoodWatchState;
-      return [{ ...saved, moduleState: { ...updated, currentLocationId: event.target,
-        time: advanceTime(updated.time ?? startTime(() => 0)) } },
-      { type: 'enterRoom', roomId: event.target }];
+      return travelTo(updated, event.target);
     }
-    case 'sanity': return finishAlley(success ? session : saveFields({
-      ...fields, sanity: Math.max(0, fields.sanity - 1),
-    }), scene, resolved, success ? 'You steady yourself as the shadow fades.' : 'The wrong shadow rattles you. Lose 1 Sanity.');
+    case 'sanity': {
+      const updated = success ? session : saveFields({ ...fields, sanity: Math.max(0, fields.sanity - 1) });
+      const witnessed = context === 'supernatural' && traitBonus
+        ? { ...updated, seenWorseDay: session.time?.day ?? 1 } : updated;
+      return finishAlley(witnessed, scene, resolved, success ? 'You steady yourself as the shadow fades.' : 'The wrong shadow rattles you. Lose 1 Sanity.');
+    }
   }
 }
 
@@ -772,7 +781,7 @@ const moduleDefinition = {
           if (request.actionId === 'begin' && selectedStartId) {
             return [
               { type: 'replaceModuleState', moduleState: {
-                ...session, selectedStartId: undefined, currentLocationId: selectedStartId,
+                ...session, selectedStartId: undefined, currentLocationId: selectedStartId, blocksTraveled: 0,
                 time: session.time ?? startTime(),
               } },
               { type: 'requestMap', map: null },
@@ -806,11 +815,7 @@ const moduleDefinition = {
             const updated = { ...session, exits: { ...session.exits, [key]: generated } };
             return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
           }
-          return [
-            { type: 'replaceModuleState', moduleState: { ...session, currentLocationId: target,
-              time: advanceTime(session.time ?? startTime(() => 0)) } },
-            { type: 'enterRoom', roomId: target },
-          ];
+          return travelTo(session, target);
         }
         return request.actionId === renameAction.actionId && request.state.currentRoomId !== null
           ? [characterForm(session, true)] : [];
@@ -853,7 +858,12 @@ const moduleDefinition = {
         scenes: { ...nextSession.scenes, [locationId]: scene } };
       const named = { ...discovered, locationNames: { ...discovered.locationNames,
         [locationId]: locationName(discovered, locationId) } };
-      const updated = locationType === 'Road' ? prepareRoad(named, scene) : prepareAlley(named, scene);
+      const prepared = locationType === 'Road' ? prepareRoad(named, scene) : prepareAlley(named, scene);
+      const preparedScene = prepared.scenes?.[locationId];
+      const updated = session.arrivalLog?.length && preparedScene
+        ? { ...prepared, arrivalLog: undefined, scenes: { ...prepared.scenes,
+          [locationId]: { ...preparedScene, log: [...session.arrivalLog, ...sceneHistory(preparedScene)] } } }
+        : { ...prepared, arrivalLog: undefined };
       return [
         { type: 'replaceModuleState', moduleState: updated },
         {
@@ -927,7 +937,8 @@ const moduleDefinition = {
           earlierVisits: { ...session.earlierVisits, [id]: [
             ...(session.earlierVisits?.[id] ?? []), scene ? sceneHistory(scene) : [],
           ] },
-          ...(scene ? { scenes: { ...session.scenes, [id]: { ...scene, log: [] } } } : {}),
+          ...(scene ? { arrivalLog: undefined, scenes: { ...session.scenes,
+            [id]: { ...scene, log: session.arrivalLog ?? [] } } } : {}),
         };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
       }
@@ -961,7 +972,8 @@ const moduleDefinition = {
       if (!Object.hasOwn(exits, key)) exits[key] = null;
     }
     return [{ type: 'replaceModuleState', moduleState: { ...neighborhoodState, exits } },
-      logText('', 'replace'), {
+      ...(neighborhoodState.arrivalLog?.length ? showSceneLog(undefined, [], neighborhoodState.arrivalLog)
+        : [logText('', 'replace')]), {
       type: 'requestRoll',
       mode: 'required',
       actionId: 'discover-location',
@@ -977,5 +989,5 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
   return { ...moduleDefinition, handleRequest: (request) => moduleDefinition.handleRequest(request, catalog) };
 }
 
-export const neighborhoodWatchModule = createNeighborhoodWatchModule();
+export const neighborhoodWatchModule = createNeighborhoodWatchModule(traitCatalog);
 export default neighborhoodWatchModule;

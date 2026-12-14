@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ModuleTraitChoice } from '../engine/moduleForm';
 import { ImageDialog } from '../engine/controls/imagePicker/imagePicker';
 
-/** Toggles a trait, with separate pointer and keyboard paths to inspect its description. */
+/** Opens trait details and the selection action from a compact list row. */
 export function TraitChoice({ item, onAction }: {
   readonly item: ModuleTraitChoice;
   readonly onAction: (id: string) => void;
@@ -11,6 +11,13 @@ export function TraitChoice({ item, onAction }: {
   const opener = useRef<HTMLButtonElement | null>(null);
   const press = useRef<{ timer: number; x: number; y: number } | undefined>(undefined);
   const suppressClick = useRef(false);
+  const pointValue = item.points.match(/\d+/)?.[0] ?? item.points;
+
+  /** Returns focus to the list row after dismissing the popup. */
+  function close(): void {
+    setDetails(false);
+    queueMicrotask(() => opener.current?.focus());
+  }
 
   /** Cancels a pending long press when the pointer moves or releases. */
   function cancel(): void {
@@ -22,8 +29,11 @@ export function TraitChoice({ item, onAction }: {
 
   return <li className="module-trait">
     <button type="button" className="module-trait-toggle" aria-pressed={item.selected}
+      aria-haspopup="dialog" data-unavailable={Boolean(item.unavailable)} title={item.description}
       onClick={(event) => {
-        if (!event.detail || !suppressClick.current) onAction(item.actionId);
+        if (event.detail && suppressClick.current) return;
+        opener.current = event.currentTarget;
+        setDetails(true);
       }}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -51,16 +61,15 @@ export function TraitChoice({ item, onAction }: {
         }
       }}
       onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}>
-      <strong>{item.label}</strong><span>{item.points}</span>
+      {item.label} ({pointValue})
     </button>
-    <button type="button" aria-label={'Details for ' + item.label} aria-haspopup="dialog"
-      onClick={(event) => {
-        opener.current = event.currentTarget;
-        setDetails(true);
-      }}>Details</button>
-    {details && <ImageDialog title={item.label} lightDismiss onClose={() => {
-      setDetails(false);
-      queueMicrotask(() => opener.current?.focus());
-    }}><p>{item.description}</p></ImageDialog>}
+    {details && <ImageDialog title={item.label} lightDismiss onClose={close}>
+      <p>{item.description}</p>
+      <p>{item.points}</p>
+      {item.unavailable ? <p>{item.unavailable}</p> : <button type="button" onClick={() => {
+        close();
+        onAction(item.actionId);
+      }}>{item.selected ? 'Remove' : 'Select'}</button>}
+    </ImageDialog>}
   </li>;
 }

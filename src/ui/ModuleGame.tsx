@@ -347,11 +347,11 @@ export function ModuleGame({
         {sceneLog.length > 0 && <h2>Scene Log</h2>}
         <div className="scene-log-viewport" ref={logViewport} tabIndex={0}
           aria-label="Scene Log history">
-          {sceneLog.slice(0, Math.max(0, latestDivider)).map(({ text, logDivider }, index) =>
-            <p className={logDivider ? 'scene-visit-divider' : 'module-text'} key={index}>{text}</p>)}
+          {sceneLog.slice(0, Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
+            <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}>{text}</p>)}
           <div className="scene-current-visit">
-            {sceneLog.slice(Math.max(0, latestDivider)).map(({ text, logDivider }, index) =>
-              <p className={logDivider ? 'scene-visit-divider' : 'module-text'} key={index}>{text}</p>)}
+            {sceneLog.slice(Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
+              <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}>{text}</p>)}
           </div>
         </div>
       </section>

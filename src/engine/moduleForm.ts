@@ -15,6 +15,7 @@ export type ModuleTraitChoice = {
   readonly description: string;
   readonly points: string;
   readonly selected: boolean;
+  readonly unavailable?: string;
   readonly actionId: string;
 };
 

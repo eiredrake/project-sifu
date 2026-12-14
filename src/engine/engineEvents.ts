@@ -38,6 +38,7 @@ export type EngineEvent =
       readonly text: string;
       readonly actionableItems?: readonly ActionableItem[];
       readonly logDivider?: boolean;
+      readonly emphasis?: 'highlight' | 'warning';
       readonly format: 'plain' | 'markdown';
       readonly display: 'append' | 'replace';
     }

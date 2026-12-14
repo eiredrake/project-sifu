@@ -1,0 +1,94 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { submitRoll } from '../../engine/submitRoll';
+import { withCreationPoints } from './creationTestFixtures';
+import { neighborhoodWatchModule as module } from './module';
+import type { NeighborhoodWatchState } from './state';
+import type { EngineResult } from '../../engine/applyModuleRequests';
+
+afterEach(() => vi.restoreAllMocks());
+
+/** Creates a quiet starting room without any travel counted. */
+function start(): EngineResult {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const initial = startSession(module);
+  const created = submitForm(withCreationPoints(initial.state), 'create-character', { name: 'Barry' }, module);
+  const selected = selectAction(created.state, 'AA', module);
+  const entered = selectAction(selected.state, 'begin', module);
+  expect(entered.state.moduleState).toMatchObject({ blocksTraveled: 0 });
+  return submitRoll(entered.state, [4], module);
+}
+
+/** Returns persisted module state for assertions and fixture edits. */
+function stateOf(snapshot: EngineResult): NeighborhoodWatchState {
+  return snapshot.state.moduleState as NeighborhoodWatchState;
+}
+
+test.each([true, false])('block five handles water on first discovery and reload (water: %s)', (hasWater) => {
+  const initial = start();
+  const state = stateOf(initial);
+  const inventory = state.inventory.filter(({ itemId }) => itemId !== 'water' || hasWater);
+  const arrived = selectAction({ ...initial.state, moduleState: {
+    ...state, inventory, blocksTraveled: 4,
+  } }, 'travel:BA', module);
+  const emphasis = hasWater ? 'highlight' : 'warning';
+  expect(arrived.events).toContainEqual(expect.objectContaining({ type: 'textOutput', target: 'sceneLog', emphasis }));
+  expect(stateOf(arrived)).toMatchObject({
+    blocksTraveled: 5, inventory: [{ itemId: 'food', quantity: 1 }],
+    character: { fields: { health: hasWater ? 10 : 9 } },
+  });
+  const reloaded = restoreSession(JSON.parse(JSON.stringify(arrived)), module);
+  expect(reloaded).toEqual(arrived);
+  const discovered = submitRoll(reloaded.state, [4], module);
+  expect(stateOf(discovered).scenes?.BA?.log).toContainEqual(expect.objectContaining({ emphasis }));
+  expect(stateOf(discovered).blocksTraveled).toBe(5);
+});
+
+test.each([[true, true], [false, true], [true, false], [false, false]])(
+  'block ten handles water %s and food %s independently during a revisit', (water, food) => {
+    const initial = start();
+    const state = stateOf(initial);
+    const inventory = [{ itemId: 'water', quantity: water ? 2 : 1 },
+      ...(food ? [{ itemId: 'food', quantity: 1 }] : [])];
+    let result: EngineResult = { ...initial, state: { ...initial.state, moduleState: { ...state, inventory } } };
+    for (let block = 1; block <= 10; block++) {
+      const next = selectAction(result.state, block % 2 ? 'travel:BA' : 'travel:AA', module);
+      result = next.state.pendingRoll ? submitRoll(next.state, [4], module) : next;
+    }
+    const expectedHealth = 10 - Number(!water) - Number(!food);
+    expect(result.state.currentRoomId).toBe('AA');
+    expect(stateOf(result)).toMatchObject({
+      blocksTraveled: 10, inventory: [], character: { fields: { health: expectedHealth } },
+    });
+    expect(stateOf(result).scenes?.AA?.log).toEqual([
+      water ? { text: 'You drink 1 Water.', emphasis: 'highlight' }
+        : { text: 'You’re out of water. You lose 1 Health.', emphasis: 'warning' },
+      food ? { text: 'You eat 1 Food.', emphasis: 'highlight' }
+        : { text: 'You’re out of food. You lose 1 Health.', emphasis: 'warning' },
+    ]);
+    const restored = restoreSession(JSON.parse(JSON.stringify(result)), module);
+    expect(restored.state).toEqual(result.state);
+    expect(restored.events.filter((event) => event.type === 'textOutput' && event.emphasis)).toHaveLength(2);
+    expect(module.gameViews?.character(restored.state)?.fields).toContainEqual(expect.objectContaining({
+      label: 'Health Pool', value: expectedHealth + '/10',
+    }));
+  },
+);
+
+test('a blocked move consumes nothing, and zero Health prevents spawning a fight', () => {
+  const initial = start();
+  const state = stateOf(initial);
+  const vulnerable = { ...initial.state, moduleState: { ...state, blocksTraveled: 4, inventory: [],
+    character: { ...state.character, fields: { ...state.character.fields, health: 1 } },
+  } };
+  const blocked = selectAction({ ...vulnerable, moduleState: {
+    ...vulnerable.moduleState, exits: { 'AA:BA': { kind: 'roadblock', reason: 'Debris', cleared: false } },
+  } }, 'travel:BA', module);
+  expect(blocked.state.currentRoomId).toBe('AA');
+  expect(stateOf(blocked).blocksTraveled).toBe(4);
+  const arrived = selectAction(vulnerable, 'travel:BA', module);
+  const discovered = submitRoll(arrived.state, [4], module);
+  expect(stateOf(discovered).character.fields.health).toBe(0);
+  const spawned = selectAction(discovered.state, 'melee:spawn:BA:0:opponent', module);
+  expect(stateOf(spawned).scenes?.BA?.melee).toBeUndefined();
+});

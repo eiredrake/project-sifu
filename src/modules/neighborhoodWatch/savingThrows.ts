@@ -24,7 +24,7 @@ export function explodingTotal(dice: readonly number[], bonus: number): number |
 }
 
 /** Evaluates one check. A trailing natural 10 means another die is required. */
-export function resolveCheck(dice: readonly number[], ratings: Ratings, check: Check):
+export function resolveCheck(dice: readonly number[], ratings: Ratings, check: Check, traitBonus = 0):
   { readonly dice: readonly number[]; readonly total: number; readonly success: boolean } | null {
   const modifier = check.modifier ?? 0;
   if (!Number.isInteger(modifier) || modifier < -2 || modifier > 2 || !Number.isSafeInteger(check.tn)) {
@@ -36,7 +36,8 @@ export function resolveCheck(dice: readonly number[], ratings: Ratings, check: C
   const rating = ability.kind === 'save' ? ratings[ability.id] ?? defaultSaveRatings[ability.id]
     : typeof skill === 'object' ? skill.rating : 0;
   if (!Number.isInteger(rating) || rating < 0 || rating > 5) throw new RangeError('Invalid check rating.');
-  const total = explodingTotal(dice, rating + modifier);
+  if (!Number.isSafeInteger(traitBonus)) throw new RangeError('Invalid check trait bonus.');
+  const total = explodingTotal(dice, rating + modifier + traitBonus);
   if (total === null) return null;
   return { dice: [...dice], total, success: total >= 15 || (total >= 1 && total >= check.tn) };
 }

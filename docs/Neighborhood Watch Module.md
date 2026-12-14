@@ -117,7 +117,7 @@ Mechanical |  |
 Electronics |  |
 
 ## All skill ratings start at 0 and range from 1 to 5.
-Each skill rank costs its rank in customization points. Add the cost of every rank crossed.
+Skills costs n+1 where n is the number you are buying.
 
 ## Consumables
 Equipment
@@ -214,6 +214,34 @@ Grenade | 4 | thrown, blast, short range | effects groups of enemies
 
 ## All ranged weapons get the following base tags: weapon, ranged
 All ranged weapons do  (BASE DAMAGE) + (SKILL) + 1d10
+
+## Boon | Cost | Effect
+Likable | 1 | Add +1 to rolls for NPC Reactions
+Quick Reaction | 1 | Add +1 to initiative rolls
+Always Watchful | 3 | Can only be surprised by a 1 on a notice check  to detect ambushes
+Light Eater | 2 | You add +2 to the number of blocks before you need to eat.
+Camelback | 2 | You add +2 to the number of blocks you need to become thirsty.
+Eagle Eyes | 2 | Add +2 to Notice rolls and Investigation rolls
+|  |
+|  |
+|  |
+|  |
+
+## A character may select any number of boons so long as they have the points to pay for them.
+
+## Bane | Cost | Efect
+Uncooth | 1 | Subtract 1 to rolls for NPC reactions
+Poor eyesight | 2 | Subtract 2 from Notice and Investigation rolls
+|  |
+|  |
+|  |
+|  |
+|  |
+|  |
+|  |
+|  |
+
+## A character may select up to 10 points worth of banes, which gives them 10 points to spend elsewhere.
 
 ## 1-2 | Homeowners Tools
 3-4 | Woodworkers Tools

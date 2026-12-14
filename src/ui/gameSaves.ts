@@ -166,7 +166,8 @@ function validEvent(event: unknown): boolean {
             field.items.every((item: unknown) => isRecord(item) && typeof item.id === 'string' &&
               typeof item.label === 'string' && typeof item.description === 'string' &&
               typeof item.points === 'string' && typeof item.selected === 'boolean' &&
-              typeof item.actionId === 'string')) ||
+              typeof item.actionId === 'string' &&
+              (item.unavailable === undefined || typeof item.unavailable === 'string'))) ||
           (field.kind === 'choice' && typeof field.description === 'string' &&
             typeof field.preview === 'string' && isRecord(field.action) &&
             typeof field.action.id === 'string' && typeof field.action.label === 'string' &&

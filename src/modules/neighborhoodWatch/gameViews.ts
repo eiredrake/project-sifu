@@ -1,3 +1,4 @@
+import { traitCatalog } from './traitCatalog';
 import { poolMaximum } from './creationOptions';
 import { customizationRatings } from './customization';
 import type { GameViews } from '../../engine/gameViews';
@@ -40,6 +41,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Validates plain and emphasized Scene Log entries from saves. */
+function isSceneLogEntry(value: unknown): boolean {
+  return typeof value === 'string' || (isRecord(value) && typeof value.text === 'string' &&
+    (value.emphasis === 'highlight' || value.emphasis === 'warning'));
+}
+
 /** Checks a named or rated character trait from a save. */
 function isTrait(value: unknown): boolean {
   return typeof value === 'string' ? Boolean(value.trim()) : isRecord(value) &&
@@ -56,7 +63,9 @@ function formatTraits(traits: readonly RatedTrait[]): string {
 /** Hides retired adversary-only traits while preserving the underlying save data. */
 function formatPlayerTraits(traits: readonly RatedTrait[]): string {
   return formatTraits(traits.filter((trait) =>
-    !/^(immunity|resistance|vulnerability):/.test(typeof trait === 'string' ? trait : trait.id)));
+    !/^(immunity|resistance|vulnerability):/.test(typeof trait === 'string' ? trait : trait.id))
+    .map((trait) => traitCatalog.find(({ id }) => id === (typeof trait === 'string' ? trait : trait.id))
+      ?.name ?? trait));
 }
 
 /**
@@ -122,6 +131,12 @@ function readState(state: GameState): NeighborhoodWatchState {
           isTrait(trait) && (key !== 'skills' || !isRecord(trait) ||
             (Number(trait.rating) >= 0 && Number(trait.rating) <= max))));
       }) ||
+      (session.seenWorseDay !== undefined && (typeof session.seenWorseDay !== 'number' ||
+        !Number.isSafeInteger(session.seenWorseDay) || session.seenWorseDay < 1)) ||
+      (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
+        !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
+      (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
+        !session.arrivalLog.every(isSceneLogEntry))) ||
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
         typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0) ||
@@ -135,7 +150,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.earlierVisits !== undefined && (!isRecord(session.earlierVisits) ||
         !Object.entries(session.earlierVisits).every(([id, visits]) =>
           rooms.includes(id) && Array.isArray(visits) && visits.every((visit: unknown) =>
-            Array.isArray(visit) && visit.every((message: unknown) => typeof message === 'string'))))) ||
+            Array.isArray(visit) && visit.every(isSceneLogEntry))))) ||
       (state.currentRoomId !== null && state.currentRoomId !== session.currentLocationId) ||
       (session.selectedStartId !== undefined && (!rooms.includes(session.selectedStartId) ||
         !session.isCharacterCreated || state.currentRoomId !== null)) ||

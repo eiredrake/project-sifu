@@ -22,6 +22,7 @@ export type Fighter = {
   readonly name: string;
   readonly health: number;
   readonly reaction: number;
+  readonly initiativeModifier?: number;
   readonly dexterity: number;
   readonly strength: number;
   readonly toughness: number;
@@ -168,7 +169,7 @@ export function rollBonus(fight: Fight): number {
   const attacker = fight.fighters[fight.acting];
   const defender = fight.fighters[opponent(fight.acting)];
   switch (fight.phase) {
-    case 'initiative': return attacker.reaction;
+    case 'initiative': return attacker.reaction + (attacker.initiativeModifier ?? 0);
     case 'attack': return attacker.dexterity + skill(attacker, attacker.weapon.skill) + modifier(attacker);
     case 'damage': return attacker.strength + attacker.weapon.damage;
     case 'absorb': return fight.defense === 'Block' ? defender.strength + skill(defender, defender.weapon.skill)

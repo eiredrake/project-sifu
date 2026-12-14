@@ -1,3 +1,4 @@
+import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, defenses, fists, hitTarget, kitchenKnife, macaronico, npcDefense, opponent,
   migrateFight, rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
@@ -60,12 +61,14 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
 }
 
 /** Builds the player combatant using the character sheet and carried melee gear. */
-function playerFighter(session: NeighborhoodWatchState): Fighter {
+function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fighter {
   const { character, inventory } = session;
   const fields = characterFields(character.fields);
   const weapon = inventory.some(({ itemId }) => itemId === 'macaronico') ? macaronico
     : inventory.some(({ itemId }) => itemId === 'kitchen-knife') ? kitchenKnife : fists;
   return { name: character.name ?? 'Player', health: fields.health, reaction: fields.reaction,
+    initiativeModifier: Number(hasCreationTrait(session, 'boons', 'quick-reaction')) -
+      Number(unexpected && hasCreationTrait(session, 'banes', 'slow-starter')),
     dexterity: fields.dexterity, strength: fields.strength, toughness: fields.toughness, weapon,
     skills: Object.fromEntries(fields.skills.flatMap((entry) => typeof entry === 'string'
       ? [] : [[entry.id.toLowerCase(), entry.rating]])),
@@ -87,7 +90,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     const choice = spawnOptions.find(({ id }) =>
       action === `melee:spawn:${scene.locationId}:${sequence}:${id}`);
     if (!choice) return;
-    fight = startFight(playerFighter(session), scarecrow, choice.surprised);
+    fight = startFight(playerFighter(session, choice.surprised === 'player'), scarecrow, choice.surprised);
     nextScene = { ...scene, spawnSequence: sequence + 1, encounter: {
       id: scarecrow.id, statBlockId: scarecrow.id, kind: scarecrow.kind,
     } };

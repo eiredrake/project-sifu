@@ -34,6 +34,7 @@ export type ModuleRequest =
     readonly text: string;
     readonly actionableItems?: readonly ActionableItem[];
       readonly logDivider?: boolean;
+      readonly emphasis?: 'highlight' | 'warning';
 
     /** How the UI interprets the text. */
     readonly format: 'plain' | 'markdown';
