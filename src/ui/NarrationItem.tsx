@@ -1,3 +1,4 @@
+import { ItemSummary } from './ItemSummary';
 import { useEffect, useId, useRef, useState } from 'react';
 import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
 
@@ -13,12 +14,13 @@ export function NarrationItem({ item, disabled, onSelect }: {
 }
 
 /** Opens a menu of module-supplied choices and dispatches only a selected choice. */
-export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, onSelect }: {
+export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect }: {
   label: string;
   choices: readonly { action: Action; label: string }[];
   disabled: boolean;
   inline?: boolean;
   description?: string;
+  items?: readonly string[];
   onSelect: (action: Action) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -54,7 +56,8 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
       aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>{label}</button>
     {open && <span className={inline ? 'narration-item-options' : 'narration-item-options location-action-choices'} id={menuId}
       role="group" aria-label={label + ' actions'} ref={popup} tabIndex={-1}>
-      {description && <span className="action-menu-description">{description}</span>}
+      {items ? <ItemSummary summary={description} items={items} />
+        : description && <span className="action-menu-description">{description}</span>}
       {choices.map(({ action, label }, index) => <button type="button" key={action}
         ref={index === 0 ? firstAction : undefined} disabled={disabled} onClick={() => {
           setOpen(false);

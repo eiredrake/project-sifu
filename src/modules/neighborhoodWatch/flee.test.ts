@@ -39,7 +39,8 @@ function menu(snapshot: EngineResult) {
 test.each([[0, 'BA'], [0.99, 'AB']] as const)('AA chooses an open exit with RNG %s', (random, room) => {
   const inFight = fight(start());
   expect(menu(inFight)).toMatchObject({ description: 'Open exits: East, South.',
-    choices: [{ actionId: 'melee:flee:random', label: 'Random Direction' }] });
+    choices: [{ actionId: 'melee:flee:BA', label: 'East' }, { actionId: 'melee:flee:AB', label: 'South' },
+      { actionId: 'melee:flee:random', label: 'Random Direction' }] });
   expect(stateOf(inFight).blocksTraveled).toBe(0);
   vi.mocked(Math.random).mockReturnValue(random);
   const attempt = selectAction(inFight.state, 'melee:flee:random', module);
@@ -70,8 +71,12 @@ test('blocked routes are excluded and no open exit leaves combat active', () => 
   } } };
   const southOnly = fight(oneOpen);
   expect(menu(southOnly)).toMatchObject({ description: 'Open exits: South.',
-    choices: [{ actionId: 'melee:flee:random', label: 'Random Direction' }] });
-  const attempt = selectAction(southOnly.state, 'melee:flee:random', module);
+    choices: [{ actionId: 'melee:flee:AB', label: 'South' },
+      { actionId: 'melee:flee:random', label: 'Random Direction' }] });
+  expect(() => selectAction(southOnly.state, 'melee:flee:BA', module)).toThrow('no longer available');
+  const attempt = selectAction(southOnly.state, 'melee:flee:AB', module);
+  expect(attempt.state.pendingRoll?.actionId).toBe('melee:flee:roll');
+  expect(attempt.state.currentRoomId).toBe('AA');
   expect(submitRoll(attempt.state, [9], module).state.currentRoomId).toBe('AB');
   const sealed = { ...oneOpen, state: { ...oneOpen.state, moduleState: {
     ...stateOf(oneOpen), exits: { 'AA:BA': obstacle, 'AA:AB': obstacle },

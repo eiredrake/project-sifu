@@ -48,6 +48,6 @@ export type ModuleForm = {
         readonly items: readonly ModuleTraitChoice[] }
     | { readonly id: string; readonly label: string; readonly kind: 'choice';
         readonly description: string; readonly preview: string; readonly action: ModuleFormAction }
-    | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number; readonly rating?: RatingModel }
+    | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number; readonly items?: readonly string[]; readonly rating?: RatingModel }
   )[];
 };

@@ -1,5 +1,7 @@
+import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
+import { carriedWeapons, equippedWeapon } from './weaponEquipment';
 import { advanceTurn } from './melee';
-import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
+import { changeInventory, inventoryDisplay, inventoryActionPrefix, requireSpace } from './capacity';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
@@ -88,6 +90,7 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
  */
 function characterForm(session: NeighborhoodWatchState, isRename: boolean, catalog: readonly CreationTrait[] = []): ModuleRequest {
   const ratings = isRename ? [] : customizationRatings(session);
+  const kits = isRename ? [] : starterKitFields(session);
   return {
     type: 'requestForm',
     form: {
@@ -103,13 +106,14 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
         { title: 'Boons and Banes', layout: 'split' as const, rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
         { title: 'Images', layout: 'character-images' as const, rows: [] },
+        { title: 'Starting Gear', layout: 'split' as const, rows: [kits.map(({ id }) => id)] },
       ] }),
       fields: [
         ...(isRename ? [] : [{ id: 'points', label: 'Points Left',
           kind: 'display' as const, value: session.character.fields.unspentPoints }]),
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
         ...(isRename ? [] : [
-          ...characterDetails(session).filter(({ id }) =>
+          ...characterDetails(previewStarterKit(session)).filter(({ id }) =>
             !['points', 'conditions', 'skills', 'boons', 'banes'].includes(id))
             .map((field) => {
               const { id, label } = field;
@@ -118,6 +122,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
                 : { ...field, kind: 'display' as const, rating: ratings.find((rating) => rating.id === id)?.rating };
             }),
           ...traitLists(session, catalog),
+          ...kits,
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
         ]),
       ],
@@ -256,13 +261,26 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   const controls = meleeControls(session, scene, continuation);
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
   const { open, arrival } = escapeRoutes(session);
+  const weapons = carriedWeapons(session);
+  const inventory = inventoryDisplay(session);
   return [...controls, {
+    type: 'offerAction', actionId: 'melee:equip', label: 'Equip Weapon',
+    description: 'Equipped: ' + equippedWeapon(session).name,
+    choices: [{ actionId: 'melee:equip:unarmed', label: 'Unarmed' },
+      ...weapons.map(({ id, name }) => ({ actionId: 'melee:equip:' + id, label: name }))],
+  }, {
+    type: 'offerAction', actionId: 'melee:inventory', label: 'Inventory',
+    description: inventory.value, items: inventory.items, choices: [],
+  }, {
     type: 'offerAction', actionId: 'melee:flee', label: 'Flee',
     description: arrival ? 'Return the way you came.'
       : open.length ? 'Open exits: ' + open.map(({ direction }) => direction).join(', ') + '.'
         : 'Escape is blocked. There are no usable exits.',
     choices: arrival ? [{ actionId: 'melee:flee:return', label: arrival.direction }]
-      : open.length ? [{ actionId: 'melee:flee:random', label: 'Random Direction' }] : [],
+      : open.length ? [
+        ...open.map(({ direction, target }) => ({ actionId: 'melee:flee:' + target, label: direction })),
+        { actionId: 'melee:flee:random', label: 'Random Direction' },
+      ] : [],
   }];
 }
 
@@ -286,7 +304,8 @@ function flee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   const { open, arrival } = escapeRoutes(session);
   const exit = arrival
     ? actionId === 'melee:flee:return' ? arrival : undefined
-    : actionId === 'melee:flee:random' && open.length ? open[Math.floor(Math.random() * open.length)] : undefined;
+    : actionId === 'melee:flee:random' && open.length ? open[Math.floor(Math.random() * open.length)]
+      : open.find(({ target }) => actionId === 'melee:flee:' + target);
   if (!exit) throw new Error('That escape route is no longer available.');
   const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
     ...scene, fleeAttempt: { target: exit.target, dice: [] },
@@ -747,8 +766,9 @@ const moduleDefinition = {
       if (!session) throw new Error('Open a character before changing ratings.');
       const updated = request.actionId.startsWith(traitActionPrefix)
         ? changeTrait(session, request.actionId, catalog)
-        : request.actionId.startsWith(creationActionPrefix)
-          ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
+        : request.actionId.startsWith(starterKitActionPrefix) ? selectStarterKit(session, request.actionId)
+          : request.actionId.startsWith(creationActionPrefix)
+            ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
       return [{ type: 'replaceModuleState', moduleState: updated },
         ...(!updated.isCharacterCreated ? [characterForm(updated, false, catalog)] : [])];
     }
@@ -938,10 +958,11 @@ const moduleDefinition = {
       const name = validateName(request.values.name);
       const pointError = isCreating && unspentPointsMessage(session.character.fields.unspentPoints);
       if (pointError) throw new RangeError(pointError);
+      const finalized = isCreating ? grantStarterKit(session) : session;
       return [
         {
           type: 'replaceModuleState',
-          moduleState: { ...session, isCharacterCreated: true, character: { ...session.character, name,
+          moduleState: { ...finalized, isCharacterCreated: true, character: { ...finalized.character, name,
             fields: isCreating ? finalizePools(session.character.fields) : session.character.fields } },
         },
         ...(isCreating ? startingPicker() : []),

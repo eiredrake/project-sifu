@@ -1,3 +1,4 @@
+import { ItemSummary } from './ItemSummary';
 import { TraitChoice } from './TraitChoice';
 import { Rating } from '../engine/controls/rating/rating';
 import { faExclamation } from '@fortawesome/free-solid-svg-icons/faExclamation';
@@ -96,6 +97,11 @@ export function ModuleFormView({
         <button type="button" disabled={field.action.disabled}
           aria-label={field.action.label + ' ' + field.label}
           onClick={() => onAction(field.action.id)}>{field.action.label}</button>
+      </div>;
+    }
+    if (field.kind === 'display' && field.items) {
+      return <div key={field.id} className="module-form-item-summary">
+        <ItemSummary summary={field.value} items={field.items} />
       </div>;
     }
     if (field.kind === 'display' && field.rating) {

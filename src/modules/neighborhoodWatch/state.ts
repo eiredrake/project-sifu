@@ -1,3 +1,4 @@
+import type { StarterKitId } from './starterKits';
 import type { CapacitySlot } from './gear';
 import type { Adversary, CharacterInventory, CharacterSheet, NPC } from '../../engine/character.ts';
 import type { LocationType } from './locationTypes';
@@ -104,6 +105,8 @@ export type NeighborhoodWatchState = {
   readonly skillRankPayments?: Readonly<Record<string, readonly number[]>>;
   readonly ratingFloors?: Readonly<Record<string, number>>;
   readonly inventory: readonly CarriedStack[];
+  readonly starterKitId?: StarterKitId;
+  readonly equippedWeaponId?: string;
   readonly capacityGear?: Readonly<Partial<Record<CapacitySlot, CarriedStack>>>;
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;

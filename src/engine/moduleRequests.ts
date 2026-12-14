@@ -12,6 +12,7 @@ export type ModuleRequest =
   | EnterRoomCommand
   | {
       readonly type: 'offerAction';
+      readonly items?: readonly string[];
       readonly choices?: readonly { readonly actionId: string; readonly label: string }[];
       readonly icon?: 'lock' | 'barrier';
       readonly description?: string;

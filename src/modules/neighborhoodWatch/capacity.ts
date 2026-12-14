@@ -1,3 +1,4 @@
+import { equipWeapon } from './weaponEquipment';
 import { findGear, type CapacitySlot } from './gear';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 
@@ -25,6 +26,18 @@ export function carryingCapacity(session: Pick<NeighborhoodWatchState, 'inventor
   return { total, used, available: Math.max(0, total - used), excess: Math.max(0, used - total) };
 }
 
+/** Presents capacity and individual carried or equipped stacks. */
+export function inventoryDisplay(session: NeighborhoodWatchState) {
+  const { used, total, excess } = carryingCapacity(session);
+  const value = used + ' / ' + total + ' slots used' + (excess ? ' (' + excess + ' over capacity)' : '');
+  const items = [
+    ...session.inventory.map(({ itemId, quantity }) => (findGear(itemId)?.name ?? itemId) + ' ×' + quantity),
+    ...Object.values(session.capacityGear ?? {}).map(({ itemId }) =>
+      (findGear(itemId)?.name ?? itemId) + ' (equipped)'),
+  ];
+  return { value, items };
+}
+
 /** Rejects an inventory change that would exceed the resulting capacity. */
 export function requireSpace(session: Pick<NeighborhoodWatchState, 'inventory' | 'capacityGear'>): void {
   const { excess } = carryingCapacity(session);
@@ -35,6 +48,7 @@ export function requireSpace(session: Pick<NeighborhoodWatchState, 'inventory' |
 export function changeInventory(session: NeighborhoodWatchState, actionId: string): NeighborhoodWatchState {
   if (!session.isCharacterCreated) throw new Error('Finish creating the character first.');
   const [verb, key, expected] = actionId.slice(inventoryActionPrefix.length).split(':');
+  if (verb === 'weapon') return equipWeapon(session, key);
   const inventory = [...session.inventory];
   const capacityGear = { ...session.capacityGear };
   if (verb === 'remove') {
@@ -49,7 +63,9 @@ export function changeInventory(session: NeighborhoodWatchState, actionId: strin
     if (!stack || stackReference(stack) !== expected) throw new Error('That item has changed.');
     if (verb === 'discard') {
       inventory.splice(index, 1);
-      return { ...session, inventory };
+      const equippedWeaponId = inventory.some(({ itemId }) => itemId === session.equippedWeaponId)
+        ? session.equippedWeaponId : undefined;
+      return { ...session, inventory, equippedWeaponId };
     }
     const slot: CapacitySlot | undefined = findGear(stack.itemId)?.capacity?.slot;
     if (verb !== 'equip' || !slot) throw new Error('That item cannot be equipped for capacity.');

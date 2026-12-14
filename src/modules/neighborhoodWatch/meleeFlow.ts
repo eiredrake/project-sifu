@@ -1,6 +1,7 @@
+import { equippedWeapon, equipWeapon } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, defenses, fists, hitTarget, kitchenKnife, macaronico, npcDefense, opponent,
+import { beginAttack, defenses, hitTarget, npcDefense, opponent,
   migrateFight, rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState } from './state';
 
@@ -64,10 +65,9 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
 
 /** Builds the player combatant using the character sheet and carried melee gear. */
 function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fighter {
-  const { character, inventory } = session;
+  const { character } = session;
   const fields = characterFields(character.fields);
-  const weapon = inventory.some(({ itemId }) => itemId === 'macaronico') ? macaronico
-    : inventory.some(({ itemId }) => itemId === 'kitchen-knife') ? kitchenKnife : fists;
+  const weapon = equippedWeapon(session);
   return { name: character.name ?? 'Player', health: fields.health, reaction: fields.reaction,
     initiativeModifier: Number(hasCreationTrait(session, 'boons', 'quick-reaction')) -
       Number(unexpected && hasCreationTrait(session, 'banes', 'slow-starter')),
@@ -107,6 +107,12 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
     ({ fight, lines, continuation } = rollFight(fight, face));
+  } else if (action.startsWith('melee:equip:')) {
+    if (fight.phase !== 'turn' || fight.acting !== 'player') throw new Error('Equip weapons on your turn.');
+    session = equipWeapon(session, action.slice('melee:equip:'.length));
+    const weapon = equippedWeapon(session);
+    fight = { ...fight, fighters: { ...fight.fighters, player: { ...fight.fighters.player, weapon } } };
+    lines = ['Equipped ' + weapon.name + '.'];
   } else if (fight.phase === 'turn' && action === 'melee:attack') {
     fight = beginAttack(fight, npcDefense(fight));
   } else if (fight.phase === 'defend') {

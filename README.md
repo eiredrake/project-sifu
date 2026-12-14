@@ -95,8 +95,8 @@ this site. Install only packages you trust.
 
 A new game opens a character form with a generated name and fixed starting
 stats. Name and Points Left stay visible while you step through the tabs for Statistics,
-Skills, Boons and Banes, Inventory, and Images. Select **Create Character** on
-the Images panel, then choose the starting location.
+Skills, Boons and Banes, Inventory, Images, and Starting Gear. Select **Create Character** on
+the Starting Gear panel, then choose the starting location.
 Select a square on the A-J grid or roll 2d10 with **Random Start**. Select
 **Begin** to confirm the coordinate and enter that location. After the first location roll,
 **Rename Character** lets you change the name during play.
@@ -149,7 +149,9 @@ as catalog data. The catalog tables are available for future loot and starting
 kit rules.
 
 The Character Sheet shows used carrying slots. Open **Inventory actions** to
-equip or remove a bag or outer layer, or discard a stack to free space.
+equip or remove a bag or outer layer, select a carried melee weapon, or discard
+a stack to free space. During your combat turn, **Equip Weapon** switches
+weapons without spending the turn.
 Equipped capacity gear does not occupy a slot. Food and Water each use one
 slot per five rations, and each ammunition type uses one slot.
 

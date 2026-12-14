@@ -172,10 +172,14 @@ function validEvent(event: unknown): boolean {
             typeof field.preview === 'string' && isRecord(field.action) &&
             typeof field.action.id === 'string' && typeof field.action.label === 'string' &&
             (field.action.disabled === undefined || typeof field.action.disabled === 'boolean')) ||
-          (field.kind === 'display' && (typeof field.value === 'string' ||
+          (field.kind === 'display' && (field.items === undefined || (Array.isArray(field.items) &&
+            field.items.every((item: unknown) => typeof item === 'string'))) &&
+            (typeof field.value === 'string' ||
             (typeof field.value === 'number' && Number.isFinite(field.value))))));
     case 'actionOffered':
       return typeof event.actionId === 'string' && typeof event.label === 'string' &&
+        (event.items === undefined || (Array.isArray(event.items) &&
+          event.items.every((item: unknown) => typeof item === 'string'))) &&
         (event.choices === undefined || (Array.isArray(event.choices) &&
           event.choices.every((choice: unknown) => isRecord(choice) &&
             typeof choice.actionId === 'string' && typeof choice.label === 'string')));

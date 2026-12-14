@@ -34,7 +34,7 @@ test.each([true, false])('block five handles water on first discovery and reload
   const emphasis = hasWater ? 'highlight' : 'warning';
   expect(arrived.events).toContainEqual(expect.objectContaining({ type: 'textOutput', target: 'sceneLog', emphasis }));
   expect(stateOf(arrived)).toMatchObject({
-    blocksTraveled: 5, inventory: [{ itemId: 'food', quantity: 1 }],
+    blocksTraveled: 5, inventory: inventory.filter(({ itemId }) => itemId !== 'water'),
     character: { fields: { health: hasWater ? 10 : 9 } },
   });
   const reloaded = restoreSession(JSON.parse(JSON.stringify(arrived)), module);

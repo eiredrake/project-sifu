@@ -394,8 +394,8 @@ export function ModuleGame({
               )}
             </>
           )}
-          {!pending && actions.map(({ actionId, label, icon, description, choices }) => choices ? (
-            <ActionMenu key={actionId} label={label} description={description} disabled={areControlsDisabled}
+          {!pending && actions.map(({ actionId, label, icon, description, choices, items }) => choices ? (
+            <ActionMenu key={actionId} label={label} description={description} items={items} disabled={areControlsDisabled}
               choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
               onSelect={handleAction} />
           ) : (
