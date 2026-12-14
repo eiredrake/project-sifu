@@ -40,6 +40,7 @@ export function travelTo(session: NeighborhoodWatchState, destination: LocationI
   }
   return [
     { type: 'replaceModuleState', moduleState: { ...session, currentLocationId: destination,
+      previousLocationId: session.currentLocationId,
       time: advanceTime(session.time ?? startTime(() => 0)), blocksTraveled, inventory, arrivalLog,
       character: { ...session.character, fields: { ...fields, health } } } },
     { type: 'enterRoom', roomId: destination },

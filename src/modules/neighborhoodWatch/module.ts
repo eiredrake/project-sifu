@@ -1,3 +1,4 @@
+import { advanceTurn } from './melee';
 import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
@@ -240,6 +241,91 @@ function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatch
   ];
 }
 
+/** Lists currently open cardinal exits and identifies a usable arrival route. */
+function escapeRoutes(session: NeighborhoodWatchState) {
+  const open = exitsFor(session.currentLocationId).filter(({ target }) => {
+    const obstruction = session.exits?.[connectionKey(session.currentLocationId, target)];
+    return !obstruction || obstruction.cleared;
+  });
+  return { open, arrival: open.find(({ target }) => target === session.previousLocationId) };
+}
+
+/** Offers a non-mutating escape menu alongside the player's attack action. */
+function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene,
+  continuation = false): readonly ModuleRequest[] {
+  const controls = meleeControls(session, scene, continuation);
+  if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
+  const { open, arrival } = escapeRoutes(session);
+  return [...controls, {
+    type: 'offerAction', actionId: 'melee:flee', label: 'Flee',
+    description: arrival ? 'Return the way you came.'
+      : open.length ? 'Open exits: ' + open.map(({ direction }) => direction).join(', ') + '.'
+        : 'Escape is blocked. There are no usable exits.',
+    choices: arrival ? [{ actionId: 'melee:flee:return', label: arrival.direction }]
+      : open.length ? [{ actionId: 'melee:flee:random', label: 'Random Direction' }] : [],
+  }];
+}
+
+const fleeCheck: Check = { ability: { kind: 'save', id: 'avoid' }, tn: 9 };
+const fleeRollId = 'melee:flee:roll';
+
+/** Requests the next die for a saved escape check. */
+function fleeRoll(continuation = false): ModuleRequest {
+  return { type: 'requestRoll', actionId: fleeRollId, mode: 'required', continuation,
+    diceExpression: '1d10', label: continuation ? 'Roll another d10 to Flee (Avoid + Dodge, TN 9)'
+      : 'Roll 1d10 to Flee (Avoid + Dodge, TN 9)' };
+}
+
+/** Locks in the escape route before requesting the first die. */
+function flee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
+  actionId: string): readonly ModuleRequest[] {
+  const fight = scene.melee;
+  if (fight?.phase !== 'turn' || fight.acting !== 'player') {
+    throw new Error('You can only flee on your combat turn.');
+  }
+  const { open, arrival } = escapeRoutes(session);
+  const exit = arrival
+    ? actionId === 'melee:flee:return' ? arrival : undefined
+    : actionId === 'melee:flee:random' && open.length ? open[Math.floor(Math.random() * open.length)] : undefined;
+  if (!exit) throw new Error('That escape route is no longer available.');
+  const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
+    ...scene, fleeAttempt: { target: exit.target, dice: [] },
+  } } };
+  return [{ type: 'replaceModuleState', moduleState: updated }, fleeRoll()];
+}
+
+/** Resolves one die of the persisted flee check and spends the turn on failure. */
+function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
+  face: number): readonly ModuleRequest[] {
+  const fight = scene.melee;
+  const attempt = scene.fleeAttempt;
+  if (!attempt || fight?.phase !== 'turn' || fight.acting !== 'player') return [];
+  const dice = [...attempt.dice, face];
+  const fields = characterFields(session.character.fields);
+  const dodge = fields.skills.find((skill) => typeof skill !== 'string' && skill.id === 'dodge');
+  const result = resolveCheck(dice, fields, fleeCheck, typeof dodge === 'object' ? dodge.rating : 0);
+  if (!result) {
+    return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
+      ...session.scenes, [scene.locationId]: { ...scene, fleeAttempt: { ...attempt, dice } },
+    } } }, fleeRoll(true)];
+  }
+  const exit = escapeRoutes(session).open.find(({ target }) => target === attempt.target);
+  if (!result.success || !exit) {
+    const message = 'You fail to escape and lose your turn.';
+    const step = advanceTurn(fight, [message]);
+    const failed = { ...scene, fleeAttempt: undefined, melee: step.fight,
+      log: [...sceneHistory(scene), ...step.lines] };
+    const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: failed } };
+    return [{ type: 'replaceModuleState', moduleState: updated },
+      ...combatControls(updated, failed), ...step.lines.map((line) => logText(line))];
+  }
+  const escaped: NeighborhoodWatchScene = {
+    ...scene, fleeAttempt: undefined, melee: { ...fight, phase: 'finished', dice: [], escaped: true },
+    log: [...sceneHistory(scene), 'You flee ' + exit.direction.toLowerCase() + ' from combat.'],
+  };
+  return travelTo({ ...session, scenes: { ...session.scenes, [scene.locationId]: escaped } }, exit.target);
+}
+
 /** Builds the current location heading and module-defined travel actions. */
 function locationRequests(session: NeighborhoodWatchState, restoreLog = true): readonly ModuleRequest[] {
   const location = session.currentLocationId;
@@ -248,14 +334,14 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   if (inMelee(scene)) return [
     ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session.time)] : []),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
-    ...meleeControls(session, scene),
+    ...combatControls(session, scene),
   ];
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
-    ...meleeControls(session, scene),
+    ...combatControls(session, scene),
     ...(scene && !scene.dodgeResolved ? [] : exits.map(({ direction, target }) => {
       const obstruction = session.exits?.[connectionKey(location, target)];
       const blocked = obstruction && !obstruction.cleared;
@@ -628,12 +714,18 @@ const moduleDefinition = {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const scene = session?.scenes?.[session.currentLocationId];
       if (!session || !scene || request.state.currentRoomId !== scene.locationId) return [];
+      if (request.type === 'rollCompleted' && request.actionId === fleeRollId) {
+        return resolveFlee(session, scene, request.faces[0]);
+      }
+      if (request.type === 'actionSelected' && request.actionId.startsWith('melee:flee:')) {
+        return flee(session, scene, request.actionId);
+      }
       const step = meleeStep(session, scene, request.actionId,
         request.type === 'rollCompleted' ? request.faces[0] : undefined);
       if (!step) return [];
       const current = step.session.scenes?.[scene.locationId];
       return [{ type: 'replaceModuleState', moduleState: step.session },
-        ...(inMelee(current) ? meleeControls(step.session, current, step.continuation)
+        ...(inMelee(current) ? combatControls(step.session, current, step.continuation)
           : locationRequests(step.session, false)),
         ...step.lines.map((line) => logText(line))];
     }
@@ -796,6 +888,7 @@ const moduleDefinition = {
             return [
               { type: 'replaceModuleState', moduleState: {
                 ...session, selectedStartId: undefined, currentLocationId: selectedStartId, blocksTraveled: 0,
+                previousLocationId: undefined,
                 time: session.time ?? startTime(),
               } },
               { type: 'requestMap', map: null },

@@ -53,6 +53,7 @@ export type Fight = {
   readonly dice: readonly number[];
   readonly defense?: Defense;
   readonly remaining?: number;
+  readonly escaped?: boolean;
 };
 
 export const fists: Weapon = { name: 'fists', skill: 'unarmed', damage: 0, type: 'blunt', canBeParried: true };
@@ -209,7 +210,7 @@ function enterTurn(fight: Fight, index: number, round: number, lines: readonly s
 }
 
 /** Advances after a completed attack in the original initiative order. */
-function advanceTurn(fight: Fight, lines: readonly string[]): Step {
+export function advanceTurn(fight: Fight, lines: readonly string[]): Step {
   const order = fight.order ?? ['player', 'enemy'];
   const last = fight.acting === order[1];
   return enterTurn(fight, last ? 0 : 1, (fight.round ?? 1) + (last ? 1 : 0), lines);
@@ -227,7 +228,7 @@ export function npcDefense(fight: Fight): Defense | undefined {
     .sort((first, second) => hitTarget(enemy, second) - hitTarget(enemy, first))[0];
 }
 
-type Step = { readonly fight: Fight; readonly lines: readonly string[]; readonly continuation?: boolean };
+export type Step = { readonly fight: Fight; readonly lines: readonly string[]; readonly continuation?: boolean };
 
 /** Applies a single completed attack's damage and advances the saved turn. */
 function finishAttack(fight: Fight, damage: number, lines: readonly string[]): Step {

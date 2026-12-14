@@ -41,8 +41,10 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   const offer = (actionId: string, label: string): ModuleRequest =>
     ({ type: 'offerAction', actionId: 'melee:' + actionId, label });
   if (!fight || fight.phase === 'finished') return session.character.fields.health > 0 ? [
-    ...(scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
-    spawnMenu(scene),
+    ...(fight?.escaped && fight.fighters.enemy.health > 0
+      ? [offer('start', 'Attack ' + fight.fighters.enemy.name)]
+      : scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
+    ...(!fight?.escaped || fight.fighters.enemy.health <= 0 ? [spawnMenu(scene)] : []),
   ] : [];
   if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
@@ -85,7 +87,8 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   let continuation: boolean | undefined;
   let nextScene = scene;
   if (action.startsWith('melee:spawn:')) {
-    if (inMelee(scene) || session.character.fields.health <= 0) return;
+    if (inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
+        session.character.fields.health <= 0) return;
     const sequence = scene.spawnSequence ?? 0;
     const choice = spawnOptions.find(({ id }) =>
       action === `melee:spawn:${scene.locationId}:${sequence}:${id}`);
@@ -95,10 +98,11 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
       id: scarecrow.id, statBlockId: scarecrow.id, kind: scarecrow.kind,
     } };
     lines = ['The Scarecrow appears. Roll initiative.'];
-  } else if (!fight) {
-    if (action !== 'melee:start' || scene.encounter?.statBlockId !== 'scarecrow' ||
-        session.character.fields.health <= 0) return;
-    fight = startFight(playerFighter(session), scarecrow);
+  } else if (!fight || fight.phase === 'finished') {
+    const enemy = fight ? fight.escaped && fight.fighters.enemy.health > 0 ? fight.fighters.enemy : undefined
+      : scene.encounter?.statBlockId === 'scarecrow' ? scarecrow : undefined;
+    if (action !== 'melee:start' || !enemy || session.character.fields.health <= 0) return;
+    fight = startFight(playerFighter(session), enemy);
     lines = ['Melee begins. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {

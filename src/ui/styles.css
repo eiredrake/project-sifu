@@ -1004,3 +1004,9 @@ main:has([data-dice-visible="true"]) #dice-tray {
   color: var(--muted);
   cursor: default;
 }
+
+.action-menu-description {
+  display: block;
+  padding: 0.25rem;
+  max-inline-size: 15rem;
+}

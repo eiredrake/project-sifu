@@ -60,6 +60,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly alleyEvent?: AlleyEvent;
   readonly roadEvent?: RoadEvent;
   readonly melee?: Fight;
+  readonly fleeAttempt?: { readonly target: LocationId; readonly dice: readonly number[] };
   readonly spawnSequence?: number;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
@@ -92,6 +93,7 @@ export type NeighborhoodWatchState = {
   readonly time?: NeighborhoodTime;
   readonly currentLocationId: LocationId;
   readonly blocksTraveled?: number;
+  readonly previousLocationId?: LocationId;
   readonly seenWorseDay?: number;
   /** Arrival messages awaiting the destination's first discovery. */
   readonly arrivalLog?: readonly SceneLogEntry[];

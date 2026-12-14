@@ -13,22 +13,24 @@ export function NarrationItem({ item, disabled, onSelect }: {
 }
 
 /** Opens a menu of module-supplied choices and dispatches only a selected choice. */
-export function ActionMenu<Action extends string>({ label, choices, disabled, inline, onSelect }: {
+export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, onSelect }: {
   label: string;
   choices: readonly { action: Action; label: string }[];
   disabled: boolean;
   inline?: boolean;
+  description?: string;
   onSelect: (action: Action) => void;
 }) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLSpanElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
   useEffect(() => {
     if (!open) return;
-    firstAction.current?.focus();
+    (firstAction.current ?? popup.current)?.focus();
     const dismissOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false);
     };
@@ -51,7 +53,8 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
     <button type="button" className={inline ? 'narration-action' : undefined} ref={trigger} disabled={disabled}
       aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>{label}</button>
     {open && <span className={inline ? 'narration-item-options' : 'narration-item-options location-action-choices'} id={menuId}
-      role="group" aria-label={label + ' actions'}>
+      role="group" aria-label={label + ' actions'} ref={popup} tabIndex={-1}>
+      {description && <span className="action-menu-description">{description}</span>}
       {choices.map(({ action, label }, index) => <button type="button" key={action}
         ref={index === 0 ? firstAction : undefined} disabled={disabled} onClick={() => {
           setOpen(false);

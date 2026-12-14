@@ -134,6 +134,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       }) ||
       (session.seenWorseDay !== undefined && (typeof session.seenWorseDay !== 'number' ||
         !Number.isSafeInteger(session.seenWorseDay) || session.seenWorseDay < 1)) ||
+      (session.previousLocationId !== undefined && !rooms.includes(session.previousLocationId)) ||
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
@@ -163,7 +164,10 @@ function readState(state: GameState): NeighborhoodWatchState {
         :
         state.pendingRoll.diceExpression !== '1d10' ||
         (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
-          ? (state.pendingRoll.actionId === 'melee:roll'
+          ? (state.pendingRoll.actionId === 'melee:flee:roll'
+            ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
+              !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt)
+            : state.pendingRoll.actionId === 'melee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).melee)
             : session.discoveredLocations[state.currentRoomId] === 'Road'
