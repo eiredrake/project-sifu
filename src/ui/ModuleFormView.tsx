@@ -1,12 +1,13 @@
 import { Rating } from '../engine/controls/rating/rating';
 import { faExclamation } from '@fortawesome/free-solid-svg-icons/faExclamation';
-import { useId, useRef, useState, type ReactElement } from 'react';
+import { useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { ModuleForm, ModuleFormControls } from '../engine/moduleForm';
 import { MenuIcon } from './MenuIcon';
 
 type ModuleFormViewProps = {
   readonly form: ModuleForm;
   readonly disabled: boolean;
+  readonly characterImages?: ReactNode;
   readonly getControls?: (values: Readonly<Record<string, string>>) => ModuleFormControls;
   readonly onAction: (actionId: string) => void;
   readonly onDraft: (fieldId: string, value: string) => void;
@@ -19,7 +20,7 @@ type ModuleFormViewProps = {
  * @returns The editable fields and available navigation buttons.
  */
 export function ModuleFormView({
-  form, disabled, getControls, onSubmit, onDraft, onAction,
+  form, disabled, getControls, onSubmit, onDraft, onAction, characterImages,
 }: ModuleFormViewProps): ReactElement {
   const [values, setValues] = useState(() => Object.fromEntries(
     form.fields.flatMap((field) => field.kind === 'text' ? [[field.id, field.value]] : []),
@@ -157,6 +158,7 @@ export function ModuleFormView({
               aria-labelledby={hasHeader ? tabId + '-tab-' + index : undefined}
               aria-label={hasHeader ? undefined : title}>
               <h2>{title}</h2>
+              {layout === 'character-images' && index === activePanel && characterImages}
               {rows.map((row, rowIndex) => (
                 <div className="module-form-row" key={rowIndex}>
                   {row.flatMap((id) => {

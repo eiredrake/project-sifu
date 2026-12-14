@@ -391,13 +391,44 @@ a {
 }
 
 .character-slot-options {
-  display: grid;
-  place-items: center;
   position: absolute;
-  inset-block-start: 0.25rem;
-  inset-inline-end: 0.25rem;
+  inset-block-start: 0.125rem;
+  inset-inline-end: 0.125rem;
   inline-size: 44px;
+  block-size: 44px;
   padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.character-slot-options::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 24px;
+  block-size: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+  background: var(--surface);
+}
+
+.character-slot-options:hover:not(:disabled) {
+  background: transparent;
+}
+
+.character-slot-options:hover::before {
+  background: var(--surface-raised);
+}
+
+.character-slot-options svg {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  inline-size: 14px;
+  block-size: 14px;
+  fill: var(--text);
 }
 
 .character-other-images {
@@ -907,4 +938,8 @@ main:has([data-dice-visible="true"]) #dice-tray {
 
 .module-form-split .module-form-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.module-form-character-images .character-primary-images {
+  grid-template-columns: 100px minmax(0, 14rem);
 }

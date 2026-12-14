@@ -93,7 +93,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
         { title: 'Skills', layout: 'rating-list' as const, rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
         { title: 'Boons and Banes', layout: 'split' as const, rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
-        { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
+        { title: 'Images', layout: 'character-images' as const, rows: [] },
       ] }),
       fields: [
         ...(isRename ? [] : [{ id: 'points', label: 'Points Left',
@@ -105,18 +105,12 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean): Modu
             .map((field) => {
               const { id, label } = field;
               return id === 'health' || id === 'power' || id === 'sanity'
-                ? poolField(session.character.fields, id, label + ' Maximum')
+                ? poolField(session.character.fields, id, label)
                 : { ...field, kind: 'display' as const, rating: ratings.find((rating) => rating.id === id)?.rating };
             }),
           { id: 'boons', label: 'Boons', kind: 'display' as const, value: 'None' },
           { id: 'banes', label: 'Banes', kind: 'display' as const, value: 'None' },
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
-          { id: 'icon', label: 'Icon', kind: 'display' as const,
-            value: session.character.icon || 'None' },
-          { id: 'profile-image', label: 'Profile Image', kind: 'display' as const,
-            value: session.character.image ? 'Set' : 'None' },
-          { id: 'gallery', label: 'Other Images', kind: 'display' as const,
-            value: session.character.gallery?.length ?? 0 },
         ]),
       ],
     },

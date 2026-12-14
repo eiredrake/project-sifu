@@ -71,6 +71,10 @@ function readState(state: GameState): NeighborhoodWatchState {
 
   if (!isRecord(session) || !rooms.includes(session.currentLocationId) ||
       typeof session.isCharacterCreated !== 'boolean' ||
+      (session.skillRankPayments !== undefined && (!isRecord(session.skillRankPayments) ||
+        !Object.values(session.skillRankPayments).every((ranks) => Array.isArray(ranks) &&
+          ranks.length <= 5 && ranks.every((amount: unknown, index: number) =>
+            amount === 0 || amount === index + 1 || amount === index + 2)))) ||
       (session.ratingFloors !== undefined && (!isRecord(session.ratingFloors) ||
         !Object.values(session.ratingFloors).every((value) =>
           typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5))) ||
@@ -253,16 +257,18 @@ export const gameViews: GameViews = {
       ...session, character: { ...session.character, name: validateName(name) },
     } };
   },
+  characterImages(state) {
+    const { icon, image, gallery } = readState(state).character;
+    return { icon, image, gallery };
+  },
   updateCharacterImage(state, slot, source) {
     const session = readState(state);
-    if (!session.isCharacterCreated) throw new Error('Create a character first.');
     if (slot !== 'icon' && slot !== 'image') throw new TypeError('Invalid character image slot.');
     if (source !== undefined && !isPortableCharacterImage(source)) throw new TypeError('Invalid character image.');
     return { ...state, moduleState: { ...session, character: { ...session.character, [slot]: source } } };
   },
   updateCharacterGallery(state, gallery) {
     const session = readState(state);
-    if (!session.isCharacterCreated) throw new Error('Create a character first.');
     if (!isCharacterGallery(gallery)) throw new Error('Use up to 12 small PNG, JPEG, WebP or GIF images.');
     return { ...state, moduleState: { ...session, character: { ...session.character, gallery: [...gallery] } } };
   },

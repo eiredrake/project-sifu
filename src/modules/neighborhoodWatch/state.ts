@@ -86,6 +86,8 @@ export type NeighborhoodWatchState = {
   readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
+  /** Amount paid per skill rank in the draft, indexed by rank minus one. */
+  readonly skillRankPayments?: Readonly<Record<string, readonly number[]>>;
   readonly ratingFloors?: Readonly<Record<string, number>>;
   readonly inventory: readonly (CharacterInventory[number] & { readonly instanceId?: string })[];
   /** The location type rolled for each discovered square. */

@@ -132,8 +132,8 @@ ratings as CSS-rendered typewriter keys. The number above each row is the curren
 Browse arrows appear when a longer range exceeds the available width.
 During character generation, tap a Statistics or Skills key to buy or refund
 levels immediately. The highest filled key marks the current level. The saved
-character sheet shows a preview before you choose **Apply**. Each level
-costs its new rating plus one point. Character generation allows refunds down
+character sheet shows a preview before you choose **Apply**. Each skill rank
+costs its rank in points. Stats and saves cost their new rating plus one. Character generation allows refunds down
 to a rating's starting value. The saved character sheet allows increases
 within the remaining customization budget. New characters have 50 points.
 During creation, pool maximums cost two points per increase from 10 to 15.
@@ -143,8 +143,8 @@ adversary traits.
 
 ## Character images and transfers
 
-Open a saved game's **View Character** screen and choose **Images** to
-manage the icon, portrait, and gallery. Choose a local image or take a photo
+Use **Images** during character creation or in the saved **View Character**
+screen to manage the icon, portrait, and gallery. Choose a local image or take a photo
 through the browser's native picker. Tap an assigned image to view it.
 Right-click, hold, or use its options button to replace or remove it.
 Character exports include all three image slots and can be imported into

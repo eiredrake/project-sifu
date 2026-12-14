@@ -245,7 +245,7 @@ export function useModuleLibrary() {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
         const state = existing.snapshot.state;
-        const character = views?.character(state);
+        const character = views?.characterImages?.(state) ?? views?.character(state);
         if (!character) throw new Error('That character is no longer available.');
         let next;
         if (target.kind === 'gallery') {

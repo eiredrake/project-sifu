@@ -1,3 +1,5 @@
+import type { CharacterImageTarget } from '../engine/characterImages';
+import { CharacterGallery } from './CharacterGallery';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import type { EngineEvent } from '../engine/engineEvents';
@@ -62,6 +64,7 @@ type ModuleGameProps = {
   readonly mapRequest?: number;
   readonly initial: EngineResult;
   readonly onSave: (snapshot: EngineResult) => void;
+  readonly onSaveCharacterImage: (target: CharacterImageTarget, source?: string) => Promise<boolean>;
   readonly gameModule: GameModule;
   readonly appearance: Appearance;
   readonly preferences: ModulePreferences;
@@ -109,7 +112,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, gameModule, appearance, preferences, disabled, onRollingChange, showMap, mapRequest,
+  initial, onSave, onSaveCharacterImage, gameModule, appearance, preferences, disabled, onRollingChange, showMap, mapRequest,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -124,6 +127,9 @@ export function ModuleGame({
   const [settledRoll, setSettledRoll] = useState<Awaited<ReturnType<typeof rollOnScreen>> | null>(null);
   const { state, narration, sceneLog, actions, map, form, rollOffer, rollPrompt } = play;
   const pending = state.pendingRoll;
+  const views = gameModule.gameViews;
+  const draftImages = form?.panels?.some(({ layout }) => layout === 'character-images')
+    ? views?.characterImages?.(state) : undefined;
   const logViewport = useRef<HTMLDivElement>(null);
   const latestDivider = sceneLog.reduce((last, entry, index) => entry.logDivider ? index : last, -1);
   const currentRoomId = state.currentRoomId;
@@ -357,6 +363,10 @@ export function ModuleGame({
           getControls={formControls
             ? (values) => formControls(form.id, values, state)
             : undefined}
+          characterImages={draftImages && <CharacterGallery icon={draftImages.icon}
+            image={draftImages.image} images={draftImages.gallery ?? []} disabled={areControlsDisabled}
+            canEditPrimary={Boolean(views?.updateCharacterImage)}
+            canEditGallery={Boolean(views?.updateCharacterGallery)} onSave={onSaveCharacterImage} />}
           onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
       {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (

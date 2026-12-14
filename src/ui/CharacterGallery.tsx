@@ -153,7 +153,7 @@ export function CharacterGallery({ icon, image, images, disabled, canEditPrimary
         <ImageSlot slot={addSlot} open={open} disabled={disabled} />
       </div>
     </section>
-    {active && slot && <ImageDialog busy={busy} onClose={close}
+    {active && slot && <ImageDialog busy={busy} lightDismiss={active.mode === 'view'} onClose={close}
       title={active.mode === 'picker' && slot.source ? 'Replace ' + slot.label : slot.label}>
       {active.mode === 'view' && (slot.source && isImageReference(slot.source)
         ? <img className="image-dialog-preview" src={slot.source} alt={slot.label} />

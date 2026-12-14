@@ -117,7 +117,7 @@ Mechanical |  |
 Electronics |  |
 
 ## All skill ratings start at 0 and range from 1 to 5.
-Skills costs n+1 where n is the number you are buying.
+Each skill rank costs its rank in customization points. Add the cost of every rank crossed.
 
 ## Consumables
 Equipment

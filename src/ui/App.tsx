@@ -36,6 +36,7 @@ export function App(): ReactElement {
             showMap={active.showMap ?? false}
             mapRequest={library.mapRequest?.gameId === active.id ? library.mapRequest.sequence : undefined}
             onSave={library.saveProgress}
+            onSaveCharacterImage={(target, source) => library.saveCharacterImage(active, target, source)}
             gameModule={opened.gameModule}
             appearance={appearance}
             preferences={preferences}

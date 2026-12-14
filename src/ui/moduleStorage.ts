@@ -202,7 +202,7 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.33.0', '1.34.0']
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.33.0', '1.34.0', '1.35.0', '1.36.0']
           .includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
@@ -275,7 +275,11 @@ async function upgradeNeighborhoodWatch(
                                                                       ? 'a80ce19240cc56652f9dd8477c3cb0f7a1b6723470e03cea95d83c55f655f44d'
                                                                       : manifest.version === '1.33.0'
                                                                         ? '4eb4d23023485a79c6c838397f1601d831142ac49ba0141e7f1e004fb72fbc3a'
-                                                                        : '09c05008ac904e81e478014903b5b56821f0ab7a886dd6d17b98d9062fc26fd3';
+                                                                        : manifest.version === '1.34.0'
+                                                                          ? '09c05008ac904e81e478014903b5b56821f0ab7a886dd6d17b98d9062fc26fd3'
+                                                                          : manifest.version === '1.35.0'
+                                                                            ? '2a62faf2ceed42683ececaccd64fcbfbf9535a3ff2f85adf78f969dfcc6fd4fd'
+                                                                            : '70c3a9679f3d3fc623fe5ab3ffe5c8f7aa12efcea4836c7f5d6f4245bf52807e';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

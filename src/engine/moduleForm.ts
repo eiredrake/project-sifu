@@ -22,7 +22,7 @@ export type ModuleForm = {
   /** Ordered panels. Fields omitted from panel rows stay visible above every panel. */
   readonly panels?: readonly {
     readonly title: string;
-    readonly layout?: 'rating-list' | 'split';
+    readonly layout?: 'rating-list' | 'split' | 'character-images';
     readonly rows: readonly (readonly string[])[];
   }[];
   readonly presentation?: 'prompt';

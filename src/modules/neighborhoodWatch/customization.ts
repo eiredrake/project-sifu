@@ -32,7 +32,7 @@ function ratings(session: NeighborhoodWatchState) {
 }
 
 /** Returns a signed price for crossing every level between two ratings. */
-function price(from: number, to: number): number {
+function statPrice(from: number, to: number): number {
   const total = (level: number) => level * (level + 3) / 2;
   return total(to) - total(from);
 }
@@ -57,6 +57,21 @@ function minimum(session: NeighborhoodWatchState, id: string, value: number): nu
     ? floor : value;
 }
 
+/** Quotes the crossed ranks and records what they cost for future draft refunds. */
+function skillPrice(session: NeighborhoodWatchState, id: string, from: number, to: number) {
+  const floor = minimum(session, id, from);
+  const saved = session.skillRankPayments?.[id];
+  const previous = Array.from({ length: from }, (_, index) =>
+    index < floor ? 0 : saved?.[index] ?? index + 2);
+  if (to < from) {
+    const cost = -previous.slice(to).reduce((total, amount) => total + amount, 0);
+    return { cost, payments: previous.slice(0, to) };
+  }
+  const purchased = Array.from({ length: to - from }, (_, index) => from + index + 1);
+  return { cost: purchased.reduce((total, amount) => total + amount, 0),
+    payments: [...previous, ...purchased] };
+}
+
 /** Builds module-owned prices and available edits for the shared Rating renderer. */
 export function customizationRatings(session: NeighborhoodWatchState) {
   return ratings(session).map(({ id, label, value, skill, field }) => {
@@ -67,7 +82,7 @@ export function customizationRatings(session: NeighborhoodWatchState) {
       actionPrefix: ratingActionPrefix + id,
       ...(!session.isCharacterCreated ? { appearance: 'pips', commit: 'immediate' } : {}),
       choices: Object.fromEntries(Array.from({ length: 6 }, (_, target) => {
-        const cost = price(value, target);
+        const cost = skill ? skillPrice(session, id, value, target).cost : statPrice(value, target);
         const disabled = target === value || target < floor ||
           (session.isCharacterCreated && target < value) ||
           cost > session.character.fields.unspentPoints;
@@ -97,7 +112,8 @@ export function changeRating(session: NeighborhoodWatchState, actionId: string):
     throw new RangeError('This rating cannot be lowered to that level.');
   }
   const fields = characterFields(session.character.fields);
-  const unspentPoints = spendPoints(fields.unspentPoints, price(entry.value, target));
+  const quote = entry.skill ? skillPrice(session, id, entry.value, target) : undefined;
+  const unspentPoints = spendPoints(fields.unspentPoints, quote?.cost ?? statPrice(entry.value, target));
   const previousSkill = fields.skills.find((skill) =>
     typeof skill !== 'string' && skill.id === entry.field);
   const updated = entry.skill ? {
@@ -108,6 +124,9 @@ export function changeRating(session: NeighborhoodWatchState, actionId: string):
   } : { [entry.field]: target };
   return {
     ...session,
+    ...(quote && !session.isCharacterCreated ? {
+      skillRankPayments: { ...session.skillRankPayments, [id]: quote.payments },
+    } : {}),
     ...(!session.isCharacterCreated && !session.ratingFloors ? {
       ratingFloors: Object.fromEntries(entries.map((rating) => [rating.id, rating.value])),
     } : {}),

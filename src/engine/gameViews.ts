@@ -24,6 +24,9 @@ export type GameViews = {
     Partial<Omit<CharacterProfile, 'name'>> & { readonly gallery?: readonly string[] }) | null;
   readonly map: (state: GameState) => GameView;
   readonly renameCharacter: (state: GameState, name: string) => GameState;
+  /** Image data available during character creation, before the full sheet is available. */
+  readonly characterImages?: (state: GameState) => Pick<CharacterProfile, 'icon' | 'image'> &
+    { readonly gallery?: readonly string[] };
   readonly updateCharacterImage?: (state: GameState, slot: 'icon' | 'image', source?: string) => GameState;
   readonly updateCharacterGallery?: (state: GameState, gallery: readonly string[]) => GameState;
   readonly importCharacter?: (state: GameState, data: unknown) => GameState;

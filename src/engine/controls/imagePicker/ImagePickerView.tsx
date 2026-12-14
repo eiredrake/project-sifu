@@ -54,9 +54,10 @@ export function ImagePicker({ onSelected, disabled, onBusy }: PickerProps) {
 }
 
 /** Opens an image dialog above the app menu, with native focus trapping and Escape. */
-export function ImageDialog({ title, busy, onClose, children }: {
+export function ImageDialog({ title, busy, lightDismiss, onClose, children }: {
   readonly title: string;
   readonly busy?: boolean;
+  readonly lightDismiss?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -69,12 +70,16 @@ export function ImageDialog({ title, busy, onClose, children }: {
     return () => element.close();
   }, []);
   return <dialog ref={dialog} className="image-dialog" aria-labelledby={titleId}
+    onClick={(event) => {
+      if (lightDismiss && !busy && event.target instanceof Element &&
+          !event.target.closest('.image-dialog-content')) onClose();
+    }}
     onCancel={(event) => {
       event.preventDefault();
       if (!busy) onClose();
     }}>
     <h2 id={titleId}>{title}</h2>
-    {children}
-    <button type="button" disabled={busy} onClick={onClose}>Close</button>
+    {lightDismiss ? <div className="image-dialog-content">{children}</div> : children}
+    {!lightDismiss && <button type="button" disabled={busy} onClick={onClose}>Close</button>}
   </dialog>;
 }

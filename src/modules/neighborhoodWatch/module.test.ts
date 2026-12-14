@@ -193,7 +193,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
         { title: 'Skills', rows: expect.arrayContaining([['skill:notice']]) },
         { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
-        { title: 'Images', rows: [['icon', 'profile-image', 'gallery']] },
+        { title: 'Images', layout: 'character-images', rows: [] },
       ],
       fields: [
         { id: 'points', label: 'Points Left', value: 50 },
@@ -204,6 +204,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     expect(formEvent?.form.fields).toEqual(expect.arrayContaining([
       ...['strength', 'dexterity', 'reaction', 'avoid', 'toughness', 'sanity-save'].map((id) =>
         expect.objectContaining({ id, value: 1, rating: expect.objectContaining({ commit: 'immediate' }) })),
+      ...['Health Pool', 'Power Pool', 'Sanity Pool'].map((label) => expect.objectContaining({ label })),
       expect.objectContaining({ id: 'health', value: 10,
         rating: expect.objectContaining({ commit: 'immediate' }) }),
       expect.objectContaining({ id: 'skill:notice', value: 0,
