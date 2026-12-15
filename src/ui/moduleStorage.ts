@@ -202,7 +202,7 @@ async function upgradeNeighborhoodWatch(
     directory = await root.getDirectoryHandle(defaultModuleId);
     const manifest = parseManifest(JSON.parse(await readText(directory, manifestFile)));
     if (manifest.id !== defaultModuleId || manifest.name !== 'Neighborhood Watch' ||
-        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0', '1.42.0', '1.43.0', '1.44.0', '1.45.0', '1.46.0', '1.47.0', '1.48.0', '1.49.0', '1.50.0', '1.51.0']
+        !['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0', '1.21.0', '1.22.0', '1.23.0', '1.24.0', '1.25.0', '1.26.0', '1.27.0', '1.28.0', '1.29.0', '1.30.0', '1.31.0', '1.32.0', '1.33.0', '1.34.0', '1.35.0', '1.36.0', '1.37.0', '1.38.0', '1.39.0', '1.40.0', '1.41.0', '1.42.0', '1.43.0', '1.44.0', '1.45.0', '1.46.0', '1.47.0', '1.48.0', '1.49.0', '1.50.0', '1.51.0', '1.52.0']
           .includes(manifest.version) ||
         starter.manifest.version.localeCompare(manifest.version, 'en', { numeric: true }) <= 0) {
       return;
@@ -309,7 +309,9 @@ async function upgradeNeighborhoodWatch(
                                                                                                         ? '8acec865f13f236e8c5733274c897d9e7ca3f1fd25157c489274577a1ef158d6'
                                                                                                         : manifest.version === '1.50.0'
                                                                                                           ? 'bf5ee1ce4ccd85613963eaf0a75ba3acf99d76a7ad9335299d0900b9d6303731'
-                                                                                                          : 'faaa95a4e341c53e792f3d0a8a8b32412b0a3274fd421296dfa2229c14526d54';
+                                                                                                          : manifest.version === '1.51.0'
+                                                                                                            ? 'faaa95a4e341c53e792f3d0a8a8b32412b0a3274fd421296dfa2229c14526d54'
+                                                                                                            : '0e282702d1335f755f2a8aeff0c1bf8da40f191ad6336e810c1cd1106f2f0aeb';
     source = await readText(directory, manifest.entryPoint);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError ||

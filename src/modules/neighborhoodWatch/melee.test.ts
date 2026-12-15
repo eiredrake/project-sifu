@@ -27,13 +27,25 @@ test('resistance and Toughness fully absorb seven slashing damage', () => {
   expect(result.lines.join(' ')).toContain('1 + 2 = 3 absorbed from 3 damage');
 });
 
-test('immunity ends resolution and Block replaces Toughness', () => {
+test('blunt damage can hurt the Scarecrow, while immunity still protects other enemies', () => {
   const blunt = { ...startFight({ ...barry, weapon: fists }, scarecrow), phase: 'damage' as const };
-  const immune = rollFight(blunt, 4);
+  const hit = rollFight(blunt, 4);
+  expect(hit.fight.phase).toBe('absorb');
+  expect(rollFight(hit.fight, 1).fight.fighters.enemy.health).toBe(11);
+  const immune = rollFight({ ...blunt, fighters: { ...blunt.fighters,
+    enemy: { ...scarecrow, name: 'Other enemy', immunity: ['blunt'] },
+  } }, 4);
   expect(immune.fight.phase).toBe('defend');
   expect(immune.lines.join(' ')).toContain('immune to blunt');
-  const block = { ...startFight(barry, scarecrow), phase: 'absorb' as const, acting: 'enemy' as const,
-    defense: 'Block' as const, remaining: 9 };
+});
+
+test('a hit against Block rolls Block absorption in place of Toughness', () => {
+  const attack = beginAttack({ ...startFight(barry, scarecrow), acting: 'enemy' }, 'Block');
+  expect(hitTarget(barry, 'Block')).toBe(8);
+  const landed = rollFight(attack, 3);
+  expect(landed.fight.phase).toBe('damage');
+  const block = rollFight(landed.fight, 6).fight;
+  expect(block).toMatchObject({ phase: 'absorb', remaining: 9, defense: 'Block' });
   const result = rollFight(block, 1);
   expect(result.fight.fighters.player.health).toBe(9);
   expect(result.lines.join(' ')).toContain('Barry Block: 1 + 7 = 8');
@@ -80,7 +92,7 @@ test('piercing resistance subtracts four and fire vulnerability skips Toughness'
 
 test('adversary definitions reject conflicting traits and overly long descriptions', () => {
   expect(() => defineAdversary({ ...scarecrow, vulnerability: ['slashing'] })).toThrow();
-  expect(() => defineAdversary({ ...scarecrow, vulnerability: ['blunt'] })).toThrow();
+  expect(() => defineAdversary({ ...scarecrow, immunity: ['blunt'], vulnerability: ['blunt'] })).toThrow();
   expect(() => defineAdversary({ ...scarecrow, description: 'x'.repeat(256) })).toThrow();
 });
 
@@ -129,4 +141,30 @@ test('the Scarecrow owns its initiative and every exploding continuation', () =>
   expect(restored.state.pendingRoll?.owner).toBe('adversary');
   const resolved = submitRoll(restored.state, [3], module);
   expect((resolved.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee?.initiative.enemy).toBe(15);
+});
+
+test('Barry chooses a fixed Dodge TN of 11 and only the adversary rolls to hit it', () => {
+  const initial = startSession(module);
+  const created = submitForm(withCreationPoints(initial.state), 'create-character', { name: 'Barry' }, module);
+  const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  const discovered = submitRoll(entered.state, [4], module);
+  const session = discovered.state.moduleState as NeighborhoodWatchState;
+  const tuned = { ...discovered.state, moduleState: { ...session, defaultDefense: 'Parry',
+    character: { ...session.character, fields: {
+      ...session.character.fields, dexterity: 3, skills: [{ id: 'dodge', rating: 3 }],
+    } },
+  } };
+  const spawned = selectAction(tuned, 'melee:spawn:AA:0:opponent', module);
+  const first = submitRoll(spawned.state, [1], module);
+  const defend = submitRoll(first.state, [8], module);
+  expect(defend.state.pendingRoll).toBeNull();
+  expect(defend.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'melee:Dodge', label: 'Use Dodge (TN 11)',
+  }));
+  const next = selectAction(defend.state, 'melee:Dodge', module);
+  expect(next.state.pendingRoll).toMatchObject({ actionId: 'melee:roll', owner: 'adversary' });
+  const fight = (result: ReturnType<typeof submitRoll>) =>
+    (result.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee;
+  expect(fight(submitRoll(next.state, [5], module))?.phase).toBe('turn');
+  expect(fight(submitRoll(next.state, [6], module))?.phase).toBe('damage');
 });

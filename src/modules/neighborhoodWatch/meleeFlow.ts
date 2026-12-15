@@ -15,7 +15,12 @@ export function migrateSavedMelee(session: NeighborhoodWatchState): Neighborhood
   let scenes = session.scenes;
   for (const scene of Object.values(session.scenes ?? {})) {
     if (!scene?.melee) continue;
-    const melee = migrateFight(scene.melee);
+    let melee = migrateFight(scene.melee);
+    const enemy = melee.fighters.enemy;
+    if (scene.encounter?.statBlockId === scarecrow.id && enemy.immunity?.includes('blunt')) {
+      melee = { ...melee, fighters: { ...melee.fighters,
+        enemy: { ...enemy, immunity: enemy.immunity.filter((type) => type !== 'blunt') } } };
+    }
     if (melee !== scene.melee) scenes = { ...scenes, [scene.locationId]: { ...scene, melee } };
   }
   return scenes === session.scenes ? session : { ...session, scenes };
@@ -50,12 +55,11 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
-    const preferred = available.find((defense) => defense === session.defaultDefense) ?? available[0];
-    return [
-      offer('defend', preferred ? `Use ${preferred} (TN ${hitTarget(fight.fighters.player, preferred)})` : 'Use base defense'),
-      ...available.filter((defense) => defense !== preferred).map((defense) =>
-        offer(defense, `Switch to ${defense} (TN ${hitTarget(fight.fighters.player, defense)})`)),
-    ];
+    const preferred = available.find((defense) => defense === session.defaultDefense);
+    if (!available.length) return [offer('defend', `Use base defense (TN ${hitTarget(fight.fighters.player)})`)];
+    return [...(preferred ? [preferred, ...available.filter((defense) => defense !== preferred)] : available)]
+      .map((defense) => offer(defense === preferred ? 'defend' : defense,
+        `Use ${defense} (TN ${hitTarget(fight.fighters.player, defense)})`));
   }
   const side = fight.phase === 'absorb' ? opponent(fight.acting) : fight.acting;
   const stage = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Block' : 'Toughness' : fight.phase;

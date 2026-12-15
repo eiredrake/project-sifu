@@ -105,7 +105,7 @@ export const scarecrow = defineAdversary({
   weapon: sickle, weapons: [sickle], loot: [],
   tags: [tags.evil, tags.animated, tags.magical, tags.flammable],
   personality: 'joking, murderous, unafraid',
-  roomToEvade: true, immunity: ['blunt'], vulnerability: ['fire'],
+  roomToEvade: true, vulnerability: ['fire'],
   resistances: { slashing: 4, piercing: 4 },
 });
 
