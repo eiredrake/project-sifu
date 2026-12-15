@@ -1069,3 +1069,14 @@ main:has([data-dice-visible="true"]) #dice-tray {
 .item-summary ul {
   margin-block: 0 0.35rem;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-log [data-live-highlight] {
+    animation: scene-log-highlight 900ms ease-out;
+  }
+}
+
+@keyframes scene-log-highlight {
+  0%, 100% { text-shadow: none; }
+  40% { text-shadow: 0 0 0.65rem var(--accent); }
+}

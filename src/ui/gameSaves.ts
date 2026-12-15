@@ -179,6 +179,7 @@ function validEvent(event: unknown): boolean {
             (typeof field.value === 'number' && Number.isFinite(field.value))))));
     case 'actionOffered':
       return typeof event.actionId === 'string' && typeof event.label === 'string' &&
+        (event.startsRoll === undefined || typeof event.startsRoll === 'boolean') &&
         (event.items === undefined || (Array.isArray(event.items) &&
           event.items.every((item: unknown) => typeof item === 'string'))) &&
         (event.choices === undefined || (Array.isArray(event.choices) &&

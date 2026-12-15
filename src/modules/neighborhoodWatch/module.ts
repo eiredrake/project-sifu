@@ -748,6 +748,9 @@ const moduleDefinition = {
       const current = step.session.scenes?.[scene.locationId];
       return [{ type: 'replaceModuleState', moduleState: step.session },
         ...step.lines.map((line) => logText(line)),
+        ...(step.highlight ? [logText(step.highlight)] : []),
+        ...(step.feedback ? [{ type: 'showToast' as const,
+          toast: { kind: 'warning' as const, message: step.feedback } }] : []),
         ...(inMelee(current) ? combatControls(step.session, current, step.continuation)
           : locationRequests(step.session, false)),
         ...(step.immunityMessage ? [{ type: 'showToast' as const,

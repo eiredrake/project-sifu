@@ -24,7 +24,7 @@ test('resistance and Toughness fully absorb seven slashing damage', () => {
   expect(hit.fight.remaining).toBe(3);
   const result = rollFight(hit.fight, 1);
   expect(result.fight.fighters.enemy.health).toBe(15);
-  expect(result.lines.join(' ')).toContain('1 + 2 = 3 absorbed from 3 damage');
+  expect(result.lines).toContain('Possessed Scarecrow took no damage.');
 });
 
 test('blunt damage can hurt the Scarecrow, while immunity still protects other enemies', () => {
@@ -48,7 +48,7 @@ test('a hit against Block rolls Block absorption in place of Toughness', () => {
   expect(block).toMatchObject({ phase: 'absorb', remaining: 9, defense: 'Block' });
   const result = rollFight(block, 1);
   expect(result.fight.fighters.player.health).toBe(9);
-  expect(result.lines.join(' ')).toContain('Barry Block: 1 + 7 = 8');
+  expect(result.lines).toContain('You take 1 damage (reduced).');
 });
 
 test('initiative explodes, breaks a total tie by Reaction, and rerolls an exact tie', () => {
@@ -195,7 +195,12 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   expect(damage.state.pendingRoll?.owner).toBeUndefined();
   const absorbed = submitRoll(damage.state, [3], module);
   expect(fight(absorbed)).toMatchObject({ phase: 'turn', fighters: { player: { health: 7 } } });
-  expect(module.gameLog?.(absorbed.state).filter(({ text }) => text.includes('loses 3 Health'))).toHaveLength(1);
+  expect(module.gameLog?.(absorbed.state).filter(({ text }) => text === 'You take 3 damage (reduced).')).toHaveLength(1);
+  const fullyAbsorbed = submitRoll(damage.state, [8], module);
+  expect(fight(fullyAbsorbed)?.fighters.player.health).toBe(10);
+  expect(fullyAbsorbed.events.flatMap((event) =>
+    event.type === 'textOutput' && event.target === 'sceneLog' ? [event.text] : []))
+    .toEqual(['You took no damage.']);
 
   const preferred = submitRoll({ ...incoming.state, moduleState: {
     ...(incoming.state.moduleState as NeighborhoodWatchState), defaultDefense: 'Dodge',

@@ -6,7 +6,7 @@ import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, defenses, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
   migrateFight, rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
-import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState } from './state';
+import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
 
 /** Determines whether the current scene is in a melee fight. */
 export function inMelee(scene?: NeighborhoodWatchScene): boolean {
@@ -71,10 +71,13 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
       : scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
     ...(!fight?.escaped || fight.fighters.enemy.health <= 0 ? [spawnMenu(scene)] : []),
   ] : [];
-  if (fight.phase === 'turn' && firingIssue(session, fight.fighters.player.weapon)) {
-    return [offer('attack', 'Firing unavailable: ' + fight.fighters.player.weapon.name)];
+  if (fight.phase === 'turn') {
+    const weapon = fight.fighters.player.weapon;
+    const issue = firingIssue(session, weapon);
+    return [{ type: 'offerAction', actionId: 'melee:attack', startsRoll: !issue,
+      label: !issue ? 'Attack with ' + weapon.name
+        : weapon.ammunitionId ? 'Pistol — Out of Ammo' : 'Firing unavailable: ' + weapon.name }];
   }
-  if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
     const cover = availableCover(scene.cover, 'player');
     return defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover).map((defense) => {
@@ -108,12 +111,14 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
 /** Applies one valid combat choice or one completed die to the saved combat state. */
 export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   action: string, face?: number): { session: NeighborhoodWatchState; lines: readonly string[];
-    continuation?: boolean; immunityMessage?: string } | undefined {
+    continuation?: boolean; immunityMessage?: string; feedback?: string; highlight?: SceneLogEntry } | undefined {
   let fight: Fight | undefined = scene.melee;
   let defaultDefense = session.defaultDefense;
   let lines: readonly string[] = [];
   let continuation: boolean | undefined;
   let immunityMessage: string | undefined;
+  let feedback: string | undefined;
+  let highlight: SceneLogEntry | undefined;
   let nextScene = scene;
   if (action.startsWith('melee:spawn:')) {
     if (inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
@@ -164,7 +169,14 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     lines = ['Equipped ' + equippedWeapon(session).name + '.'];
   } else if (fight.phase === 'turn' && action === 'melee:attack') {
     const { name, weapon } = fight.fighters.player;
+    const issue = firingIssue(session, weapon);
+    if (issue) return { session, lines: [], feedback: weapon.ammunitionId
+      ? 'Your pistol clicks empty. Switch weapons!' : issue };
     session = chamberShot(session, weapon);
+    if (weapon.ammunitionId && firingIssue(session, weapon)) {
+      feedback = 'Your pistol is empty. Switch weapons!';
+      highlight = { text: feedback, emphasis: 'highlight' };
+    }
     const cover = availableCover(scene.cover, 'enemy');
     fight = beginAttack(fight, npcDefense(fight, cover), cover);
     if (weapon.ranged) lines = [name + ' fires ' + weapon.name + ' at ' + fight.fighters.enemy.name + '.'];
@@ -181,6 +193,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     character: { ...session.character, fields: { ...session.character.fields,
       health: fight.fighters.player.health } },
     scenes: { ...session.scenes, [scene.locationId]: { ...nextScene, melee: fight,
-      log: [...(scene.log ?? []), ...lines] } },
-  }, lines, continuation, immunityMessage };
+      log: [...(scene.log ?? []), ...lines,
+        ...(highlight ? [highlight] : [])] } },
+  }, lines, continuation, immunityMessage, feedback, highlight };
 }

@@ -160,7 +160,9 @@ kits charges or refunds the difference. Gear is granted when the character is
 finalized. Worn clothing and armor and the single equipped weapon use no carried
 slots. Open **Menu → View Character Sheet → Inventory** to change equipment.
 During combat, you can switch weapons from the sheet or **Equip Weapon** when
-it is your turn to choose an action. The Small Pistol uses Projectiles and
+it is your turn to choose an action. **Attack** starts the roll immediately.
+Select **Enter attacks manually** to enter the dice result yourself. Automatic
+adversary rolls resolve in the background. The Small Pistol uses Projectiles and
 consumes one round of Pistol Ammunition per shot. Police Officer and Gang Member
 kits include six rounds. A concrete barrier in a newly discovered parking lot
 can provide cover against shots, and its resistance wears down when a shot

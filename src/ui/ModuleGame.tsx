@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { getDiceShape } from '../engine/diceExpression';
 import { ToastViewport, type ActiveToast } from '../engine/controls/toast/ToastViewport';
 import { defaultDicePreferences, type DicePreferences } from './dicePreferences';
 import type { CharacterImageTarget } from '../engine/characterImages';
@@ -133,6 +134,9 @@ export function ModuleGame({
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
+  const [manualAttacks, setManualAttacks] = useState(false);
+  const startAttackRoll = useRef<GameState['pendingRoll']>(null);
+  const backgroundRoll = useRef<GameState['pendingRoll']>(null);
   const [settledRoll, setSettledRoll] = useState<{
     faces: readonly number[]; hasCanvas: boolean; color: string; durationSeconds: number;
   } | null>(null);
@@ -147,6 +151,8 @@ export function ModuleGame({
   const logViewport = useRef<HTMLDivElement>(null);
   const latestDivider = sceneLog.reduce((last, entry, index) => entry.logDivider ? index : last, -1);
   const currentRoomId = state.currentRoomId;
+  const pulsingLogIndex = sceneLog.reduce((last, { text, emphasis }, index) =>
+    emphasis === 'highlight' && toasts.some((toast) => toast.message === text) ? index : last, -1);
 
   useEffect(() => {
     const viewport = logViewport.current;
@@ -212,7 +218,14 @@ export function ModuleGame({
    */
   function handleAction(actionId: string): void {
     try {
-      applyResult(selectAction(state, actionId, gameModule));
+      const result = selectAction(state, actionId, gameModule);
+      const startsRoll = actions.some((action) => action.actionId === actionId && action.startsRoll) &&
+        result.state.pendingRoll !== null;
+      applyResult(result);
+      if (startsRoll) {
+        if (manualAttacks) setIsManual(true);
+        else startAttackRoll.current = result.state.pendingRoll;
+      }
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not complete that action.');
     }
@@ -312,16 +325,34 @@ export function ModuleGame({
     }
   }
 
-  const autoRoll = useEffectEvent(() => { void handleAnimatedRoll(); });
+  const autoRoll = useEffectEvent(() => {
+    if (!pending || backgroundRoll.current === pending) return;
+    backgroundRoll.current = pending;
+    try {
+      const { diceCount, sides } = getDiceShape(pending.diceExpression);
+      const faces = Array.from({ length: diceCount }, () => 1 + Math.floor(Math.random() * sides));
+      applyResult(submitRoll(state, faces, gameModule));
+    } catch (error) {
+      setFailedAutoRoll(pending);
+      setPlayError(error instanceof Error ? error.message : 'Could not resolve the adversary roll.');
+    }
+  });
+  const animateAttack = useEffectEvent(() => { void handleAnimatedRoll(); });
+  const rollsInBackground = Boolean(pending && pending !== failedAutoRoll && owner === 'adversary' &&
+    dicePreferences.autoRollAdversary);
   useEffect(() => {
-    if (pending && pending !== failedAutoRoll && owner === 'adversary' &&
-        dicePreferences.autoRollAdversary && !isRolling && !settledRoll && !disabled) autoRoll();
-  }, [pending, failedAutoRoll, owner, dicePreferences.autoRollAdversary, isRolling, settledRoll, disabled]);
+    if (!pending || disabled || isRolling) return;
+    if (rollsInBackground) autoRoll();
+    else if (startAttackRoll.current === pending) {
+      startAttackRoll.current = null;
+      animateAttack();
+    }
+  }, [pending, rollsInBackground, isRolling, disabled]);
 
   const { formControls } = gameModule;
   const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>
     event.type === 'textOutput' && event.target === 'dicePrompt') : undefined;
-  const rollLabel = pending
+  const rollLabel = rollsInBackground ? undefined : pending
     ? (promptText?.type === 'textOutput' ? promptText.text : undefined) ??
       rollPrompt?.label ?? `Roll ${pending.diceExpression}`
     : rollOffer?.label;
@@ -397,7 +428,10 @@ export function ModuleGame({
             <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}>{text}</p>)}
           <div className="scene-current-visit">
             {sceneLog.slice(Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
-              <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}>{text}</p>)}
+              <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}
+                data-live-highlight={index + Math.max(0, latestDivider) === pulsingLogIndex || undefined}>
+                {text}
+              </p>)}
           </div>
         </div>
       </section>
@@ -440,6 +474,11 @@ export function ModuleGame({
               )}
             </>
           )}
+          {!pending && actions.some(({ startsRoll }) => startsRoll) && <label>
+            <input type="checkbox" checked={manualAttacks} disabled={areControlsDisabled}
+              onChange={(event) => setManualAttacks(event.currentTarget.checked)} />
+            Enter attacks manually
+          </label>}
           {!pending && actions.map(({ actionId, label, icon, description, choices, items }) => choices ? (
             <ActionMenu key={actionId} label={label} description={description} items={items} disabled={areControlsDisabled}
               choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}

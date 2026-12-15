@@ -60,6 +60,7 @@ export type Fight = {
   readonly coverId?: string;
   readonly incomingAttack?: { readonly total: number; readonly dice: readonly number[] };
   readonly remaining?: number;
+  readonly damageReduced?: boolean;
   readonly escaped?: boolean;
 };
 
@@ -202,7 +203,7 @@ export function startFight(player: Fighter, enemy: Fighter, surprised?: Side): F
 /** Clears the previous attack and starts the next combatant’s turn. */
 function turn(fight: Fight, acting: Side): Fight {
   return { ...fight, acting, phase: acting === 'player' ? 'turn' : 'attack',
-    dice: [], remaining: undefined, defense: undefined, coverId: undefined, incomingAttack: undefined };
+    dice: [], remaining: undefined, damageReduced: undefined, defense: undefined, coverId: undefined, incomingAttack: undefined };
 }
 
 /** Announces the committed enemy attack before the dice UI receives its prompt. */
@@ -262,12 +263,16 @@ export type Step = { readonly fight: Fight; readonly lines: readonly string[]; r
   readonly immunityMessage?: string; readonly coverWear?: string };
 
 /** Applies a single completed attack's damage and advances the saved turn. */
-function finishAttack(fight: Fight, damage: number, lines: readonly string[]): Step {
+function finishAttack(fight: Fight, damage: number, lines: readonly string[], reduced = false): Step {
   const side = opponent(fight.acting);
   const target = fight.fighters[side];
   const health = Math.max(0, target.health - damage);
   const updated = { ...fight, fighters: { ...fight.fighters, [side]: { ...target, health } } };
-  const outcome = [...lines, `${target.name} loses ${target.health - health} Health (${health} remaining).`];
+  const loss = target.health - health;
+  const subject = side === 'player' ? 'You' : target.name;
+  const verb = side === 'player' ? ' take ' : ' takes ';
+  const outcome = [...lines, loss === 0 ? subject + ' took no damage.'
+    : subject + verb + loss + ' damage' + (reduced ? ' (reduced).' : '.')];
   return health === 0 ? { fight: { ...updated, phase: 'finished', dice: [] },
     lines: [...outcome, `${target.name} can no longer fight.`] } : advanceTurn(updated, outcome);
 }
@@ -333,7 +338,7 @@ export function rollFight(fight: Fight, face: number, objects?: readonly CoverOb
       return resolveHit(next, total, math);
     case 'damage': {
       const type = attacker.weapon.type;
-      const lines = [`${attacker.name} rolls ${type} damage: ${math}.`];
+      const lines: string[] = [];
       const cover = attacker.weapon.ranged && fight.defense === 'Cover'
         ? availableCover(objects?.filter(({ id }) => id === fight.coverId), opponent(fight.acting))
         : undefined;
@@ -351,18 +356,17 @@ export function rollFight(fight: Fight, face: number, objects?: readonly CoverOb
       }
       const resistance = defender.resistances?.[type] ?? 0;
       const remaining = Math.max(0, incoming - resistance);
-      lines.push(`Resistance ${resistance} leaves ${remaining} damage.`);
       if (!remaining) return { ...finishAttack(next, 0, lines), coverWear };
       if (fight.defense !== 'Block' && defender.vulnerability?.includes(type)) {
-        return { ...finishAttack(next, remaining, [...lines, `${type} vulnerability skips Toughness.`]), coverWear };
+        return { ...finishAttack(next, remaining, [...lines, `${type} vulnerability skips Toughness.`], remaining < total), coverWear };
       }
-      return { fight: { ...next, phase: 'absorb', remaining }, lines, coverWear };
+      return { fight: { ...next, phase: 'absorb', remaining, damageReduced: remaining < total }, lines, coverWear };
     }
     case 'absorb': {
       const remaining = fight.remaining ?? 0;
-      return finishAttack(next, Math.max(0, remaining - total), [
-        `${defender.name} ${fight.defense === 'Block' ? 'Block' : 'Toughness'}: ${math} absorbed from ${remaining} damage.`,
-      ]);
+      const absorbed = Math.max(0, total);
+      return finishAttack(next, Math.max(0, remaining - absorbed), [],
+        fight.damageReduced || absorbed > 0);
     }
     default: throw new Error('Combat is not awaiting a die.');
   }

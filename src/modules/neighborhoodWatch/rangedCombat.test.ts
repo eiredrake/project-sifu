@@ -69,6 +69,14 @@ test('a pistol miss still uses exactly one round and reload does not charge agai
 
 test('pistol attack and damage use Projectiles and exploding dice, then piercing resistance and Toughness', () => {
   const committed = shoot(start(false, 1, 3));
+  const emptyWarning = 'Your pistol is empty. Switch weapons!';
+  expect(committed.events.filter(({ type }) => type === 'toastRequested')).toEqual([
+    { type: 'toastRequested', toast: { kind: 'warning', message: emptyWarning } },
+  ]);
+  expect(committed.events).toContainEqual(expect.objectContaining({
+    type: 'textOutput', text: emptyWarning, emphasis: 'highlight',
+  }));
+  expect(module.gameLog?.(committed.state).filter(({ text }) => text === emptyWarning)).toHaveLength(1);
   expect(state(committed).inventory.find(({ itemId }) => itemId === 'pistol-ammunition')).toBeUndefined();
   expect(rollBonus(state(committed).scenes!.AA!.melee!)).toBe(4);
   const continued = submitRoll(committed.state, [10], module);
@@ -79,13 +87,17 @@ test('pistol attack and damage use Projectiles and exploding dice, then piercing
   const resolved = submitRoll(damage.state, [1], module);
   expect(state(resolved).scenes?.AA?.melee?.fighters.enemy.health).toBe(13);
   expect(module.gameLog?.(resolved.state)).toContainEqual(expect.objectContaining({
-    text: 'Barry rolls piercing damage: 5 + 4 = 9.',
+    text: 'Possessed Scarecrow takes 2 damage (reduced).',
   }));
 });
 
 test('an empty pistol explains the missing compatible ammo and leaves Equip Weapon available', () => {
   const empty = start(false, 0);
-  expect(() => shoot(empty)).toThrow('No Pistol Ammunition');
+  const rejected = shoot(empty);
+  expect(rejected.state).toEqual(empty.state);
+  expect(rejected.events).toContainEqual({ type: 'toastRequested',
+    toast: { kind: 'warning', message: 'Your pistol clicks empty. Switch weapons!' } });
+  expect(rejected.events).toContainEqual(expect.objectContaining({ label: 'Pistol — Out of Ammo' }));
   expect(empty.state.pendingRoll).toBeNull();
   expect(empty.events).toContainEqual(expect.objectContaining({ label: 'Equip Weapon' }));
 });
