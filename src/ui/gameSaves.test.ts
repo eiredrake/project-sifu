@@ -68,12 +68,12 @@ test('validates and preserves physical stats and character tags in saved games',
   expect(resumed.state.moduleState).toMatchObject({ character: { fields: { strength: 2, dexterity: 5 } } });
   const sheet = module.gameViews?.character(resumed.state);
   expect(sheet?.fields).toContainEqual({
-    label: 'Tags', value: 'neighborhood-watch:hardened', readOnlyTextbox: true,
+    id: 'tags', label: 'Tags', value: 'neighborhood-watch:hardened', readOnlyTextbox: true,
   });
   expect(sheet?.fields).toEqual(expect.arrayContaining([
     expect.objectContaining({ label: 'Strength', rating: expect.objectContaining({ value: 2 }) }),
     expect.objectContaining({ label: 'Notice', rating: expect.objectContaining({ value: 0, unranked: 0 }) }),
-    { label: 'Health Pool', value: '10/10' },
+    expect.objectContaining({ label: 'Health Pool', value: '10/10' }),
   ]));
   expect(sheet?.data).toMatchObject({ fields: { strength: 2, dexterity: 5 },
     tags: ['neighborhood-watch:hardened'] });

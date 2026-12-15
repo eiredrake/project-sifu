@@ -80,3 +80,61 @@ test('overloaded legacy saves keep their stacks and can reduce them, while full 
   expect(full.moduleState.inventory).toHaveLength(1);
   expect(full.moduleState.scenes.AA.visibleGear).toEqual(scene.visibleGear);
 });
+
+
+test('Police Officer clothing and armor are worn, and equipping one pistol leaves a spare carried', () => {
+  const draft = startSession(module);
+  const kit = selectAction(withCreationPoints(draft.state, 3), 'creation:kit:police-officer', module);
+  const officer = submitForm(kit.state, 'create-character', { name: 'Police Officer' }, module);
+  expect(carryingCapacity(stateOf(officer)).used).toBe(7);
+  const issued = stateOf(officer).inventory.map((stack) => stack.itemId === 'small-pistol'
+    ? { ...stack, instanceId: 'issued' } : stack);
+  const withSpare = { ...officer, state: { ...officer.state, moduleState: { ...stateOf(officer),
+    inventory: [...issued, { itemId: 'small-pistol', instanceId: 'spare', quantity: 1 }],
+  } } };
+  expect(carryingCapacity(stateOf(withSpare)).used).toBe(8);
+  const restored = restoreSession(JSON.parse(JSON.stringify(act(withSpare, 'Equip Small Pistol'))), module);
+  expect(stateOf(restored).equippedWeaponStack).toMatchObject({ instanceId: 'issued', quantity: 1 });
+  expect(stateOf(restored).inventory.filter(({ itemId }) => itemId === 'small-pistol')).toEqual([
+    { itemId: 'small-pistol', instanceId: 'spare', quantity: 1 },
+  ]);
+  expect(carryingCapacity(stateOf(restored)).used).toBe(7);
+  expect(module.gameViews?.character(restored.state)?.fields).toContainEqual(
+    expect.objectContaining({ label: 'Equipped Weapon', value: 'Small Pistol' }),
+  );
+
+  const full = { ...restored, state: { ...restored.state, moduleState: { ...stateOf(restored),
+    inventory: [...stateOf(restored).inventory, { itemId: 'book', quantity: 3 }],
+  } } };
+  expect(() => act(full, 'Equip Unarmed')).toThrow('Free up 1 slot.');
+  expect(() => act(full, 'Unequip Civilian Vest')).toThrow('Free up 1 slot.');
+  expect(stateOf(full).equippedWeaponStack?.instanceId).toBe('issued');
+  expect(stateOf(full).capacityGear?.outerLayer?.itemId).toBe('civilian-vest');
+
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    const entered = selectAction(selectAction(restored.state, 'AA', module).state, 'begin', module);
+    const scene = submitRoll(entered.state, [4], module);
+    const spawned = selectAction(scene.state, 'melee:spawn:AA:0:opponent', module);
+    const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
+    expect(turn.events).toContainEqual(expect.objectContaining({
+      type: 'actionOffered', label: 'Firing unavailable: Small Pistol',
+    }));
+    expect(() => selectAction(turn.state, 'melee:attack', module)).toThrow('Ranged combat is unavailable');
+    expect(turn.state.pendingRoll).toBeNull();
+    const unarmed = selectAction(turn.state, 'melee:equip:unarmed', module);
+    expect(unarmed.events).toContainEqual(expect.objectContaining({
+      type: 'actionOffered', label: 'Attack with fists',
+    }));
+  } finally {
+    random.mockRestore();
+  }
+});
+
+test('swapping to a smaller weapon rejects the swap when its predecessor will not fit', () => {
+  const rifle = act(saved([{ itemId: 'rifle', quantity: 1 }, { itemId: 'small-pistol', quantity: 1 },
+    { itemId: 'book', quantity: 9 }]), 'Equip Rifle');
+  expect(carryingCapacity(stateOf(rifle)).used).toBe(10);
+  expect(() => act(rifle, 'Equip Small Pistol')).toThrow('Free up 2 slots.');
+  expect(stateOf(rifle).equippedWeaponStack?.itemId).toBe('rifle');
+});

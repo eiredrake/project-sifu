@@ -1,0 +1,101 @@
+import { useEffect, useState, type ReactElement } from 'react';
+import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
+import type { GameViews } from '../engine/gameViews';
+import type { ModuleForm } from '../engine/moduleForm';
+import { CharacterGallery } from './CharacterGallery';
+import { ModuleFormView } from './ModuleFormView';
+import { download } from './download';
+import type { SavedGame } from './gameSaves';
+import { loadModule } from './moduleStorage';
+import type { ModuleLibrary } from './useModuleLibrary';
+import './characterSheetDialog.css';
+
+/** Hosts a module-authored character sheet in a scrollable app dialog. */
+export function CharacterSheetDialog({ game, library, isRolling, onClose }: {
+  readonly game: SavedGame;
+  readonly library: ModuleLibrary;
+  readonly isRolling: boolean;
+  readonly onClose: () => void;
+}): ReactElement {
+  const [views, setViews] = useState<GameViews>();
+  const [error, setError] = useState('');
+  const activeViews = library.opened?.gameId === game.id ? library.opened.gameModule.gameViews : undefined;
+  const moduleViews = activeViews ?? views;
+  const disabled = isRolling || library.isBusy;
+  useEffect(() => {
+    if (activeViews) return;
+    let current = true;
+    void loadModule(game.moduleId).then(({ gameModule }) => {
+      if (!current) return;
+      if (gameModule.gameViews) setViews(gameModule.gameViews);
+      else setError('This game system does not provide a character sheet.');
+    }).catch((cause: unknown) => {
+      if (current) setError(cause instanceof Error ? cause.message : 'Could not open the character sheet.');
+    });
+    return () => { current = false; };
+  }, [activeViews, game.moduleId]);
+
+  let character: ReturnType<GameViews['character']> | undefined;
+  let viewError = error;
+  try {
+    character = moduleViews?.character(game.snapshot.state);
+  } catch (cause) {
+    viewError = cause instanceof Error ? cause.message : 'Could not read the character.';
+  }
+
+  const form: ModuleForm | undefined = character && {
+    id: 'character-sheet', title: 'Character Details', submitLabel: '',
+    fields: character.fields.map((field) => ({ ...field, id: field.id ?? field.label, kind: 'display' })),
+    panels: character.panels ?? [
+      { title: 'Statistics', rows: character.fields.map(({ id, label }) => [id ?? label]) },
+      { title: 'Inventory', rows: [] },
+      { title: 'Images', layout: 'character-images', rows: [] },
+    ],
+  } || undefined;
+
+  return <ImageDialog title="Character Sheet" className="character-sheet-dialog" onClose={onClose}>
+    <div className="character-sheet-scroll">
+      {viewError && <p role="alert">{viewError}</p>}
+      {library.notice && <p role="status">{library.notice}</p>}
+      {character && form ? <>
+        <form className="character-sheet-name" onSubmit={(event) => {
+          event.preventDefault();
+          const name = String(new FormData(event.currentTarget).get('name') ?? '');
+          void library.renameCharacter(game, name);
+        }}>
+          <label>Character name <input name="name" key={character.name} defaultValue={character.name} /></label>
+          <button type="submit" disabled={disabled}>Save character name</button>
+        </form>
+        {character.description && <p>{character.description}</p>}
+        <ModuleFormView form={form} sheet disabled={disabled} onDraft={() => {}}
+          onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id); }}
+          characterImages={<CharacterGallery icon={character.icon} image={character.image}
+            images={character.gallery ?? []} disabled={disabled}
+            canEditPrimary={Boolean(moduleViews?.updateCharacterImage)}
+            canEditGallery={Boolean(moduleViews?.updateCharacterGallery)}
+            onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
+          panelContent={(title) => title === (character.actionsPanel ?? 'Inventory') &&
+            Boolean(character.actions?.length) &&
+            <div className="module-list">
+              {character.actions?.map(({ id, label, confirmation }) => (
+                <button type="button" disabled={disabled} key={id} onClick={() => {
+                  if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id);
+                }}>{label}</button>
+              ))}
+            </div>} />
+        <button type="button" onClick={() => download('character.json', {
+          format: 'sifu.character', version: 1, moduleId: game.moduleId, data: character.data,
+        })}>Export Character</button>
+      </> : moduleViews && !viewError && <>
+        <p>Character creation is still in progress.</p>
+        {moduleViews.importCharacter && <label>Import Character
+          <input type="file" accept="application/json,.json" disabled={disabled} onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void library.importCharacterFile(game, file);
+          }} />
+        </label>}
+      </>}
+    </div>
+  </ImageDialog>;
+}

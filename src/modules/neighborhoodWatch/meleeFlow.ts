@@ -1,3 +1,4 @@
+import { requireSpace } from './capacity';
 import { equippedWeapon, equipWeapon } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
@@ -52,6 +53,9 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
       : scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
     ...(!fight?.escaped || fight.fighters.enemy.health <= 0 ? [spawnMenu(scene)] : []),
   ] : [];
+  if (fight.phase === 'turn' && fight.fighters.player.weapon.ranged) {
+    return [offer('attack', 'Firing unavailable: ' + fight.fighters.player.weapon.name)];
+  }
   if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
@@ -116,10 +120,14 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   } else if (action.startsWith('melee:equip:')) {
     if (fight.phase !== 'turn' || fight.acting !== 'player') throw new Error('Equip weapons on your turn.');
     session = equipWeapon(session, action.slice('melee:equip:'.length));
+    requireSpace(session);
     const weapon = equippedWeapon(session);
     fight = { ...fight, fighters: { ...fight.fighters, player: { ...fight.fighters.player, weapon } } };
     lines = ['Equipped ' + weapon.name + '.'];
   } else if (fight.phase === 'turn' && action === 'melee:attack') {
+    if (fight.fighters.player.weapon.ranged) {
+      throw new Error('Ranged combat is unavailable. Equip a melee weapon or switch to Unarmed.');
+    }
     fight = beginAttack(fight, npcDefense(fight));
   } else if (fight.phase === 'defend') {
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);

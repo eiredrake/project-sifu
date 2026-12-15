@@ -1,4 +1,4 @@
-import { carriedWeapons, equippedWeapon } from './weaponEquipment';
+import { carriedWeapons, equippedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
 import { isStarterKitSelection } from './starterKits';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
@@ -15,7 +15,7 @@ import type { LocationType } from './locationTypes';
 import { locationIds, mapLabels } from './map';
 import type { LocationId } from './map';
 import { characterFields, type NeighborhoodWatchState, type RatedTrait } from './state';
-import { findGear } from './gear';
+import { equipmentSlot, findGear } from './gear';
 import { saveLabels } from './savingThrows';
 
 const locationIcons: Record<LocationType, string> = {
@@ -146,6 +146,8 @@ function readState(state: GameState): NeighborhoodWatchState {
         !session.arrivalLog.every(isSceneLogEntry))) ||
       !isStarterKitSelection(session.starterKitId, session.starterKitCost) ||
       (session.equippedWeaponId !== undefined && typeof session.equippedWeaponId !== 'string') ||
+      (session.equippedWeaponStack !== undefined && (!isEquippedWeaponStack(session.equippedWeaponStack) ||
+        session.equippedWeaponStack.itemId !== session.equippedWeaponId)) ||
       (session.capacityGear !== undefined && !isCapacityGear(session.capacityGear)) ||
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
@@ -219,7 +221,7 @@ export const gameViews: GameViews = {
     readState(state);
   },
   character(state) {
-    const session = readState(state);
+    const session = migrateEquippedWeapon(readState(state));
     if (!session.isCharacterCreated) {
       return null;
     }
@@ -230,18 +232,37 @@ export const gameViews: GameViews = {
     const ratings = customizationRatings(session);
     return {
       ...character,
+      actionsPanel: 'Inventory',
+      panels: [
+        { title: 'Statistics', rows: [
+          ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
+          ['strength', 'dexterity', 'reaction'], ['points', 'conditions', 'tags'],
+        ] },
+        { title: 'Skills', layout: 'rating-list',
+          rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
+        { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
+        { title: 'Inventory', rows: [['equipped-weapon'], ['weapon-status'], ['inventory']] },
+        { title: 'Images', layout: 'character-images', rows: [] },
+      ],
       fields: [...characterDetails(session).flatMap<GameView['fields'][number]>(({ id, label, value }) =>
         id === 'skills' ? ratings.filter((entry) => entry.skill)
-          : [{ label, value: id === 'health' || id === 'power' || id === 'sanity'
+          : [{ id, label, value: id === 'health' || id === 'power' || id === 'sanity'
             ? `${value}/${poolMaximum(fields, id)}` : value,
           rating: ratings.find((entry) => entry.id === id)?.rating,
           items: id === 'inventory' ? inventoryDisplay(session).items : undefined }]),
-        { label: 'Equipped Weapon', value: equippedWeapon(session).name },
-        { label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
+        { id: 'equipped-weapon', label: 'Equipped Weapon', value: equippedWeapon(session).name },
+        ...(equippedWeapon(session).ranged ? [{ id: 'weapon-status', label: 'Weapon status',
+          value: 'Firing is unavailable until ranged combat is implemented.' }] : []),
+        { id: 'tags', label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
       actions: [
         ...[{ id: 'unarmed', name: 'Unarmed' }, ...carriedWeapons(session)].map(({ id, name }) => ({
           id: inventoryActionPrefix + 'weapon:' + id, label: 'Equip ' + name,
         })),
+        ...(session.equippedWeaponStack ? [{
+          id: inventoryActionPrefix + 'discard-weapon:' + stackReference(session.equippedWeaponStack),
+          label: 'Discard ' + equippedWeapon(session).name + ' ×1',
+          confirmation: 'Discard the equipped weapon?',
+        }] : []),
         ...Object.entries(session.capacityGear ?? {}).map(([slot, stack]) => ({
           id: inventoryActionPrefix + 'remove:' + slot + ':' + stackReference(stack),
           label: 'Unequip ' + (findGear(stack.itemId)?.name ?? stack.itemId),
@@ -251,14 +272,14 @@ export const gameViews: GameViews = {
           const name = gear?.name ?? stack.itemId;
           const ref = index + ':' + stackReference(stack);
           return [
-            ...(gear?.capacity ? [{ id: inventoryActionPrefix + 'equip:' + ref, label: 'Equip ' + name }] : []),
+            ...(equipmentSlot(stack.itemId) ? [{ id: inventoryActionPrefix + 'equip:' + ref, label: 'Equip ' + name }] : []),
             { id: inventoryActionPrefix + 'discard:' + ref, label: 'Discard ' + name + ' ×' + stack.quantity,
               confirmation: 'Discard this stack of ' + name + '?' },
           ];
         }),
       ],
       data: { ...character, inventory: session.inventory, capacityGear: session.capacityGear,
-        equippedWeaponId: session.equippedWeaponId },
+        equippedWeaponId: session.equippedWeaponId, equippedWeaponStack: session.equippedWeaponStack },
     };
   },
   map(state) {
@@ -322,12 +343,12 @@ export const gameViews: GameViews = {
     const session = readState(state);
     if (session.isCharacterCreated) throw new Error('Choose an empty character slot.');
     if (!isRecord(data)) throw new TypeError('Invalid character data.');
-    const { inventory, capacityGear, equippedWeaponId, ...profile } = data;
+    const { inventory, capacityGear, equippedWeaponId, equippedWeaponStack, ...profile } = data;
     const candidate: GameState = { ...state, moduleState: { ...session, isCharacterCreated: true,
       character: { ...profile, id: profile.id === undefined ? 'player' : profile.id,
         description: profile.description === undefined ? '' : profile.description },
-      inventory: inventory === undefined ? session.inventory : inventory, capacityGear, equippedWeaponId } };
-    const validated = readState(candidate);
+      inventory: inventory === undefined ? session.inventory : inventory, capacityGear, equippedWeaponId, equippedWeaponStack } };
+    const validated = migrateEquippedWeapon(readState(candidate));
     return { ...candidate, moduleState: { ...validated, character: {
       ...validated.character, fields: characterFields(validated.character.fields),
     } } };

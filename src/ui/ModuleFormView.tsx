@@ -10,6 +10,8 @@ type ModuleFormViewProps = {
   readonly form: ModuleForm;
   readonly disabled: boolean;
   readonly characterImages?: ReactNode;
+  readonly sheet?: boolean;
+  readonly panelContent?: (title: string) => ReactNode;
   readonly getControls?: (values: Readonly<Record<string, string>>) => ModuleFormControls;
   readonly onAction: (actionId: string) => void;
   readonly onDraft: (fieldId: string, value: string) => void;
@@ -22,7 +24,7 @@ type ModuleFormViewProps = {
  * @returns The editable fields and available navigation buttons.
  */
 export function ModuleFormView({
-  form, disabled, getControls, onSubmit, onDraft, onAction, characterImages,
+  form, disabled, getControls, onSubmit, onDraft, onAction, characterImages, sheet, panelContent,
 }: ModuleFormViewProps): ReactElement {
   const [values, setValues] = useState(() => Object.fromEntries(
     form.fields.flatMap((field) => field.kind === 'text' ? [[field.id, field.value]] : []),
@@ -39,6 +41,7 @@ export function ModuleFormView({
   const counterField = fields.get(form.header?.counterField ?? '');
   const hasHeader = titleField?.kind === 'text' && counterField?.kind === 'display' &&
     typeof counterField.value === 'number';
+  const hasTabs = hasHeader || sheet;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
   const controls = getControls
@@ -148,7 +151,8 @@ export function ModuleFormView({
             {form.fields.filter(({ id }) => !panelFields.has(id) &&
               (!hasHeader || (id !== titleField.id && id !== counterField.id))).map(renderField)}
           </div>
-          {hasHeader && <div className="module-form-tabs" role="tablist" aria-label="Character creation sections">
+          {hasTabs && <div className="module-form-tabs" role="tablist"
+            aria-label={sheet ? 'Character Sheet sections' : 'Character creation sections'}>
             {panels.map(({ title }, index) => (
               <button key={index} id={tabId + '-tab-' + index} type="button" role="tab"
                 ref={(element) => { tabButtons.current[index] = element; }}
@@ -168,10 +172,10 @@ export function ModuleFormView({
           {panels.map(({ title, rows, layout }, index) => (
             <section key={index} className={'module-form-panel' + (layout ? ' module-form-' + layout : '')}
               hidden={index !== activePanel}
-              id={hasHeader ? tabId + '-panel-' + index : undefined}
-              role={hasHeader ? 'tabpanel' : undefined}
-              aria-labelledby={hasHeader ? tabId + '-tab-' + index : undefined}
-              aria-label={hasHeader ? undefined : title}>
+              id={hasTabs ? tabId + '-panel-' + index : undefined}
+              role={hasTabs ? 'tabpanel' : undefined}
+              aria-labelledby={hasTabs ? tabId + '-tab-' + index : undefined}
+              aria-label={hasTabs ? undefined : title}>
               <h2>{title}</h2>
               {layout === 'character-images' && index === activePanel && characterImages}
               {rows.map((row, rowIndex) => (
@@ -182,11 +186,12 @@ export function ModuleFormView({
                   })}
                 </div>
               ))}
+              {index === activePanel && panelContent?.(title)}
             </section>
           ))}
         </> : form.fields.map(renderField)}
-        {!hasNextPanel && controls.message && <p role="status">{controls.message}</p>}
-        {(back || primary || activePanel >= 0) && (
+        {!sheet && !hasNextPanel && controls.message && <p role="status">{controls.message}</p>}
+        {!sheet && (back || primary || activePanel >= 0) && (
           <div className="module-form-actions">
             {activePanel > 0 ? <button type="button" disabled={!canNavigate(activePanel - 1)}
               onClick={() => navigate(activePanel - 1)}>Back</button> : back && (

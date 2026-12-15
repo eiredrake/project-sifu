@@ -23,6 +23,7 @@ type GameHomeProps = {
   readonly selection: GamePickerSelection;
   readonly isRolling?: boolean;
   readonly runMenuAction?: (action: () => void) => void;
+  readonly onCharacterSheet: (id: string) => void;
   readonly headingId?: string;
   readonly headingRef?: Ref<HTMLHeadingElement>;
 };
@@ -33,7 +34,7 @@ type GameHomeProps = {
  * @returns The home screen controls.
  */
 export function GameHome({
-  library, dice, selection, isRolling, runMenuAction, headingId, headingRef,
+  library, dice, selection, isRolling, runMenuAction, onCharacterSheet, headingId, headingRef,
 }: GameHomeProps): ReactElement {
   const idPrefix = useId();
   const [settingsId, setSettingsId] = useState<string>();
@@ -113,7 +114,7 @@ export function GameHome({
 
   if (options) {
     return <GameMenus key={options.id} library={library} disabled={disabled} game={options}
-      runMenuAction={runMenuAction}
+      runMenuAction={runMenuAction} onCharacterSheet={onCharacterSheet}
       setupStatus={getSetupStatus(options)} headingId={headingId}
       onBack={() => setOptionsId(undefined)} />;
   }

@@ -1,7 +1,7 @@
 import type { ModuleForm } from '../../engine/moduleForm';
 import { carryingCapacity, requireSpace } from './capacity';
 import { spendPoints } from './customization';
-import { gearTable, type GearId } from './gear';
+import { equipmentSlot, gearTable, type GearId } from './gear';
 import type { NeighborhoodWatchState } from './state';
 
 export const starterKitActionPrefix = 'creation:kit:';
@@ -39,14 +39,15 @@ function loadout(session: NeighborhoodWatchState, id: StarterKitId): Neighborhoo
   const { items, worn }: StarterKit = kits[id];
   const rations = (['food', 'water'] as const).filter((itemId) =>
     !session.inventory.some((stack) => stack.itemId === itemId && stack.quantity > 0));
-  const canWear = worn !== undefined && !session.capacityGear?.outerLayer;
-  const packed = [...items, ...(worn !== undefined && !canWear ? [worn] : []),
-    'top', 'pants', 'footwear', ...rations];
-  return { ...session,
-    inventory: [...session.inventory, ...packed.map((itemId) => ({ itemId, quantity: 1 }))],
-    ...(canWear ? { capacityGear: { ...session.capacityGear,
-      outerLayer: { itemId: worn, quantity: 1 } } } : {}),
-  };
+  const capacityGear = { ...session.capacityGear };
+  const inventory = [...session.inventory];
+  for (const itemId of [...items, ...(worn === undefined ? [] : [worn]), 'top', 'pants', 'footwear', ...rations]) {
+    const stack = { itemId, quantity: 1 };
+    const slot = equipmentSlot(itemId);
+    if (slot && slot !== 'bag' && !capacityGear[slot]) capacityGear[slot] = stack;
+    else inventory.push(stack);
+  }
+  return { ...session, inventory, capacityGear };
 }
 
 /** Previews the selected loadout without granting it to the draft. */
@@ -61,11 +62,13 @@ export function starterKitFields(session: NeighborhoodWatchState): ModuleForm['f
     const selected = (session.starterKitId ?? 'scavenger') === id;
     const { used, total } = carryingCapacity(loadout(session, id));
     const price = kit.cost === 0 ? 'Free' : kit.cost + (kit.cost === 1 ? ' point' : ' points');
-    const outerwear = kit.worn ? [gearTable[kit.worn].name +
-      (session.capacityGear?.outerLayer ? '' : ' (worn)')] : [];
+    const names = [...kit.items, ...(kit.worn ? [kit.worn] : []), 'top', 'pants', 'footwear']
+      .map((item: string) => {
+        const slot = equipmentSlot(item);
+        return gearTable[item as GearId].name + (slot && slot !== 'bag' && !session.capacityGear?.[slot] ? ' (worn)' : '');
+      });
     return { id, label: kit.name, kind: 'choice',
-      description: [...kit.items.map((item) => gearTable[item].name), ...outerwear,
-        'Top, Pants, Footwear, 1 Food, 1 Water'].join(', '),
+      description: [...names, '1 Food', '1 Water'].join(', '),
       preview: used + ' / ' + total + ' slots used · ' + price,
       action: { id: starterKitActionPrefix + id, label: selected ? 'Selected' : 'Select', disabled: selected },
     };

@@ -23,8 +23,8 @@ function create(): EngineResult {
   });
   const resumed = restoreSession(JSON.parse(JSON.stringify(picked)), module);
   expect(resumed.events.find((event) => event.type === 'formRequested')?.form.fields).toContainEqual(
-    expect.objectContaining({ id: 'inventory', value: '8 / 10 slots used',
-      items: expect.arrayContaining(['Baseball Bat ×1', 'Leather Jacket ×1']) }),
+    expect.objectContaining({ id: 'inventory', value: '4 / 10 slots used',
+      items: expect.arrayContaining(['Baseball Bat ×1', 'Leather Jacket (equipped)']) }),
   );
   return submitForm(withCreationPoints(resumed.state), 'create-character', { name: 'Barry' }, module);
 }
@@ -33,7 +33,7 @@ test('a kit survives draft reload and grants its contents exactly once', () => {
   const created = create();
   const state = stateOf(created);
   expect(state.inventory.map(({ itemId }) => itemId)).toEqual([
-    'food', 'water', 'baseball-bat', 'leather-jacket', 'top', 'pants', 'footwear',
+    'food', 'water', 'baseball-bat',
   ]);
   expect(module.gameViews?.character(created.state)?.fields).toContainEqual(
     expect.objectContaining({ label: 'Inventory', items: expect.arrayContaining(['Baseball Bat ×1']) }),
@@ -83,17 +83,17 @@ test('older characters can equip carried weapons and fall back when the last cop
   const discarded = selectAction(equipped.state, action.id, module);
   expect(stateOf(discarded).equippedWeaponId).toBeUndefined();
   expect(module.gameViews?.character(discarded.state)?.fields).toContainEqual({
-    label: 'Equipped Weapon', value: 'fists',
+    id: 'equipped-weapon', label: 'Equipped Weapon', value: 'fists',
   });
 });
 
 test.each([
-  ['scavenger', 0, 8, ['small-bag', 'flashlight', 'batteries'], undefined],
-  ['street-fighter', 0, 8, ['baseball-bat', 'leather-jacket'], undefined],
-  ['firefighter', 2, 10, ['ax', 'civilian-helmet', 'two-way-radio'], 'fire-resistant-jacket'],
-  ['gang-member', 1, 8, ['leather-jacket', 'kitchen-knife', 'small-pistol'], undefined],
-  ['police-officer', 3, 10, ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'], 'civilian-vest'],
-  ['emt', 3, 9, ['first-aid-kit', 'medicine', 'antitoxin'], undefined],
+  ['scavenger', 0, 5, ['small-bag', 'flashlight', 'batteries'], undefined],
+  ['street-fighter', 0, 4, ['baseball-bat'], 'leather-jacket'],
+  ['firefighter', 2, 6, ['ax', 'two-way-radio'], 'fire-resistant-jacket'],
+  ['gang-member', 1, 4, ['kitchen-knife', 'small-pistol'], 'leather-jacket'],
+  ['police-officer', 3, 7, ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'], 'civilian-vest'],
+  ['emt', 3, 6, ['first-aid-kit', 'medicine', 'antitoxin'], undefined],
 ] as const)('%s previews and grants the correct gear for %i points', (id, cost, slots, items, worn) => {
   const draft = startSession(module);
   expect(draft.events.find((event) => event.type === 'formRequested')?.form.fields)
@@ -108,9 +108,13 @@ test.each([
     slots + ' / 10 slots used · ' + (cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points')) }));
   const finished = submitForm(saved.state, 'create-character', { name: 'Barry' }, module);
   const character = stateOf(restoreSession(JSON.parse(JSON.stringify(finished)), module));
-  expect(character.inventory).toEqual(['food', 'water', ...items, 'top', 'pants', 'footwear']
+  expect(character.inventory).toEqual(['food', 'water', ...items]
     .map((itemId) => ({ itemId, quantity: 1 })));
+  expect(character.capacityGear).toMatchObject({
+    top: { itemId: 'top' }, pants: { itemId: 'pants' }, footwear: { itemId: 'footwear' },
+  });
   expect(character.capacityGear?.outerLayer?.itemId).toBe(worn);
+  if (id === 'firefighter') expect(character.capacityGear?.head?.itemId).toBe('civilian-helmet');
   expect(() => submitForm(finished.state, 'create-character', { name: 'Barry' }, module)).toThrow();
 });
 
@@ -133,9 +137,9 @@ test('kit switches debit only the difference and reject an unaffordable switch a
 test('an overloaded draft cannot select a kit that exceeds its carrying capacity', () => {
   const draft = startSession(module);
   const state = { ...draft.state, moduleState: { ...stateOf(draft),
-    inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 1 }],
+    inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 2 }],
   } };
-  expect(() => selectAction(state, 'creation:kit:police-officer', module)).toThrow('Free up 2 slots.');
+  expect(() => selectAction(state, 'creation:kit:police-officer', module)).toThrow('Free up 1 slot.');
   expect(state.moduleState.starterKitId).toBeUndefined();
   expect(state.moduleState.character.fields.unspentPoints).toBe(50);
 });

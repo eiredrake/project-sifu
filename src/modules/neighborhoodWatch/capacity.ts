@@ -1,16 +1,16 @@
-import { equipWeapon } from './weaponEquipment';
-import { findGear, type CapacitySlot } from './gear';
+import { equipWeapon, migrateEquippedWeapon } from './weaponEquipment';
+import { equipmentSlot, findGear, type EquipmentSlot } from './gear';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 
 const baseSlots = 10;
 const rationsPerSlot = 5;
 const slotsBySize = { small: 1, medium: 2, large: 3 };
-const equipmentSlots = ['bag', 'outerLayer'] as const;
+const storageSlots = ['bag', 'outerLayer'] as const;
 export const inventoryActionPrefix = 'inventory:';
 
 /** Counts capacity and aggregates ration and ammunition stacks across instance boundaries. */
 export function carryingCapacity(session: Pick<NeighborhoodWatchState, 'inventory' | 'capacityGear'>) {
-  const total = equipmentSlots.reduce((sum, slot) =>
+  const total = storageSlots.reduce((sum, slot) =>
     sum + (findGear(session.capacityGear?.[slot]?.itemId ?? '')?.capacity?.bonus ?? 0), baseSlots);
   const grouped = new Map<string, number>();
   let used = 0;
@@ -32,7 +32,8 @@ export function inventoryDisplay(session: NeighborhoodWatchState) {
   const value = used + ' / ' + total + ' slots used' + (excess ? ' (' + excess + ' over capacity)' : '');
   const items = [
     ...session.inventory.map(({ itemId, quantity }) => (findGear(itemId)?.name ?? itemId) + ' ×' + quantity),
-    ...Object.values(session.capacityGear ?? {}).map(({ itemId }) =>
+    ...[session.equippedWeaponStack, ...Object.values(session.capacityGear ?? {})].flatMap((stack) =>
+      stack ? [stack] : []).map(({ itemId }) =>
       (findGear(itemId)?.name ?? itemId) + ' (equipped)'),
   ];
   return { value, items };
@@ -47,13 +48,24 @@ export function requireSpace(session: Pick<NeighborhoodWatchState, 'inventory' |
 /** Transfers one copy between carried inventory and its capacity slot, or discards a chosen stack. */
 export function changeInventory(session: NeighborhoodWatchState, actionId: string): NeighborhoodWatchState {
   if (!session.isCharacterCreated) throw new Error('Finish creating the character first.');
+  session = migrateEquippedWeapon(session);
   const [verb, key, expected] = actionId.slice(inventoryActionPrefix.length).split(':');
-  if (verb === 'weapon') return equipWeapon(session, key);
+  if (verb === 'weapon') {
+    const updated = equipWeapon(session, key);
+    requireSpace(updated);
+    return updated;
+  }
+  if (verb === 'discard-weapon') {
+    if (!session.equippedWeaponStack || stackReference(session.equippedWeaponStack) !== key) {
+      throw new Error('That weapon has changed.');
+    }
+    return { ...session, equippedWeaponStack: undefined, equippedWeaponId: undefined };
+  }
   const inventory = [...session.inventory];
   const capacityGear = { ...session.capacityGear };
   if (verb === 'remove') {
-    const slot = equipmentSlots.find((name) => name === key);
-    const equipped = slot && capacityGear[slot];
+    const slot = key as EquipmentSlot;
+    const equipped = Object.hasOwn(capacityGear, slot) ? capacityGear[slot] : undefined;
     if (!slot || !equipped || stackReference(equipped) !== expected) throw new Error('That item has changed.');
     inventory.push(equipped);
     delete capacityGear[slot];
@@ -63,11 +75,9 @@ export function changeInventory(session: NeighborhoodWatchState, actionId: strin
     if (!stack || stackReference(stack) !== expected) throw new Error('That item has changed.');
     if (verb === 'discard') {
       inventory.splice(index, 1);
-      const equippedWeaponId = inventory.some(({ itemId }) => itemId === session.equippedWeaponId)
-        ? session.equippedWeaponId : undefined;
-      return { ...session, inventory, equippedWeaponId };
+      return { ...session, inventory };
     }
-    const slot: CapacitySlot | undefined = findGear(stack.itemId)?.capacity?.slot;
+    const slot = equipmentSlot(stack.itemId);
     if (verb !== 'equip' || !slot) throw new Error('That item cannot be equipped for capacity.');
     if (stack.quantity > 1) inventory[index] = { ...stack, instanceId: undefined, quantity: stack.quantity - 1 };
     else inventory.splice(index, 1);
@@ -90,8 +100,8 @@ export function isCapacityGear(value: unknown): boolean {
   return Object.entries(value).every(([slot, stack]: [string, unknown]) => {
     if (typeof stack !== 'object' || stack === null || Array.isArray(stack)) return false;
     const item = stack as Partial<CarriedStack>;
-    return equipmentSlots.some((key) => slot === key) && typeof item.itemId === 'string' &&
-      item.quantity === 1 && findGear(item.itemId)?.capacity?.slot === slot &&
+    return typeof item.itemId === 'string' &&
+      item.quantity === 1 && equipmentSlot(item.itemId) === slot &&
       (item.instanceId === undefined || typeof item.instanceId === 'string');
   });
 }

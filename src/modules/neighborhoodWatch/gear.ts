@@ -4,6 +4,22 @@ import type { DamageType } from './melee';
 import { neighborhoodTags as tags } from './tags';
 
 export type CapacitySlot = 'bag' | 'outerLayer';
+export type EquipmentSlot = CapacitySlot | 'top' | 'pants' | 'footwear' | 'head' |
+  'hands' | 'knees' | 'elbows' | 'bodyArmor';
+
+/** Resolves the worn slot for an item, including clothing that grants no storage. */
+export function equipmentSlot(id: string): EquipmentSlot | undefined {
+  const gear = findGear(id);
+  if (gear?.capacity) return gear.capacity.slot;
+  const slots: Partial<Record<string, EquipmentSlot>> = {
+    top: 'top', clothing: 'top', pants: 'pants', footwear: 'footwear',
+    'warm-hat': 'head', 'civilian-helmet': 'head', 'military-helmet': 'head',
+    gloves: 'hands', 'work-gloves': 'hands', 'knee-pads': 'knees', 'elbow-pads': 'elbows',
+    'military-vest': 'bodyArmor', 'leather-jacket': 'outerLayer', raincoat: 'outerLayer',
+    'heavy-jacket': 'outerLayer',
+  };
+  return Object.hasOwn(slots, id) ? slots[id] : undefined;
+}
 type ItemSize = 'small' | 'medium' | 'large';
 type Category = 'consumable' | 'equipment' | 'armor' | 'clothing' | 'tool' | 'vehicle' | 'weapon';
 

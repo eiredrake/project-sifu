@@ -1,7 +1,7 @@
 import { hasTag } from '../../engine/tags';
 import { findGear } from './gear';
 import { fists, kitchenKnife, macaronico, type Weapon } from './melee';
-import type { NeighborhoodWatchState } from './state';
+import type { CarriedStack, NeighborhoodWatchState } from './state';
 
 /** Resolves a carried melee weapon while preserving existing weapon defense rules. */
 function meleeWeapon(id: string): Weapon | undefined {
@@ -16,25 +16,67 @@ function meleeWeapon(id: string): Weapon | undefined {
     parry: blade, canBeParried: true };
 }
 
-/** Lists the distinct supported melee weapons in the carried inventory. */
-export function carriedWeapons(session: NeighborhoodWatchState) {
+
+/** Finds a ranged weapon that can be equipped before firing is implemented. */
+function rangedWeapon(id: string): Weapon | undefined {
+  const gear = findGear(id);
+  if (!gear?.isPortable || !hasTag(gear, 'neighborhood-watch:ranged')) return;
+  return { name: gear.name, damage: 0, type: 'blunt', skill: 'projectiles',
+    canBeParried: false, ranged: true };
+}
+
+/** Checks whether a persisted equipped stack represents exactly one supported weapon. */
+export function isEquippedWeaponStack(value: unknown): value is CarriedStack {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const stack = value as Partial<CarriedStack>;
+  return typeof stack.itemId === 'string' && stack.quantity === 1 &&
+    (stack.instanceId === undefined || typeof stack.instanceId === 'string') &&
+    Boolean(meleeWeapon(stack.itemId) ?? rangedWeapon(stack.itemId));
+}
+
+/** Lists equippable weapon types, optionally limited to melee for the combat picker. */
+export function carriedWeapons(session: NeighborhoodWatchState, meleeOnly = false) {
   return [...new Set(session.inventory.map(({ itemId }) => itemId))].flatMap((id) => {
-    const weapon = meleeWeapon(id);
+    const weapon = meleeWeapon(id) ?? (meleeOnly ? undefined : rangedWeapon(id));
     return weapon ? [{ id, name: findGear(id)?.name ?? weapon.name }] : [];
   });
 }
 
-/** Reads the selected weapon or falls back to unarmed if it is no longer carried. */
-export function equippedWeapon(session: NeighborhoodWatchState): Weapon {
-  const id = session.equippedWeaponId;
-  return id && session.inventory.some(({ itemId }) => itemId === id) ? meleeWeapon(id) ?? fists : fists;
+/** Removes one copy from its carried stack, preserving its identity if assigned. */
+function takeWeapon(session: NeighborhoodWatchState, id: string): NeighborhoodWatchState {
+  const index = session.inventory.findIndex((stack) => stack.itemId === id);
+  const stack = session.inventory[index];
+  if (!stack) throw new Error('That weapon is no longer available.');
+  const inventory = [...session.inventory];
+  if (stack.quantity > 1) inventory[index] = { ...stack, quantity: stack.quantity - 1, instanceId: undefined };
+  else inventory.splice(index, 1);
+  return { ...session, inventory, equippedWeaponId: id, equippedWeaponStack: { ...stack, quantity: 1 } };
 }
 
-/** Sets the selected weapon, rejecting unavailable or unsupported gear. */
+/** Moves the weapon referenced by an older save into its equipped slot. */
+export function migrateEquippedWeapon(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  const id = session.equippedWeaponId;
+  if (session.equippedWeaponStack || !id) return session;
+  return carriedWeapons(session).some((weapon) => weapon.id === id) ? takeWeapon(session, id)
+    : { ...session, equippedWeaponId: undefined };
+}
+
+/** Reads the actual equipped weapon for defense and combat prompts. */
+export function equippedWeapon(session: NeighborhoodWatchState): Weapon {
+  const id = session.equippedWeaponStack?.itemId;
+  return id ? meleeWeapon(id) ?? rangedWeapon(id) ?? fists : fists;
+}
+
+/** Moves a single carried copy into the weapon slot and returns the previous copy to storage. */
 export function equipWeapon(session: NeighborhoodWatchState, id: string): NeighborhoodWatchState {
   if (!session.isCharacterCreated) throw new Error('Finish creating the character first.');
-  if (id !== 'unarmed' && !carriedWeapons(session).some((weapon) => weapon.id === id)) {
+  const current = migrateEquippedWeapon(session);
+  const previous = current.equippedWeaponStack;
+  if (previous?.itemId === id) return current;
+  if (id !== 'unarmed' && !carriedWeapons(current).some((weapon) => weapon.id === id)) {
     throw new Error('That weapon is no longer available.');
   }
-  return { ...session, equippedWeaponId: id === 'unarmed' ? undefined : id };
+  const next = id === 'unarmed' ? { ...current, equippedWeaponId: undefined, equippedWeaponStack: undefined }
+    : takeWeapon(current, id);
+  return previous ? { ...next, inventory: [...next.inventory, previous] } : next;
 }

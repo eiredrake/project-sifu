@@ -157,7 +157,8 @@ as catalog data. The catalog tables are available for future loot and starting
 kit rules. Choose one Starting Gear kit during character creation. Scavenger is
 the free default. Paid kits share the customization-point balance, and switching
 kits charges or refunds the difference. Gear is granted when the character is
-finalized.
+finalized. Worn clothing and armor and the single equipped weapon use no carried
+slots. Open **Menu → View Character Sheet → Inventory** to change equipment.
 
 The Character Sheet shows used carrying slots. Open **Inventory actions** to
 equip or remove a bag or outer layer, select a carried melee weapon, or discard

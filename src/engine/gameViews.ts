@@ -1,3 +1,4 @@
+import type { ModuleForm } from './moduleForm';
 import type { RatingModel } from './controls/rating/ratingModel';
 import type { GameState } from './gameState';
 import type { ActionableItem } from './actionableItems';
@@ -6,7 +7,9 @@ import type { Adversary, CharacterProfile, NPC } from './character';
 
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
-  readonly fields: readonly { readonly label: string; readonly value: string | number;
+  readonly panels?: ModuleForm['panels'];
+  readonly actionsPanel?: string;
+  readonly fields: readonly { readonly id?: string; readonly label: string; readonly value: string | number;
     readonly items?: readonly string[]; readonly readOnlyTextbox?: boolean; readonly rating?: RatingModel }[];
   readonly actions?: readonly { readonly id: string; readonly label: string;
     readonly confirmation?: string }[];

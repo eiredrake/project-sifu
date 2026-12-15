@@ -14,6 +14,7 @@ export type Weapon = {
   readonly skill: string;
   readonly damage: number;
   readonly type: DamageType;
+  readonly ranged?: boolean;
   readonly parry?: boolean;
   readonly block?: boolean;
   readonly canBeParried: boolean;

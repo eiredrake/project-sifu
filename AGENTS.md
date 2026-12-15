@@ -24,3 +24,8 @@ These instructions apply throughout this repository. More specific `AGENTS.md` f
 - Keep the Tentacles toolbar tasks aligned with the project's npm scripts. Once those scripts exist, document the exact commands.
 - Add or update tests for behavior changes and run the relevant checks. Report which checks ran, their results, any warnings, and which checks could not run.
 - Never commit secrets, credentials, or private environment files.
+
+## Hamburger Menu
+- The hamburger menu contains action buttons and submenu links. Submenus are lists of choices. Render Character Sheet, Map, Inventory, and Game Log in their own engine-hosted dialogs. Selecting an action closes the menu before opening its destination. 
+- Selecting a submenu link keeps the menu open but clicking an item with no sub menu closes it and activates the sub item
+- When changing menu navigation, verify that the menu closes and the requested view opens outside it.

@@ -1,5 +1,5 @@
 import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
-import { carriedWeapons, equippedWeapon } from './weaponEquipment';
+import { carriedWeapons, equippedWeapon, migrateEquippedWeapon } from './weaponEquipment';
 import { advanceTurn } from './melee';
 import { changeInventory, inventoryDisplay, inventoryActionPrefix, requireSpace } from './capacity';
 export { itemTables, rollCatalogItem } from './itemTables';
@@ -253,7 +253,7 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   const controls = meleeControls(session, scene, continuation);
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
   const { open, arrival } = escapeRoutes(session);
-  const weapons = carriedWeapons(session);
+  const weapons = carriedWeapons(session, true);
   const inventory = inventoryDisplay(session);
   return [...controls, {
     type: 'offerAction', actionId: 'melee:equip', label: 'Equip Weapon',
@@ -817,6 +817,7 @@ const moduleDefinition = {
       if (!session || !scene || request.state.currentRoomId !== scene.locationId || !item ||
           !['examine', 'pick-up'].includes(request.actionType) ||
           session.inventory.some(({ instanceId }) => instanceId === item.id) ||
+          session.equippedWeaponStack?.instanceId === item.id ||
           Object.values(session.capacityGear ?? {}).some(({ instanceId }) => instanceId === item.id)) {
         throw new Error('That item action is no longer available.');
       }
@@ -867,8 +868,8 @@ const moduleDefinition = {
       const { ratingScale, strength, dexterity, reaction } = existing.character.fields;
       const migrated = ratingScale !== 2 || strength === undefined || dexterity === undefined ||
         reaction === undefined;
-      const session = migrateSavedMelee(migrated ? { ...existing, character: { ...existing.character,
-        fields: characterFields(existing.character.fields) } } : existing);
+      const session = migrateSavedMelee(migrateEquippedWeapon(migrated ? { ...existing, character: { ...existing.character,
+        fields: characterFields(existing.character.fields) } } : existing));
       return [
         ...(session !== existing ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
         ...(!session.isCharacterCreated ? [characterForm(session, false, catalog)]

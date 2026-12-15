@@ -31,6 +31,7 @@ type AppMenuProps = {
   readonly dice: DiceSettingsApi;
   readonly isRolling: boolean;
   readonly selection: GamePickerSelection;
+  readonly onCharacterSheet: (id: string) => void;
 };
 
 /**
@@ -40,7 +41,7 @@ type AppMenuProps = {
  */
 export function AppMenu(props: AppMenuProps): ReactElement {
   const {
-    preferences, appearance, onThemeChange, library, isRolling, selection, dice,
+    preferences, appearance, onThemeChange, library, isRolling, selection, dice, onCharacterSheet,
   } = props;
   const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
@@ -128,6 +129,10 @@ export function AppMenu(props: AppMenuProps): ReactElement {
               </button>
             ))}
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
+              onClick={() => runAction(() => onCharacterSheet(active.id))}>
+              View Character Sheet
+            </button>}
+            {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => setShowGameLog(true))}>
               View Game Log
             </button>}
@@ -142,7 +147,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             {view !== 'modules' && <h2 id="menu-panel-title" tabIndex={-1} ref={heading}>{page.title}</h2>}
             {view === 'modules' && (
               <GameHome library={library} dice={dice} selection={selection} isRolling={isRolling}
-                headingId="menu-panel-title" headingRef={heading} runMenuAction={runAction} />
+                headingId="menu-panel-title" headingRef={heading} runMenuAction={runAction} onCharacterSheet={onCharacterSheet} />
             )}
             {view === 'store' && <ModuleStore library={library} runMenuAction={runAction} />}
             {view === 'settings' && (

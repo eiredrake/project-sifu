@@ -1,5 +1,6 @@
 import { moduleDicePreferences, useDicePreferences } from './dicePreferences';
 import { useState, type ReactElement } from 'react';
+import { CharacterSheetDialog } from './CharacterSheetDialog';
 import { AppMenu } from './AppMenu';
 import { GameHome } from './GameHome';
 import { ModuleGame } from './ModuleGame';
@@ -12,10 +13,12 @@ export function App(): ReactElement {
   const library = useModuleLibrary();
   const dice = useDicePreferences();
   const [isRolling, setIsRolling] = useState(false);
+  const [sheetId, setSheetId] = useState<string>();
   const [selectedId, setSelectedId] = useState<string>();
   const selection = { selectedId, onSelect: setSelectedId };
   const { opened } = library;
   const active = library.saved.games.find(({ id }) => id === opened?.gameId);
+  const sheetGame = library.saved.games.find(({ id }) => id === sheetId);
 
   return (
     <>
@@ -27,6 +30,7 @@ export function App(): ReactElement {
         dice={dice}
         selection={selection}
         isRolling={isRolling}
+        onCharacterSheet={setSheetId}
       />
       <main>
         <p className="eyebrow">Solo tabletop RPG Engine</p>
@@ -52,9 +56,11 @@ export function App(): ReactElement {
         ) : library.isInitializing ? (
           <p role="status">Checking for a saved game...</p>
         ) : (
-          <GameHome library={library} dice={dice} selection={selection} />
+          <GameHome library={library} dice={dice} selection={selection} onCharacterSheet={setSheetId} />
         )}
         <div id="dice-tray" aria-hidden="true" />
+        {sheetGame && <CharacterSheetDialog key={sheetGame.id} game={sheetGame} library={library}
+          isRolling={isRolling} onClose={() => setSheetId(undefined)} />}
       </main>
     </>
   );
