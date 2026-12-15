@@ -1,5 +1,5 @@
 import { carriedWeapons, equippedWeapon } from './weaponEquipment';
-import { isStarterKitId } from './starterKits';
+import { isStarterKitSelection } from './starterKits';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
 import { poolMaximum } from './creationOptions';
@@ -144,7 +144,7 @@ function readState(state: GameState): NeighborhoodWatchState {
         new Set(session.logOrder).size !== session.logOrder.length)) ||
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
-      (session.starterKitId !== undefined && !isStarterKitId(session.starterKitId)) ||
+      !isStarterKitSelection(session.starterKitId, session.starterKitCost) ||
       (session.equippedWeaponId !== undefined && typeof session.equippedWeaponId !== 'string') ||
       (session.capacityGear !== undefined && !isCapacityGear(session.capacityGear)) ||
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>

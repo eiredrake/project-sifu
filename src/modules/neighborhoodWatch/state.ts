@@ -107,6 +107,7 @@ export type NeighborhoodWatchState = {
   readonly ratingFloors?: Readonly<Record<string, number>>;
   readonly inventory: readonly CarriedStack[];
   readonly starterKitId?: StarterKitId;
+  readonly starterKitCost?: number;
   readonly equippedWeaponId?: string;
   readonly capacityGear?: Readonly<Partial<Record<CapacitySlot, CarriedStack>>>;
   /** The location type rolled for each discovered square. */

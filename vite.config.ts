@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, normalizePath } from 'vite';
 import type { Plugin } from 'vite';
 
+const starterPackageId = '\0virtual:sifu-starter-packages';
+
 const starterSources = [
   {
     manifest: 'src/modules/neighborhoodWatch/package.manifest.json',
@@ -16,7 +18,7 @@ const starterSources = [
 /** Bundles starter ES modules into installable packages shipped with the offline shell. */
 function bundleStarterPackages(): Plugin {
   const id = 'virtual:sifu-starter-packages';
-  const resolvedId = '\0' + id;
+  const resolvedId = starterPackageId;
   return {
     name: 'sifu-starter-packages',
     resolveId(source) {
@@ -111,7 +113,16 @@ function appChunkBudget(): Plugin {
 }
 
 export default defineConfig({
-  build: { chunkSizeWarningLimit: 1500 },
+  build: {
+    chunkSizeWarningLimit: 1500,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id === starterPackageId) return 'starter-packages';
+        },
+      },
+    },
+  },
   plugins: [react(), bundleStarterPackages(), offlineShell(), appChunkBudget()],
   server: { port: 5177, strictPort: true },
 });

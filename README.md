@@ -154,7 +154,10 @@ be dismissed by tapping anywhere over the game.
 Neighborhood Watch defines ordinary d10 tables for consumables, equipment,
 armor, clothing, tools, and vehicles. Weapon stats and tags are also available
 as catalog data. The catalog tables are available for future loot and starting
-kit rules.
+kit rules. Choose one Starting Gear kit during character creation. Scavenger is
+the free default. Paid kits share the customization-point balance, and switching
+kits charges or refunds the difference. Gear is granted when the character is
+finalized.
 
 The Character Sheet shows used carrying slots. Open **Inventory actions** to
 equip or remove a bag or outer layer, select a carried melee weapon, or discard

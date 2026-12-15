@@ -1,61 +1,97 @@
 import type { ModuleForm } from '../../engine/moduleForm';
 import { carryingCapacity, requireSpace } from './capacity';
+import { spendPoints } from './customization';
 import { gearTable, type GearId } from './gear';
 import type { NeighborhoodWatchState } from './state';
 
 export const starterKitActionPrefix = 'creation:kit:';
+type StarterKit = {
+  readonly name: string;
+  readonly cost: number;
+  readonly items: readonly GearId[];
+  readonly worn?: GearId;
+};
+
 const kits = {
-  scavenger: { name: 'Scavenger', items: ['small-bag', 'flashlight', 'batteries'] },
-  'street-fighter': { name: 'Street Fighter', items: ['baseball-bat', 'leather-jacket'] },
-} as const satisfies Record<string, { name: string; items: readonly GearId[] }>;
+  scavenger: { name: 'Scavenger', cost: 0, items: ['small-bag', 'flashlight', 'batteries'] },
+  'street-fighter': { name: 'Street Fighter', cost: 0, items: ['baseball-bat', 'leather-jacket'] },
+  firefighter: { name: 'Firefighter', cost: 2, worn: 'fire-resistant-jacket',
+    items: ['ax', 'civilian-helmet', 'two-way-radio'] },
+  'gang-member': { name: 'Gang Member', cost: 1,
+    items: ['leather-jacket', 'kitchen-knife', 'small-pistol'] },
+  'police-officer': { name: 'Police Officer', cost: 3, worn: 'civilian-vest',
+    items: ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'] },
+  emt: { name: 'Emergency Medical Technician (EMT)', cost: 3,
+    items: ['first-aid-kit', 'medicine', 'antitoxin'] },
+} as const satisfies Record<string, StarterKit>;
 
 export type StarterKitId = keyof typeof kits;
 
-/** Checks for a stable starter-kit ID. */
-export function isStarterKitId(id: unknown): id is StarterKitId {
-  return typeof id === 'string' && Object.hasOwn(kits, id);
+/** Validates the saved ID and paid cost, accepting old saves with free kits. */
+export function isStarterKitSelection(id: unknown, cost: unknown): boolean {
+  if (id === undefined) return cost === undefined;
+  if (typeof id !== 'string' || !Object.hasOwn(kits, id)) return false;
+  return (cost === undefined ? 0 : cost) === kits[id as StarterKitId].cost;
 }
 
-/** Adds the selected kit to existing supplies, topping up the two existing starter rations. */
-function loadout(session: NeighborhoodWatchState, id: StarterKitId) {
+/** Adds kit items to the draft loadout, granting starter rations only when missing. */
+function loadout(session: NeighborhoodWatchState, id: StarterKitId): NeighborhoodWatchState {
+  const { items, worn }: StarterKit = kits[id];
   const rations = (['food', 'water'] as const).filter((itemId) =>
-    !session.inventory.some((stack) => stack.itemId === itemId));
-  return [...session.inventory, ...[...kits[id].items, 'top', 'pants', 'footwear', ...rations]
-    .map((itemId) => ({ itemId, quantity: 1 }))];
+    !session.inventory.some((stack) => stack.itemId === itemId && stack.quantity > 0));
+  const canWear = worn !== undefined && !session.capacityGear?.outerLayer;
+  const packed = [...items, ...(worn !== undefined && !canWear ? [worn] : []),
+    'top', 'pants', 'footwear', ...rations];
+  return { ...session,
+    inventory: [...session.inventory, ...packed.map((itemId) => ({ itemId, quantity: 1 }))],
+    ...(canWear ? { capacityGear: { ...session.capacityGear,
+      outerLayer: { itemId: worn, quantity: 1 } } } : {}),
+  };
 }
 
 /** Previews the selected loadout without granting it to the draft. */
 export function previewStarterKit(session: NeighborhoodWatchState): NeighborhoodWatchState {
-  return { ...session, inventory: loadout(session, session.starterKitId ?? 'scavenger') };
+  return loadout(session, session.starterKitId ?? 'scavenger');
 }
 
-/** Offers the free kits with their contents and the resulting inventory load. */
+/** Lists kit contents, prices, and the resulting carried inventory. */
 export function starterKitFields(session: NeighborhoodWatchState): ModuleForm['fields'] {
   return (Object.keys(kits) as StarterKitId[]).map((id) => {
-    const kit = kits[id];
+    const kit: StarterKit = kits[id];
     const selected = (session.starterKitId ?? 'scavenger') === id;
-    const { used, total } = carryingCapacity({ ...session, inventory: loadout(session, id) });
+    const { used, total } = carryingCapacity(loadout(session, id));
+    const price = kit.cost === 0 ? 'Free' : kit.cost + (kit.cost === 1 ? ' point' : ' points');
+    const outerwear = kit.worn ? [gearTable[kit.worn].name +
+      (session.capacityGear?.outerLayer ? '' : ' (worn)')] : [];
     return { id, label: kit.name, kind: 'choice',
-      description: [...kit.items.map((item) => gearTable[item].name),
+      description: [...kit.items.map((item) => gearTable[item].name), ...outerwear,
         'Top, Pants, Footwear, 1 Food, 1 Water'].join(', '),
-      preview: used + ' / ' + total + ' slots used · Free',
+      preview: used + ' / ' + total + ' slots used · ' + price,
       action: { id: starterKitActionPrefix + id, label: selected ? 'Selected' : 'Select', disabled: selected },
     };
   });
 }
 
-/** Persists a kit choice without granting any items to the draft. */
+/** Charges only the net cost of a kit switch and saves the choice with the balance. */
 export function selectStarterKit(session: NeighborhoodWatchState, actionId: string): NeighborhoodWatchState {
   if (session.isCharacterCreated) throw new Error('Character creation choices are locked.');
-  const id = actionId.slice(starterKitActionPrefix.length);
-  if (!isStarterKitId(id)) throw new Error('That starter kit is unavailable.');
-  return { ...session, starterKitId: id };
+  const id = actionId.slice(starterKitActionPrefix.length) as StarterKitId;
+  if (!actionId.startsWith(starterKitActionPrefix) || !Object.hasOwn(kits, id)) {
+    throw new Error('That starter kit is unavailable.');
+  }
+  const starterKitCost = kits[id].cost;
+  const fields = session.character.fields;
+  const unspentPoints = spendPoints(fields.unspentPoints, starterKitCost - (session.starterKitCost ?? 0));
+  requireSpace(loadout(session, id));
+  return { ...session, starterKitId: id, starterKitCost,
+    character: { ...session.character, fields: { ...fields, unspentPoints } } };
 }
 
-/** Grants the draft's selected gear as part of the finalization transaction. */
+/** Grants the chosen kit during finalization without charging for it again. */
 export function grantStarterKit(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  if (session.isCharacterCreated) throw new Error('Character creation choices are locked.');
   const starterKitId = session.starterKitId ?? 'scavenger';
-  const inventory = loadout(session, starterKitId);
-  requireSpace({ inventory, capacityGear: session.capacityGear });
-  return { ...session, starterKitId, inventory };
+  const loaded = loadout(session, starterKitId);
+  requireSpace(loaded);
+  return { ...loaded, starterKitId, starterKitCost: kits[starterKitId].cost };
 }

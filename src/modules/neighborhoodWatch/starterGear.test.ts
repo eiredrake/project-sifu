@@ -72,7 +72,7 @@ test('a carried weapon can be equipped for free in combat and persists into the 
 
 test('older characters can equip carried weapons and fall back when the last copy is discarded', () => {
   const created = create();
-  const legacy = { ...created.state, moduleState: { ...stateOf(created), starterKitId: undefined,
+  const legacy = { ...created.state, moduleState: { ...stateOf(created), starterKitId: undefined, starterKitCost: undefined,
     inventory: [{ itemId: 'macaronico', quantity: 1 }],
   } };
   const equipped = selectAction(legacy, 'inventory:weapon:macaronico', module);
@@ -85,4 +85,57 @@ test('older characters can equip carried weapons and fall back when the last cop
   expect(module.gameViews?.character(discarded.state)?.fields).toContainEqual({
     label: 'Equipped Weapon', value: 'fists',
   });
+});
+
+test.each([
+  ['scavenger', 0, 8, ['small-bag', 'flashlight', 'batteries'], undefined],
+  ['street-fighter', 0, 8, ['baseball-bat', 'leather-jacket'], undefined],
+  ['firefighter', 2, 10, ['ax', 'civilian-helmet', 'two-way-radio'], 'fire-resistant-jacket'],
+  ['gang-member', 1, 8, ['leather-jacket', 'kitchen-knife', 'small-pistol'], undefined],
+  ['police-officer', 3, 10, ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'], 'civilian-vest'],
+  ['emt', 3, 9, ['first-aid-kit', 'medicine', 'antitoxin'], undefined],
+] as const)('%s previews and grants the correct gear for %i points', (id, cost, slots, items, worn) => {
+  const draft = startSession(module);
+  expect(draft.events.find((event) => event.type === 'formRequested')?.form.fields)
+    .toContainEqual(expect.objectContaining({ id: 'scavenger',
+      action: expect.objectContaining({ label: 'Selected', disabled: true }) }));
+  const picked = selectAction(withCreationPoints(draft.state, cost), 'creation:kit:' + id, module);
+  const saved = restoreSession(JSON.parse(JSON.stringify(picked)), module);
+  expect(stateOf(saved)).toMatchObject({ starterKitId: id, starterKitCost: cost,
+    character: { fields: { unspentPoints: 0 } } });
+  const fields = saved.events.find((event) => event.type === 'formRequested')?.form.fields;
+  expect(fields).toContainEqual(expect.objectContaining({ id, preview:
+    slots + ' / 10 slots used · ' + (cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points')) }));
+  const finished = submitForm(saved.state, 'create-character', { name: 'Barry' }, module);
+  const character = stateOf(restoreSession(JSON.parse(JSON.stringify(finished)), module));
+  expect(character.inventory).toEqual(['food', 'water', ...items, 'top', 'pants', 'footwear']
+    .map((itemId) => ({ itemId, quantity: 1 })));
+  expect(character.capacityGear?.outerLayer?.itemId).toBe(worn);
+  expect(() => submitForm(finished.state, 'create-character', { name: 'Barry' }, module)).toThrow();
+});
+
+test('kit switches debit only the difference and reject an unaffordable switch atomically', () => {
+  const draft = startSession(module);
+  const budget = withCreationPoints(draft.state, 2);
+  const firefighter = selectAction(budget, 'creation:kit:firefighter', module);
+  const snapshot = JSON.stringify(firefighter.state);
+  expect(() => selectAction(firefighter.state, 'creation:kit:police-officer', module))
+    .toThrow('Not enough customization points');
+  expect(JSON.stringify(firefighter.state)).toBe(snapshot);
+  const gang = selectAction(firefighter.state, 'creation:kit:gang-member', module);
+  expect(stateOf(gang)).toMatchObject({ starterKitCost: 1, character: { fields: { unspentPoints: 1 } } });
+  expect(() => submitForm(gang.state, 'create-character', { name: 'Barry' }, module)).toThrow();
+  const free = selectAction(gang.state, 'creation:kit:scavenger', module);
+  expect(stateOf(free)).toMatchObject({ starterKitCost: 0, character: { fields: { unspentPoints: 2 } } });
+  expect(stateOf(free).inventory).toEqual(stateOf(draft).inventory);
+});
+
+test('an overloaded draft cannot select a kit that exceeds its carrying capacity', () => {
+  const draft = startSession(module);
+  const state = { ...draft.state, moduleState: { ...stateOf(draft),
+    inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 1 }],
+  } };
+  expect(() => selectAction(state, 'creation:kit:police-officer', module)).toThrow('Free up 2 slots.');
+  expect(state.moduleState.starterKitId).toBeUndefined();
+  expect(state.moduleState.character.fields.unspentPoints).toBe(50);
 });

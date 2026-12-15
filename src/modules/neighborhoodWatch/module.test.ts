@@ -195,7 +195,9 @@ test('creates one default name and keeps the draft when the name is rejected', (
         { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
         { title: 'Inventory', rows: [['inventory']] },
         { title: 'Images', layout: 'character-images', rows: [] },
-        { title: 'Starting Gear', layout: 'split', rows: [['scavenger', 'street-fighter']] },
+        { title: 'Starting Gear', layout: 'split', rows: [[
+          'scavenger', 'street-fighter', 'firefighter', 'gang-member', 'police-officer', 'emt',
+        ]] },
       ],
       fields: [
         { id: 'points', label: 'Points Left', value: 50 },
