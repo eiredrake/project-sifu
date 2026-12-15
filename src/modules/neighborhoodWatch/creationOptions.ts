@@ -22,7 +22,7 @@ export function poolField(fields: Fields, pool: Pool, label: string): FormField 
   const value = fields[`${pool}Max`] ?? poolBase;
   return { id: pool, kind: 'display', label, value, rating: {
     label, value, min: poolBase, max: poolCap, keyStyle: 'typewriter',
-    appearance: 'pips', commit: 'immediate', actionPrefix: creationActionPrefix + 'pool:' + pool,
+    appearance: 'pips', commit: 'immediate', arrows: 'step', actionPrefix: creationActionPrefix + 'pool:' + pool,
     choices: Object.fromEntries(Array.from({ length: poolCap - poolBase + 1 }, (_, index) => {
       const target = poolBase + index;
       const cost = (target - value) * poolPrice;

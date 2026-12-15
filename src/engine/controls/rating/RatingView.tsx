@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
-import { ratingRange, ratingWindow, type RatingModel } from './ratingModel';
+import { ratingRange, ratingSteps, ratingWindow, type RatingModel } from './ratingModel';
 import './rating.css';
 
 type RatingProps = {
@@ -38,6 +38,12 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
   const isCompact = range.count > rankedSlots;
   const isInteractive = Boolean(model.actionPrefix && onAction);
   const isUnranked = model.value === model.unranked;
+  const usesStepArrows = isInteractive && model.arrows === 'step';
+  const steps = usesStepArrows ? ratingSteps(model, range) : undefined;
+  const stepCount = range.count + Number(hasUnrankedKey);
+  const stepIndex = range.index + Number(hasUnrankedKey && !isUnranked);
+  const stepVisible = Math.max(1, Math.min(stepCount, slots - 2));
+  const stepStart = Math.max(0, Math.min(stepIndex - Math.floor(stepVisible / 2), stepCount - stepVisible));
 
   useLayoutEffect(() => {
     const element = track.current;
@@ -66,7 +72,7 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
       return;
     }
     const option = model.choices?.[value];
-    if (model.choices && (!commitsImmediately || option?.disabled)) {
+    if (!usesStepArrows && model.choices && (!commitsImmediately || option?.disabled)) {
       setSelection({ value: model.value, target: value });
       return;
     }
@@ -97,6 +103,18 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
         <output aria-label={model.label + ' current value'}>{model.value}</output>
       </div>
       <div className="rating-track" ref={track}>
+        {steps ? <>
+          <button className="rating-key" type="button" aria-label={'Lower ' + model.label}
+            disabled={disabled || steps.lower === undefined}
+            onClick={() => { if (steps.lower !== undefined) choose(steps.lower); }}>‹</button>
+          {Array.from({ length: stepVisible }, (_, offset) => {
+            const index = stepStart + offset - Number(hasUnrankedKey);
+            return keyFor(index === -1 ? 'unranked' : index);
+          })}
+          <button className="rating-key" type="button" aria-label={'Raise ' + model.label}
+            disabled={disabled || steps.higher === undefined}
+            onClick={() => { if (steps.higher !== undefined) choose(steps.higher); }}>›</button>
+        </> : <>
         {hasUnrankedKey && keyFor('unranked')}
         {isCompact && <button className="rating-key" type="button"
           aria-label={'Browse lower ' + model.label + ' values'} disabled={window.start === 0}
@@ -108,6 +126,7 @@ export function RatingView({ model, disabled, onAction }: RatingProps): ReactEle
         {isCompact && <button className="rating-key" type="button"
           aria-label={'Browse higher ' + model.label + ' values'} disabled={window.end === range.count - 1}
           onClick={() => setBrowse({ value: model.value, index: visibleCenter + 1 })}>›</button>}
+        </>}
       </div>
       {choice && proposal !== undefined && <div className="rating-proposal" role="group"
         aria-label={model.label + ' proposed change'}>

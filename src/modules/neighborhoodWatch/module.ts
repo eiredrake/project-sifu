@@ -11,7 +11,7 @@ import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHi
 import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
   validateCreationTraits, type CreationTrait } from './creationTraits';
 import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
-import { changeRating, customizationRatings, ratingActionPrefix } from './customization';
+import { changeRating, customizationRatings, InsufficientCustomizationPoints, ratingActionPrefix } from './customization';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
@@ -769,13 +769,23 @@ const moduleDefinition = {
         request.actionId.startsWith(creationActionPrefix))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) throw new Error('Open a character before changing ratings.');
-      const updated = request.actionId.startsWith(traitActionPrefix)
-        ? changeTrait(session, request.actionId, catalog)
-        : request.actionId.startsWith(starterKitActionPrefix) ? selectStarterKit(session, request.actionId)
-          : request.actionId.startsWith(creationActionPrefix)
-            ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
-      return [{ type: 'replaceModuleState', moduleState: updated },
-        ...(!updated.isCharacterCreated ? [characterForm(updated, false, catalog)] : [])];
+      try {
+        const updated = request.actionId.startsWith(traitActionPrefix)
+          ? changeTrait(session, request.actionId, catalog)
+          : request.actionId.startsWith(starterKitActionPrefix) ? selectStarterKit(session, request.actionId)
+            : request.actionId.startsWith(creationActionPrefix)
+              ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
+        return [{ type: 'replaceModuleState', moduleState: updated },
+          ...(!updated.isCharacterCreated ? [characterForm(updated, false, catalog)] : [])];
+      } catch (error) {
+        const isRating = request.actionId.startsWith(ratingActionPrefix) ||
+          request.actionId.startsWith(creationActionPrefix + 'pool:');
+        if (session.isCharacterCreated || !isRating || !(error instanceof InsufficientCustomizationPoints)) {
+          throw error;
+        }
+        return [characterForm(session, false, catalog),
+          { type: 'showToast', toast: { kind: 'error', message: error.message } }];
+      }
     }
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
         request.actionId.startsWith('road:')) {

@@ -44,9 +44,12 @@ export function pointPreview(points: number, cost: number): string {
     : ' Points remaining after applying: ' + (points - cost) + '.');
 }
 
+/** Signals a customization purchase that exceeds the available balance. */
+export class InsufficientCustomizationPoints extends RangeError {}
+
 /** Applies a signed charge only when the resulting balance is valid. */
 export function spendPoints(points: number, cost: number): number {
-  if (points < cost) throw new RangeError('Not enough customization points.');
+  if (points < cost) throw new InsufficientCustomizationPoints('Not enough customization points.');
   return points - cost;
 }
 
@@ -80,7 +83,8 @@ export function customizationRatings(session: NeighborhoodWatchState) {
       label, value, min: 1, max: 5, keyStyle: 'typewriter',
       ...(skill || value === 0 ? { unranked: 0 } : {}),
       actionPrefix: ratingActionPrefix + id,
-      ...(!session.isCharacterCreated ? { appearance: 'pips', commit: 'immediate' } : {}),
+      ...(!session.isCharacterCreated ? { appearance: 'pips', commit: 'immediate', arrows: 'step',
+        stepFloor: Math.max(skill ? 0 : 1, floor) } : {}),
       choices: Object.fromEntries(Array.from({ length: 6 }, (_, target) => {
         const cost = skill ? skillPrice(session, id, value, target).cost : statPrice(value, target);
         const disabled = target === value || target < floor ||

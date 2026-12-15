@@ -13,6 +13,9 @@ export type RatingModel = {
   readonly appearance?: 'pips';
   readonly keyStyle?: 'typewriter';
   readonly commit?: 'immediate';
+  /** Changes the arrows from browsing to submitting one adjacent rating. */
+  readonly arrows?: 'step';
+  readonly stepFloor?: number;
   /** Module-authored previews. When provided, a key opens a confirmation before dispatch. */
   readonly choices?: Readonly<Partial<Record<number, {
     readonly description: string;
@@ -46,6 +49,17 @@ export function ratingRange({ min, max, step = 1, value, unranked }: RatingModel
     throw new RangeError('Current rating is not an available value.');
   }
   return { count: last + 1, index, at };
+}
+
+/** Finds adjacent selections, including the optional unranked value and editing floor. */
+export function ratingSteps(model: RatingModel, range = ratingRange(model)) {
+  const unranked = model.value === model.unranked;
+  const higher = unranked ? range.at(0)
+    : range.index < range.count - 1 ? range.at(range.index + 1) : undefined;
+  const lower = unranked ? undefined
+    : range.index > 0 ? range.at(range.index - 1) : model.unranked;
+  return { higher, lower: lower !== undefined && lower >= (model.stepFloor ?? -Infinity)
+    ? lower : undefined };
 }
 
 /** Selects a contiguous, centered window, plus isolated endpoints if there is room. */

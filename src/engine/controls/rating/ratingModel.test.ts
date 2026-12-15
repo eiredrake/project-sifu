@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ratingRange, ratingWindow } from './ratingModel';
+import { ratingRange, ratingSteps, ratingWindow } from './ratingModel';
 
 test('the stepped range includes aligned endpoints and rejects off-step values', () => {
   const configuration = { label: 'Test', min: 10, max: 20, step: 5, value: 15 };
@@ -19,4 +19,12 @@ test('an unranked value leaves the normal keys available and the compact window 
   expect(ratingWindow(9, 8, 5).end).toBe(8);
   expect(ratingWindow(9, 0, 5).start).toBe(0);
   expect(ratingWindow(9, 3, 3)).toMatchObject({ start: 3, end: 3 });
+});
+
+test('step arrows include unranked, honor the editing floor and stop at the maximum', () => {
+  const skill = { label: 'Skill', min: 1, max: 5, value: 0, unranked: 0 };
+  expect(ratingSteps(skill)).toEqual({ higher: 1, lower: undefined });
+  expect(ratingSteps({ ...skill, value: 1 })).toEqual({ higher: 2, lower: 0 });
+  expect(ratingSteps({ ...skill, value: 1, stepFloor: 1 })).toEqual({ higher: 2, lower: undefined });
+  expect(ratingSteps({ ...skill, value: 5 })).toEqual({ higher: undefined, lower: 4 });
 });

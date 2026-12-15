@@ -12,7 +12,10 @@ test('purchases, refunds, and resume keep ratings and customization points toget
   });
   const lowBalance = ['customize:skill:blades:5', 'customize:skill:dodge:5']
     .reduce((result, action) => selectAction(result.state, action, module), bought);
-  expect(() => selectAction(lowBalance.state, 'customize:skill:notice:5', module)).toThrow('Not enough');
+  const rejected = selectAction(lowBalance.state, 'customize:skill:notice:5', module);
+  expect(rejected.state).toEqual(lowBalance.state);
+  expect(rejected.events).toContainEqual({ type: 'toastRequested',
+    toast: { kind: 'error', message: 'Not enough customization points.' } });
   expect(lowBalance.state.moduleState).toMatchObject({
     character: { fields: { skills: [{ id: 'blades', rating: 5 }, { id: 'dodge', rating: 5 }], unspentPoints: 13 } },
   });
