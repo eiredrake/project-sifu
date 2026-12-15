@@ -315,10 +315,19 @@ export function useModuleLibrary() {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
         const { state, events } = selectAction(existing.snapshot.state, actionId, gameModule);
-        const previous = events.length ? existing.snapshot.events.filter((event) =>
-          event.type === 'textOutput' && !events.some((next) => next.type === 'textOutput' &&
-            next.target === event.target && next.display === 'replace')) : existing.snapshot.events;
-        return replaceGame(current, { ...existing, snapshot: { state, events: [...previous, ...events] } });
+        const replacesControls = events.some(({ type }) =>
+          type === 'actionOffered' || type === 'rollRequested' || type === 'rollOffered' ||
+          type === 'formRequested');
+        const previous = existing.snapshot.events.filter((event) => {
+          if (event.type === 'textOutput') return !events.some((next) => next.type === 'textOutput' &&
+            next.target === event.target && next.display === 'replace');
+          // A new action set owns the whole control region, including actions it no longer offers.
+          if (event.type === 'mapRequested') return !events.some(({ type }) => type === 'mapRequested');
+          return !replacesControls;
+        });
+        return replaceGame(current, { ...existing, snapshot: {
+          state, events: [...previous, ...events.filter(({ type }) => type !== 'toastRequested')],
+        } });
       });
     });
   }

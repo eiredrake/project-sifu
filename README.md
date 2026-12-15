@@ -159,6 +159,8 @@ the free default. Paid kits share the customization-point balance, and switching
 kits charges or refunds the difference. Gear is granted when the character is
 finalized. Worn clothing and armor and the single equipped weapon use no carried
 slots. Open **Menu → View Character Sheet → Inventory** to change equipment.
+During combat, you can switch weapons from the sheet or **Equip Weapon** when
+it is your turn to choose an action.
 
 The Character Sheet shows used carrying slots. Open **Inventory actions** to
 equip or remove a bag or outer layer, select a carried melee weapon, or discard
@@ -177,7 +179,9 @@ Open **Menu → View Game Log** during a playthrough to review entries across lo
 The Scene Log shows only the current location. New entries retain their recording order
 across reloads, and older entries without cross-location ordering retain their original
 order within each location. Combat round markers are saved with the log. Notifications
-are transient.
+are transient. Neighborhood Watch announces an incoming melee attack and finishes
+the adversary’s roll before resolving the preferred defense or offering a choice.
+A saved defense choice screen retains that attack roll across reloads.
 
 ## Character images and transfers
 

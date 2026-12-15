@@ -93,7 +93,7 @@ test('failure spends the player turn and leaves the character in the square', ()
   const failed = submitRoll(attempt.state, [1], module);
   expect(failed.state.currentRoomId).toBe('AA');
   expect(stateOf(failed)).toMatchObject({
-    blocksTraveled: 0, scenes: { AA: { melee: { phase: 'defend', acting: 'enemy' },
+    blocksTraveled: 0, scenes: { AA: { melee: { phase: 'attack', acting: 'enemy' },
       log: expect.arrayContaining(['You fail to escape and lose your turn.']) } },
   });
 });

@@ -1,4 +1,4 @@
-import { carriedWeapons, equippedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
+import { equippedWeapon, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices } from './weaponEquipment';
 import { isStarterKitSelection } from './starterKits';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
@@ -255,8 +255,8 @@ export const gameViews: GameViews = {
           value: 'Firing is unavailable until ranged combat is implemented.' }] : []),
         { id: 'tags', label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
       actions: [
-        ...[{ id: 'unarmed', name: 'Unarmed' }, ...carriedWeapons(session)].map(({ id, name }) => ({
-          id: inventoryActionPrefix + 'weapon:' + id, label: 'Equip ' + name,
+        ...weaponEquipChoices(session).map(({ actionId, label }) => ({
+          id: actionId, label: 'Equip ' + label,
         })),
         ...(session.equippedWeaponStack ? [{
           id: inventoryActionPrefix + 'discard-weapon:' + stackReference(session.equippedWeaponStack),

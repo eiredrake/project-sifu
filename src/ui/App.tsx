@@ -59,7 +59,7 @@ export function App(): ReactElement {
           <GameHome library={library} dice={dice} selection={selection} onCharacterSheet={setSheetId} />
         )}
         <div id="dice-tray" aria-hidden="true" />
-        {sheetGame && <CharacterSheetDialog key={sheetGame.id} game={sheetGame} library={library}
+        {sheetGame && <CharacterSheetDialog key={'sheet:' + sheetGame.id} game={sheetGame} library={library}
           isRolling={isRolling} onClose={() => setSheetId(undefined)} />}
       </main>
     </>

@@ -34,12 +34,20 @@ export function isEquippedWeaponStack(value: unknown): value is CarriedStack {
     Boolean(meleeWeapon(stack.itemId) ?? rangedWeapon(stack.itemId));
 }
 
-/** Lists equippable weapon types, optionally limited to melee for the combat picker. */
-export function carriedWeapons(session: NeighborhoodWatchState, meleeOnly = false) {
+/** Lists each equippable weapon type in the carried inventory. */
+function carriedWeapons(session: NeighborhoodWatchState) {
   return [...new Set(session.inventory.map(({ itemId }) => itemId))].flatMap((id) => {
-    const weapon = meleeWeapon(id) ?? (meleeOnly ? undefined : rangedWeapon(id));
+    const weapon = meleeWeapon(id) ?? rangedWeapon(id);
     return weapon ? [{ id, name: findGear(id)?.name ?? weapon.name }] : [];
   });
+}
+
+export const weaponEquipPrefix = 'inventory:weapon:';
+
+/** Supplies the same choices and action IDs to combat and the Character Sheet. */
+export function weaponEquipChoices(session: NeighborhoodWatchState) {
+  return [{ id: 'unarmed', name: 'Unarmed' }, ...carriedWeapons(session)]
+    .map(({ id, name }) => ({ actionId: weaponEquipPrefix + id, label: name }));
 }
 
 /** Removes one copy from its carried stack, preserving its identity if assigned. */

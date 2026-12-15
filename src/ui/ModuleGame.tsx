@@ -89,7 +89,7 @@ function present(result: EngineResult): PlayState {
   let form: ModuleForm | undefined;
   let rollOffer: RollOffer | undefined;
   let rollPrompt: RollPrompt | undefined;
-  const actions: ActionOffer[] = [];
+  const actions = new Map<string, ActionOffer>();
   for (const event of result.events) {
     if (event.type === 'textOutput' &&
         (event.target === 'narration' || event.target === 'locationDescription')) {
@@ -97,7 +97,7 @@ function present(result: EngineResult): PlayState {
     } else if (event.type === 'textOutput' && event.target === 'sceneLog') {
       sceneLog = event.display === 'append' ? [...sceneLog, event] : event.text ? [event] : [];
     } else if (event.type === 'actionOffered') {
-      actions.push(event);
+      actions.set(event.actionId, event);
     } else if (event.type === 'mapRequested') {
       map = event.map;
     } else if (event.type === 'formRequested') {
@@ -108,7 +108,7 @@ function present(result: EngineResult): PlayState {
       rollPrompt = event;
     }
   }
-  return { state: result.state, narration, sceneLog, actions, map, form, rollOffer, rollPrompt };
+  return { state: result.state, narration, sceneLog, actions: [...actions.values()], map, form, rollOffer, rollPrompt };
 }
 
 /**

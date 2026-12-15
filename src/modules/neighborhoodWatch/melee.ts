@@ -54,6 +54,7 @@ export type Fight = {
   readonly acting: Side;
   readonly dice: readonly number[];
   readonly defense?: Defense;
+  readonly incomingAttack?: { readonly total: number; readonly dice: readonly number[] };
   readonly remaining?: number;
   readonly escaped?: boolean;
 };
@@ -189,10 +190,16 @@ export function startFight(player: Fighter, enemy: Fighter, surprised?: Side): F
     acting: 'player', dice: [], round: 1, ...(surprised ? { surprised } : {}) });
 }
 
-/** Sets up a turn, including the NPC's defense or the player's defense choice. */
+/** Clears the previous attack and starts the next combatant’s turn. */
 function turn(fight: Fight, acting: Side): Fight {
-  return { ...fight, acting, phase: acting === 'player' ? 'turn' : 'defend',
-    dice: [], remaining: undefined, defense: undefined };
+  return { ...fight, acting, phase: acting === 'player' ? 'turn' : 'attack',
+    dice: [], remaining: undefined, defense: undefined, incomingAttack: undefined };
+}
+
+/** Announces the committed enemy attack before the dice UI receives its prompt. */
+export function incomingAttackAnnouncement(fight: Fight): string {
+  const { name, weapon } = fight.fighters.enemy;
+  return 'The ' + name + ' attacks you with its ' + weapon.name.toLowerCase() + '.';
 }
 
 /** Enters the next initiative slot, skipping only the surprised side's first-round turn. */
@@ -206,7 +213,9 @@ function enterTurn(fight: Fight, index: number, round: number, lines: readonly s
     return enterTurn(turn({ ...fight, round }, acting), 1 - index, index === 1 ? 2 : 1,
       [...roundLines, message]);
   }
-  return { fight: turn({ ...fight, round }, acting), lines: roundLines };
+  const next = turn({ ...fight, round }, acting);
+  return { fight: next, lines: acting === 'enemy'
+    ? [...roundLines, incomingAttackAnnouncement(next)] : roundLines };
 }
 
 /** Advances after a completed attack in the original initiative order. */
@@ -242,6 +251,32 @@ function finishAttack(fight: Fight, damage: number, lines: readonly string[]): S
     lines: [...outcome, `${target.name} can no longer fight.`] } : advanceTurn(updated, outcome);
 }
 
+/** Compares a completed attack to its fixed defense target. */
+function resolveHit(fight: Fight, total: number, math: string): Step {
+  const attacker = fight.fighters[fight.acting];
+  const defender = fight.fighters[opponent(fight.acting)];
+  const tn = hitTarget(defender, fight.defense);
+  const hit = total >= tn;
+  const lines = [attacker.name + ' attacks with ' + attacker.weapon.name + ': ' + math +
+    ' vs ' + (fight.defense ?? 'base defense') + ' TN ' + tn + '. ' + (hit ? 'Hit.' : 'Miss.')];
+  return hit ? { fight: { ...fight, phase: 'damage' }, lines } : advanceTurn(fight, lines);
+}
+
+/** Resolves an incoming attack using its saved roll and a currently valid defense. */
+export function resolveIncomingAttack(fight: Fight, defense?: Defense): Step {
+  const attack = fight.incomingAttack;
+  if (fight.phase !== 'defend' || fight.acting !== 'enemy' || !attack) {
+    throw new Error('There is no completed incoming attack to defend against.');
+  }
+  const options = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
+  if (defense ? !options.includes(defense) : options.length > 0) {
+    throw new Error('That defense is unavailable against this attack.');
+  }
+  const bonus = rollBonus({ ...fight, phase: 'attack' });
+  return resolveHit({ ...fight, incomingAttack: undefined, defense }, attack.total,
+    attack.dice.join(' + ') + ' + ' + bonus + ' = ' + attack.total);
+}
+
 /** Advances one die without resolving a stage until all exploding dice are in. */
 export function rollFight(fight: Fight, face: number): Step {
   const dice = [...fight.dice, face];
@@ -267,12 +302,12 @@ export function rollFight(fight: Fight, face: number): Step {
       return enterTurn({ ...next, initiative, order: [first, opponent(first)] }, 0, 1,
         [...lines, `${fight.fighters[first].name} wins initiative.`]);
     }
-    case 'attack': {
-      const tn = hitTarget(defender, fight.defense);
-      const hit = total >= tn;
-      const lines = [`${attacker.name} attacks with ${attacker.weapon.name}: ${math} vs ${fight.defense ?? 'base defense'} TN ${tn}. ${hit ? 'Hit' : 'Miss'}.`];
-      return hit ? { fight: { ...next, phase: 'damage' }, lines } : advanceTurn(next, lines);
-    }
+    case 'attack':
+      if (fight.acting === 'enemy' && !fight.defense) {
+        return { fight: { ...next, phase: 'defend', incomingAttack: { total, dice } },
+          lines: [attacker.name + ' attack roll: ' + math + '.'] };
+      }
+      return resolveHit(next, total, math);
     case 'damage': {
       const type = attacker.weapon.type;
       const lines = [`${attacker.name} rolls ${type} damage: ${math}.`];

@@ -1,5 +1,5 @@
 import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
-import { carriedWeapons, equippedWeapon, migrateEquippedWeapon } from './weaponEquipment';
+import { equippedWeapon, migrateEquippedWeapon, weaponEquipChoices, weaponEquipPrefix } from './weaponEquipment';
 import { advanceTurn } from './melee';
 import { changeInventory, inventoryDisplay, inventoryActionPrefix, requireSpace } from './capacity';
 export { itemTables, rollCatalogItem } from './itemTables';
@@ -253,13 +253,11 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   const controls = meleeControls(session, scene, continuation);
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
   const { open, arrival } = escapeRoutes(session);
-  const weapons = carriedWeapons(session, true);
   const inventory = inventoryDisplay(session);
   return [...controls, {
     type: 'offerAction', actionId: 'melee:equip', label: 'Equip Weapon',
     description: 'Equipped: ' + equippedWeapon(session).name,
-    choices: [{ actionId: 'melee:equip:unarmed', label: 'Unarmed' },
-      ...weapons.map(({ id, name }) => ({ actionId: 'melee:equip:' + id, label: name }))],
+    choices: weaponEquipChoices(session),
   }, {
     type: 'offerAction', actionId: 'melee:inventory', label: 'Inventory',
     description: inventory.value, items: inventory.items, choices: [],
@@ -328,7 +326,7 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
       log: [...sceneHistory(scene), ...step.lines] };
     const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: failed } };
     return [{ type: 'replaceModuleState', moduleState: updated },
-      ...combatControls(updated, failed), ...step.lines.map((line) => logText(line))];
+      ...step.lines.map((line) => logText(line)), ...combatControls(updated, failed)];
   }
   const escaped: NeighborhoodWatchScene = {
     ...scene, fleeAttempt: undefined, melee: { ...fight, phase: 'finished', dice: [], escaped: true },
@@ -729,25 +727,29 @@ const moduleDefinition = {
 
   handleRequest(request: Parameters<NonNullable<GameModule['handleRequest']>>[0],
     catalog: readonly CreationTrait[] = []) {
+    const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
+      : undefined;
+    const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
-        request.actionId.startsWith('melee:')) {
-      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
-      const scene = session?.scenes?.[session.currentLocationId];
-      if (!session || !scene || request.state.currentRoomId !== scene.locationId) return [];
+        (request.actionId.startsWith('melee:') ||
+          (request.type === 'actionSelected' && request.actionId.startsWith(weaponEquipPrefix) &&
+            inMelee(activeScene)))) {
+      const scene = activeScene;
+      if (!combatSession || !scene || request.state.currentRoomId !== scene.locationId) return [];
       if (request.type === 'rollCompleted' && request.actionId === fleeRollId) {
-        return resolveFlee(session, scene, request.faces[0]);
+        return resolveFlee(combatSession, scene, request.faces[0]);
       }
       if (request.type === 'actionSelected' && request.actionId.startsWith('melee:flee:')) {
-        return flee(session, scene, request.actionId);
+        return flee(combatSession, scene, request.actionId);
       }
-      const step = meleeStep(session, scene, request.actionId,
+      const step = meleeStep(combatSession, scene, request.actionId,
         request.type === 'rollCompleted' ? request.faces[0] : undefined);
       if (!step) return [];
       const current = step.session.scenes?.[scene.locationId];
       return [{ type: 'replaceModuleState', moduleState: step.session },
+        ...step.lines.map((line) => logText(line)),
         ...(inMelee(current) ? combatControls(step.session, current, step.continuation)
           : locationRequests(step.session, false)),
-        ...step.lines.map((line) => logText(line)),
         ...(step.immunityMessage ? [{ type: 'showToast' as const,
           toast: { kind: 'error' as const, message: step.immunityMessage } }] : [])];
     }

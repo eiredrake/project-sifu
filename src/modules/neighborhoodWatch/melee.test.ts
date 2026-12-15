@@ -35,7 +35,7 @@ test('blunt damage can hurt the Scarecrow, while immunity still protects other e
   const immune = rollFight({ ...blunt, fighters: { ...blunt.fighters,
     enemy: { ...scarecrow, name: 'Other enemy', immunity: ['blunt'] },
   } }, 4);
-  expect(immune.fight.phase).toBe('defend');
+  expect(immune.fight.phase).toBe('attack');
   expect(immune.lines.join(' ')).toContain('immune to blunt');
 });
 
@@ -143,30 +143,73 @@ test('the Scarecrow owns its initiative and every exploding continuation', () =>
   expect((resolved.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee?.initiative.enemy).toBe(15);
 });
 
-test('Barry chooses a fixed Dodge TN of 11 and only the adversary rolls to hit it', () => {
+test('an announced incoming attack rolls before Dodge and restores its total without a reroll', () => {
   const initial = startSession(module);
   const created = submitForm(withCreationPoints(initial.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   const discovered = submitRoll(entered.state, [4], module);
   const session = discovered.state.moduleState as NeighborhoodWatchState;
-  const tuned = { ...discovered.state, moduleState: { ...session, defaultDefense: 'Parry',
+  const tuned: NeighborhoodWatchState = { ...session, defaultDefense: 'Parry',
     character: { ...session.character, fields: {
       ...session.character.fields, dexterity: 3, skills: [{ id: 'dodge', rating: 3 }],
     } },
-  } };
-  const spawned = selectAction(tuned, 'melee:spawn:AA:0:opponent', module);
+  };
+  const spawned = selectAction({ ...discovered.state, moduleState: tuned }, 'melee:spawn:AA:0:opponent', module);
   const first = submitRoll(spawned.state, [1], module);
-  const defend = submitRoll(first.state, [8], module);
-  expect(defend.state.pendingRoll).toBeNull();
-  expect(defend.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', actionId: 'melee:Dodge', label: 'Use Dodge (TN 11)',
-  }));
-  const next = selectAction(defend.state, 'melee:Dodge', module);
-  expect(next.state.pendingRoll).toMatchObject({ actionId: 'melee:roll', owner: 'adversary' });
+  const incoming = submitRoll(first.state, [8], module);
+  const warning = 'The Possessed Scarecrow attacks you with its sickle.';
+  expect(incoming.state.pendingRoll).toMatchObject({ actionId: 'melee:roll', owner: 'adversary' });
+  const announcementIndex = incoming.events.findIndex((event) =>
+    event.type === 'textOutput' && event.text === warning);
+  expect(announcementIndex).toBeGreaterThanOrEqual(0);
+  expect(announcementIndex).toBeLessThan(incoming.events.findIndex(({ type }) => type === 'rollRequested'));
+  expect(incoming.events.some(({ type }) => type === 'actionOffered')).toBe(false);
+
   const fight = (result: ReturnType<typeof submitRoll>) =>
     (result.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee;
-  expect(fight(submitRoll(next.state, [5], module))?.phase).toBe('turn');
-  expect(fight(submitRoll(next.state, [6], module))?.phase).toBe('damage');
+  const exploding = submitRoll(incoming.state, [10], module);
+  expect(exploding.state.pendingRoll?.owner).toBe('adversary');
+  expect(exploding.events.some(({ type }) => type === 'actionOffered')).toBe(false);
+  expect(fight(submitRoll(exploding.state, [2], module))?.incomingAttack).toEqual({ total: 17, dice: [10, 2] });
+
+  const below = submitRoll(incoming.state, [5], module);
+  const restored = restoreSession(JSON.parse(JSON.stringify(below)), module);
+  expect(restored.state.pendingRoll).toBeNull();
+  expect(fight(restored)?.incomingAttack).toEqual({ total: 10, dice: [5] });
+  expect(module.gameLog?.(restored.state).filter(({ text }) => text === warning)).toHaveLength(1);
+  expect(restored.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'melee:Dodge', label: 'Use Dodge (TN 11)',
+  }));
+  const miss = selectAction(restored.state, 'melee:Dodge', module);
+  expect(fight(miss)?.phase).toBe('turn');
+  expect(miss.state.pendingRoll).toBeNull();
+  expect(fight(miss)?.incomingAttack).toBeUndefined();
+  expect(miss.state.moduleState).toMatchObject({ defaultDefense: 'Dodge' });
+
+  const exact = submitRoll(incoming.state, [6], module);
+  const hit = selectAction(exact.state, 'melee:Dodge', module);
+  expect(fight(hit)?.phase).toBe('damage');
+  expect(hit.state.pendingRoll?.owner).toBe('adversary');
+  const damage = submitRoll(hit.state, [4], module);
+  expect(fight(damage)?.phase).toBe('absorb');
+  expect(damage.state.pendingRoll?.owner).toBeUndefined();
+  const absorbed = submitRoll(damage.state, [3], module);
+  expect(fight(absorbed)).toMatchObject({ phase: 'turn', fighters: { player: { health: 7 } } });
+  expect(module.gameLog?.(absorbed.state).filter(({ text }) => text.includes('loses 3 Health'))).toHaveLength(1);
+
+  const preferred = submitRoll({ ...incoming.state, moduleState: {
+    ...(incoming.state.moduleState as NeighborhoodWatchState), defaultDefense: 'Dodge',
+  } }, [6], module);
+  expect(fight(preferred)?.phase).toBe('damage');
+  expect(preferred.events.some(({ type }) => type === 'actionOffered')).toBe(false);
+
+  const legacy = restoreSession({ ...below, state: { ...below.state, moduleState: {
+    ...(below.state.moduleState as NeighborhoodWatchState),
+    scenes: { AA: { ...(below.state.moduleState as NeighborhoodWatchState).scenes?.AA,
+      melee: { ...fight(below), incomingAttack: undefined }, log: [] } },
+  } } }, module);
+  expect(legacy.state.pendingRoll?.owner).toBe('adversary');
+  expect(module.gameLog?.(legacy.state).map(({ text }) => text)).toEqual([warning]);
 });
 
 test('combat records one immunity notice and ordered rounds through restore and travel', () => {
@@ -194,13 +237,14 @@ test('combat records one immunity notice and ordered rounds through restore and 
     expect(negated.events.filter(({ type }) => type === 'toastRequested')).toEqual([
       { type: 'toastRequested', toast: { kind: 'error', message } },
     ]);
-    const restored = restoreSession(JSON.parse(JSON.stringify(negated)), module);
+    const snapshot = { ...negated, events: negated.events.filter(({ type }) => type !== 'toastRequested') };
+    const restored = restoreSession(JSON.parse(JSON.stringify(snapshot)), module);
     expect(restored.events.filter(({ type }) => type === 'toastRequested')).toHaveLength(0);
     expect(restored.events.filter((event) => event.type === 'textOutput' &&
       event.target === 'sceneLog' && event.text === message)).toHaveLength(1);
-    const defended = selectAction(restored.state, 'melee:Dodge', module);
     // At default Dexterity and Dodge, the enemy's minimum attack meets Dodge TN.
-    const enemyHit = submitRoll(defended.state, [1], module);
+    const incoming = submitRoll(restored.state, [1], module);
+    const enemyHit = selectAction(incoming.state, 'melee:Dodge', module);
     const damage = submitRoll(enemyHit.state, [1], module);
     const roundTwo = submitRoll(damage.state, [5], module);
     const roundLog = module.gameLog?.(roundTwo.state).map(({ text }) => text);

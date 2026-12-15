@@ -53,13 +53,28 @@ test('a carried weapon can be equipped for free in combat and persists into the 
   expect(turn.events).toContainEqual(expect.objectContaining({
     type: 'actionOffered', label: 'Inventory',
   }));
-  const equipped = selectAction(turn.state, 'melee:equip:baseball-bat', module);
+  const combatPicker = turn.events.find((event) =>
+    event.type === 'actionOffered' && event.actionId === 'melee:equip');
+  const combatChoice = combatPicker?.type === 'actionOffered' &&
+    combatPicker.choices?.find(({ label }) => label === 'Baseball Bat');
+  const sheet = module.gameViews?.character(turn.state);
+  const sheetChoice = sheet?.actions?.find(({ label }) => label === 'Equip Baseball Bat');
+  if (!combatChoice || !sheetChoice) throw new Error('Missing baseball bat equip choice.');
+  expect(combatChoice.actionId).toBe(sheetChoice.id);
+  const equipped = selectAction(turn.state, sheetChoice.id, module);
+  expect(stateOf(equipped).scenes?.AA?.melee).toMatchObject({
+    phase: 'turn', round: 1, acting: 'player',
+    fighters: { player: { weapon: { name: 'Baseball Bat' } } },
+  });
+  expect(equipped.events.filter((event) => event.type === 'actionOffered' &&
+    event.actionId === 'melee:attack')).toHaveLength(1);
   expect(equipped.events).toContainEqual(expect.objectContaining({
     type: 'actionOffered', label: 'Attack with Baseball Bat',
   }));
   const attack = selectAction(equipped.state, 'melee:attack', module);
   expect(stateOf(attack).scenes?.AA?.melee?.fighters.player.weapon.damage).toBe(2);
-  expect(() => selectAction(attack.state, 'melee:equip:unarmed', module)).toThrow('pending roll');
+  expect(() => selectAction(attack.state, 'inventory:weapon:unarmed', module)).toThrow('pending roll');
+  expect(stateOf(attack).equippedWeaponId).toBe('baseball-bat');
 
   const fled = submitRoll(selectAction(equipped.state, 'melee:flee:random', module).state, [9], module);
   const restored = restoreSession(JSON.parse(JSON.stringify(fled)), module);

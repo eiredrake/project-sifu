@@ -1,8 +1,9 @@
-import { requireSpace } from './capacity';
-import { equippedWeapon, equipWeapon } from './weaponEquipment';
+import { changeInventory } from './capacity';
+import { equippedWeapon, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, defenses, hitTarget, npcDefense, opponent,
+import { beginAttack, defenses, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
+  resolveIncomingAttack,
   migrateFight, rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState } from './state';
 
@@ -11,18 +12,33 @@ export function inMelee(scene?: NeighborhoodWatchScene): boolean {
   return Boolean(scene?.melee && scene.melee.phase !== 'finished');
 }
 
+/** Synchronizes older saves whose sheet and combat weapon differ, between attacks only. */
+function syncPlayerWeapon(session: NeighborhoodWatchState, fight: Fight): Fight {
+  if (fight.phase !== 'turn' || fight.acting !== 'player') return fight;
+  const weapon = equippedWeapon(session);
+  const player = fight.fighters.player;
+  if (player.weapon.name === weapon.name && player.weapon.ranged === weapon.ranged) return fight;
+  return { ...fight, fighters: { ...fight.fighters, player: { ...player, weapon } } };
+}
+
 /** Upgrades damage traits in saved fights while preserving pending rolls and turn state. */
 export function migrateSavedMelee(session: NeighborhoodWatchState): NeighborhoodWatchState {
   let scenes = session.scenes;
   for (const scene of Object.values(session.scenes ?? {})) {
     if (!scene?.melee) continue;
-    let melee = migrateFight(scene.melee);
+    let melee = syncPlayerWeapon(session, migrateFight(scene.melee));
     const enemy = melee.fighters.enemy;
     if (scene.encounter?.statBlockId === scarecrow.id && enemy.immunity?.includes('blunt')) {
       melee = { ...melee, fighters: { ...melee.fighters,
         enemy: { ...enemy, immunity: enemy.immunity.filter((type) => type !== 'blunt') } } };
     }
-    if (melee !== scene.melee) scenes = { ...scenes, [scene.locationId]: { ...scene, melee } };
+    // Older saves could pause for a defense before the incoming attack was rolled.
+    const needsAttack = melee.phase === 'defend' && !melee.incomingAttack;
+    if (needsAttack) melee = beginAttack(melee);
+    if (melee !== scene.melee) scenes = { ...scenes, [scene.locationId]: {
+      ...scene, melee,
+      ...(needsAttack ? { log: [...(scene.log ?? []), incomingAttackAnnouncement(melee)] } : {}),
+    } };
   }
   return scenes === session.scenes ? session : { ...session, scenes };
 }
@@ -59,11 +75,8 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
-    const preferred = available.find((defense) => defense === session.defaultDefense);
-    if (!available.length) return [offer('defend', `Use base defense (TN ${hitTarget(fight.fighters.player)})`)];
-    return [...(preferred ? [preferred, ...available.filter((defense) => defense !== preferred)] : available)]
-      .map((defense) => offer(defense === preferred ? 'defend' : defense,
-        `Use ${defense} (TN ${hitTarget(fight.fighters.player, defense)})`));
+    return available.map((defense) => offer(defense,
+      'Use ' + defense + ' (TN ' + hitTarget(fight.fighters.player, defense) + ')'));
   }
   const side = fight.phase === 'absorb' ? opponent(fight.acting) : fight.acting;
   const stage = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Block' : 'Toughness' : fight.phase;
@@ -117,13 +130,24 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
     ({ fight, lines, continuation, immunityMessage } = rollFight(fight, face));
-  } else if (action.startsWith('melee:equip:')) {
-    if (fight.phase !== 'turn' || fight.acting !== 'player') throw new Error('Equip weapons on your turn.');
-    session = equipWeapon(session, action.slice('melee:equip:'.length));
-    requireSpace(session);
-    const weapon = equippedWeapon(session);
-    fight = { ...fight, fighters: { ...fight.fighters, player: { ...fight.fighters.player, weapon } } };
-    lines = ['Equipped ' + weapon.name + '.'];
+    if (fight.phase === 'defend') {
+      const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
+      const preferred = available.find((defense) => defense === session.defaultDefense);
+      if (preferred || available.length === 0) {
+        const resolved = resolveIncomingAttack(fight, preferred);
+        fight = resolved.fight;
+        lines = [...lines, ...resolved.lines];
+      }
+    }
+  } else if (action.startsWith(weaponEquipPrefix) || action.startsWith('melee:equip:')) {
+    if (fight.phase !== 'turn' || fight.acting !== 'player') {
+      throw new Error('You can switch weapons when it is your turn to choose an action.');
+    }
+    // Accept action IDs from snapshots made before both views shared the same command.
+    const equipAction = action.startsWith(weaponEquipPrefix) ? action
+      : weaponEquipPrefix + action.slice('melee:equip:'.length);
+    session = changeInventory(session, equipAction);
+    lines = ['Equipped ' + equippedWeapon(session).name + '.'];
   } else if (fight.phase === 'turn' && action === 'melee:attack') {
     if (fight.fighters.player.weapon.ranged) {
       throw new Error('Ranged combat is unavailable. Equip a melee weapon or switch to Unarmed.');
@@ -131,13 +155,12 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     fight = beginAttack(fight, npcDefense(fight));
   } else if (fight.phase === 'defend') {
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
-    const selected = action === 'melee:defend'
-      ? available.find((defense) => defense === defaultDefense) ?? available[0]
-      : available.find((defense) => action === 'melee:' + defense);
-    if (!selected && action !== 'melee:defend') return;
-    defaultDefense = selected ?? defaultDefense;
-    fight = beginAttack(fight, selected);
+    const selected = available.find((defense) => action === 'melee:' + defense);
+    if (!selected) return;
+    defaultDefense = selected;
+    ({ fight, lines } = resolveIncomingAttack(fight, selected));
   } else return;
+  fight = syncPlayerWeapon(session, fight);
   return { session: { ...session, defaultDefense,
     character: { ...session.character, fields: { ...session.character.fields,
       health: fight.fighters.player.health } },
