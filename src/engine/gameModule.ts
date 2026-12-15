@@ -4,6 +4,13 @@ import type { GameViews } from './gameViews';
 import type { EngineRequest } from './engineRequests';
 import type { ModuleRequest } from './moduleRequests';
 
+/** A saved log entry supplied by a module. */
+export type GameLogEntry = {
+  readonly text: string;
+  readonly location?: string;
+  readonly emphasis?: 'highlight' | 'warning';
+};
+
 /** The game content the engine needs to handle room entry */
 export type GameModule = {
   /** Identifies actions that can be used without interrupting a pending roll. */
@@ -12,6 +19,8 @@ export type GameModule = {
   readonly pendingRollOwner?: (state: GameState) => RollOwner | undefined;
   /** ROom IDs defined by this module. Each ID must be unique within the module */
   readonly gameViews?: GameViews;
+  /** Reads recorded playthrough history from the saved state without replaying events. */
+  readonly gameLog?: (state: GameState) => readonly GameLogEntry[];
   /** Describes the next unfinished setup step, or null once play can begin. */
   readonly setupStatus?: (state: GameState) => string | null;
   /** Returns the controls for a form page and its current draft values. */

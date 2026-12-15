@@ -1,3 +1,4 @@
+import type { ToastMessage } from './controls/toast/toast';
 import type { RollOwner } from './gameState';
 import type { ModuleMap } from './controls/mapgrid/mapModel';
 import type { ActionableItem } from './actionableItems';
@@ -8,6 +9,7 @@ import type { ModuleColors } from './moduleAppearance';
 
 /** An instruction the active module asks the engine to carry out. */
 export type ModuleRequest =
+  | { readonly type: 'showToast'; readonly toast: ToastMessage }
   | { readonly type: 'requestMap'; readonly map: ModuleMap | null }
   | { readonly type: 'requestForm'; readonly form: ModuleForm }
   | EnterRoomCommand

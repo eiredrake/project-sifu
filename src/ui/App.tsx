@@ -32,6 +32,7 @@ export function App(): ReactElement {
         <p className="eyebrow">Solo tabletop RPG Engine</p>
         <h1>Project Sifu</h1>
         <p className="description">A modular roleplaying game for a table of one.</p>
+        {active && library.notice && <p role="status">{library.notice}</p>}
         {opened && active ? (
           <ModuleGame
             key={active.id}

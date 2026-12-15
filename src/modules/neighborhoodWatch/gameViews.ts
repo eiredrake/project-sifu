@@ -139,6 +139,9 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.previousLocationId !== undefined && !rooms.includes(session.previousLocationId)) ||
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
+      (session.logOrder !== undefined && (!Array.isArray(session.logOrder) ||
+        !session.logOrder.every((key) => typeof key === 'string' && /^[A-J]{2}:\d+:\d+$/.test(key)) ||
+        new Set(session.logOrder).size !== session.logOrder.length)) ||
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
       (session.starterKitId !== undefined && !isStarterKitId(session.starterKitId)) ||

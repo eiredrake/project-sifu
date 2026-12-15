@@ -85,11 +85,12 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
 /** Applies one valid combat choice or one completed die to the saved combat state. */
 export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   action: string, face?: number): { session: NeighborhoodWatchState; lines: readonly string[];
-    continuation?: boolean } | undefined {
+    continuation?: boolean; immunityMessage?: string } | undefined {
   let fight: Fight | undefined = scene.melee;
   let defaultDefense = session.defaultDefense;
   let lines: readonly string[] = [];
   let continuation: boolean | undefined;
+  let immunityMessage: string | undefined;
   let nextScene = scene;
   if (action.startsWith('melee:spawn:')) {
     if (inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
@@ -111,7 +112,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     lines = ['Melee begins. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
-    ({ fight, lines, continuation } = rollFight(fight, face));
+    ({ fight, lines, continuation, immunityMessage } = rollFight(fight, face));
   } else if (action.startsWith('melee:equip:')) {
     if (fight.phase !== 'turn' || fight.acting !== 'player') throw new Error('Equip weapons on your turn.');
     session = equipWeapon(session, action.slice('melee:equip:'.length));
@@ -134,5 +135,5 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
       health: fight.fighters.player.health } },
     scenes: { ...session.scenes, [scene.locationId]: { ...nextScene, melee: fight,
       log: [...(scene.log ?? []), ...lines] } },
-  }, lines, continuation };
+  }, lines, continuation, immunityMessage };
 }

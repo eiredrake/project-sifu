@@ -1,5 +1,5 @@
 import { withCreationPoints } from './creationTestFixtures';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule as module } from './module';
@@ -167,4 +167,59 @@ test('Barry chooses a fixed Dodge TN of 11 and only the adversary rolls to hit i
     (result.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee;
   expect(fight(submitRoll(next.state, [5], module))?.phase).toBe('turn');
   expect(fight(submitRoll(next.state, [6], module))?.phase).toBe('damage');
+});
+
+test('combat records one immunity notice and ordered rounds through restore and travel', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    const started = startSession(module);
+    const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
+    const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+    const discovered = submitRoll(entered.state, [4], module);
+    const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+    const opening = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
+    const session = opening.state.moduleState as NeighborhoodWatchState;
+    const scene = session.scenes?.AA;
+    const fight = scene?.melee;
+    if (!scene || !fight) throw new Error('Expected a fight.');
+    const immune = { ...opening.state, moduleState: { ...session, scenes: {
+      ...session.scenes, AA: { ...scene, melee: { ...fight, fighters: {
+        ...fight.fighters, enemy: { ...fight.fighters.enemy, name: 'Immune fixture', immunity: ['blunt'] },
+      } } },
+    } } };
+    const attack = selectAction(immune, 'melee:attack', module);
+    const hit = submitRoll(submitRoll(attack.state, [10], module).state, [5], module);
+    const negated = submitRoll(hit.state, [4], module);
+    const message = 'Immune fixture is immune to blunt.';
+    expect(negated.events.filter(({ type }) => type === 'toastRequested')).toEqual([
+      { type: 'toastRequested', toast: { kind: 'error', message } },
+    ]);
+    const restored = restoreSession(JSON.parse(JSON.stringify(negated)), module);
+    expect(restored.events.filter(({ type }) => type === 'toastRequested')).toHaveLength(0);
+    expect(restored.events.filter((event) => event.type === 'textOutput' &&
+      event.target === 'sceneLog' && event.text === message)).toHaveLength(1);
+    const defended = selectAction(restored.state, 'melee:Dodge', module);
+    // At default Dexterity and Dodge, the enemy's minimum attack meets Dodge TN.
+    const enemyHit = submitRoll(defended.state, [1], module);
+    const damage = submitRoll(enemyHit.state, [1], module);
+    const roundTwo = submitRoll(damage.state, [5], module);
+    const roundLog = module.gameLog?.(roundTwo.state).map(({ text }) => text);
+    expect(roundLog?.filter((entry) => entry.startsWith('Round:'))).toEqual(['Round: 1', 'Round: 2']);
+    expect(roundLog?.filter((entry) => entry === message)).toHaveLength(1);
+    const flee = selectAction(roundTwo.state, 'melee:flee:BA', module);
+    const escaped = submitRoll(submitRoll(flee.state, [10], module).state, [5], module);
+    const nextScene = submitRoll(escaped.state, [4], module);
+    expect(nextScene.state.currentRoomId).toBe('BA');
+    expect(nextScene.events.some((event) => event.type === 'textOutput' &&
+      event.target === 'sceneLog' && event.text === message)).toBe(false);
+    expect(module.gameLog?.(nextScene.state).at(-1)).toMatchObject({
+      location: 'AA', text: 'You flee east from combat.',
+    });
+    const returned = selectAction(nextScene.state, 'travel:AA', module);
+    expect(returned.events.filter((event) => event.type === 'textOutput' &&
+      event.target === 'sceneLog' && event.text === message)).toHaveLength(1);
+    expect(module.gameLog?.(returned.state)).toEqual(module.gameLog?.(nextScene.state));
+  } finally {
+    random.mockRestore();
+  }
 });

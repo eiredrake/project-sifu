@@ -1,0 +1,34 @@
+.game-log-dialog {
+  box-sizing: border-box;
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+
+.game-log-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.game-log-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.game-log-scroll ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-log-scroll li {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  white-space: pre-wrap;
+}
+
+.game-log-location { color: var(--accent); }
+.game-log-scroll [data-emphasis='highlight'],
+.game-log-scroll [data-emphasis='warning'] { font-weight: bold; }

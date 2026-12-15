@@ -97,6 +97,7 @@ export type NeighborhoodWatchState = {
   readonly previousLocationId?: LocationId;
   readonly seenWorseDay?: number;
   /** Arrival messages awaiting the destination's first discovery. */
+  readonly logOrder?: readonly string[];
   readonly arrivalLog?: readonly SceneLogEntry[];
   readonly selectedStartId?: LocationId;
   readonly character: CharacterSheet<StartingStats>;

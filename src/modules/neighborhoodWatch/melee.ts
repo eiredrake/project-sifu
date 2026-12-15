@@ -196,13 +196,16 @@ function turn(fight: Fight, acting: Side): Fight {
 
 /** Enters the next initiative slot, skipping only the surprised side's first-round turn. */
 function enterTurn(fight: Fight, index: number, round: number, lines: readonly string[]): Step {
+  const roundLines = fight.phase === 'initiative' || round !== fight.round
+    ? [...lines, 'Round: ' + round] : lines;
   const order = fight.order ?? ['player', 'enemy'];
   const acting = order[index];
   if (round === 1 && acting === fight.surprised) {
     const message = `${fight.fighters[acting].name} is surprised and skips the round one turn.`;
-    return enterTurn(fight, 1 - index, index === 1 ? 2 : 1, [...lines, message]);
+    return enterTurn(turn({ ...fight, round }, acting), 1 - index, index === 1 ? 2 : 1,
+      [...roundLines, message]);
   }
-  return { fight: turn({ ...fight, round }, acting), lines };
+  return { fight: turn({ ...fight, round }, acting), lines: roundLines };
 }
 
 /** Advances after a completed attack in the original initiative order. */
@@ -224,7 +227,8 @@ export function npcDefense(fight: Fight): Defense | undefined {
     .sort((first, second) => hitTarget(enemy, second) - hitTarget(enemy, first))[0];
 }
 
-export type Step = { readonly fight: Fight; readonly lines: readonly string[]; readonly continuation?: boolean };
+export type Step = { readonly fight: Fight; readonly lines: readonly string[]; readonly continuation?: boolean;
+  readonly immunityMessage?: string };
 
 /** Applies a single completed attack's damage and advances the saved turn. */
 function finishAttack(fight: Fight, damage: number, lines: readonly string[]): Step {
@@ -271,7 +275,10 @@ export function rollFight(fight: Fight, face: number): Step {
     case 'damage': {
       const type = attacker.weapon.type;
       const lines = [`${attacker.name} rolls ${type} damage: ${math}.`];
-      if (defender.immunity?.includes(type)) return finishAttack(next, 0, [...lines, `${defender.name} is immune to ${type}.`]);
+      if (defender.immunity?.includes(type)) {
+        const immunityMessage = defender.name + ' is immune to ' + type + '.';
+        return { ...finishAttack(next, 0, [...lines, immunityMessage]), immunityMessage };
+      }
       const resistance = defender.resistances?.[type] ?? 0;
       const remaining = Math.max(0, total - resistance);
       lines.push(`Resistance ${resistance} leaves ${remaining} damage.`);

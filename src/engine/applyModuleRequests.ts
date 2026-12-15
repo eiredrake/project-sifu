@@ -20,6 +20,9 @@ export function applyModuleRequests(
   const events = [...result.events];
   for (const request of requests) {
     switch (request.type) {
+      case 'showToast':
+        events.push({ type: 'toastRequested', toast: request.toast });
+        break;
       case 'showText':
         events.push({ ...request, type: 'textOutput' });
         break;

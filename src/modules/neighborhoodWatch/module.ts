@@ -7,6 +7,7 @@ import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
 import { travelTo } from './survival';
 import type { SceneLogEntry } from './state';
+import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHistory';
 import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
   validateCreationTraits, type CreationTrait } from './creationTraits';
 import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
@@ -172,15 +173,6 @@ function selectStart(
     { type: 'replaceModuleState', moduleState: { ...session, selectedStartId } },
     ...startingPicker(selectedStartId),
   ];
-}
-
-const carWarning = 'A car skids sideways toward you.';
-
-/** Returns the scene history, with a fallback for saves predating the log. */
-function sceneHistory(scene: NeighborhoodWatchScene): readonly SceneLogEntry[] {
-  return scene.log ?? [carWarning, scene.dodgeOutcome, scene.gearMessage].filter(
-    (message): message is string => Boolean(message),
-  );
 }
 
 /** Sends a module message to the Scene Log. */
@@ -710,6 +702,7 @@ const moduleDefinition = {
     }
   },
   gameViews,
+  gameLog: (state) => readGameLog(state.moduleState as NeighborhoodWatchState | undefined),
   setupStatus(state) {
     const session = state.moduleState as NeighborhoodWatchState | undefined;
     if (!session?.isCharacterCreated) return 'Character creation is incomplete.';
@@ -754,7 +747,9 @@ const moduleDefinition = {
       return [{ type: 'replaceModuleState', moduleState: step.session },
         ...(inMelee(current) ? combatControls(step.session, current, step.continuation)
           : locationRequests(step.session, false)),
-        ...step.lines.map((line) => logText(line))];
+        ...step.lines.map((line) => logText(line)),
+        ...(step.immunityMessage ? [{ type: 'showToast' as const,
+          toast: { kind: 'error' as const, message: step.immunityMessage } }] : [])];
     }
     if (request.type === 'actionSelected' || request.type === 'performAction') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
@@ -1122,7 +1117,15 @@ const moduleDefinition = {
 /** Creates a module instance with an authored catalog. The bundled catalog is empty. */
 export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] = []): GameModule {
   validateCreationTraits(catalog);
-  return { ...moduleDefinition, handleRequest: (request) => moduleDefinition.handleRequest(request, catalog) };
+  return { ...moduleDefinition, handleRequest: (request) => {
+    let previous = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined : undefined;
+    return moduleDefinition.handleRequest(request, catalog).map((response): ModuleRequest => {
+      if (response.type !== 'replaceModuleState') return response;
+      const moduleState = recordLogOrder(previous, response.moduleState as NeighborhoodWatchState);
+      previous = moduleState;
+      return { ...response, moduleState };
+    });
+  } };
 }
 
 export const neighborhoodWatchModule = createNeighborhoodWatchModule(traitCatalog);

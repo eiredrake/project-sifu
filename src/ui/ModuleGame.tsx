@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import { ToastViewport, type ActiveToast } from '../engine/controls/toast/ToastViewport';
 import { defaultDicePreferences, type DicePreferences } from './dicePreferences';
 import type { CharacterImageTarget } from '../engine/characterImages';
 import { CharacterGallery } from './CharacterGallery';
@@ -121,6 +123,11 @@ export function ModuleGame({
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
   [initial, gameModule, preferences]);
   const play = useMemo(() => present(preferenceResult), [preferenceResult]);
+  const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
+  const toastSequence = useRef(0);
+  const dismissToast = useCallback((id: number): void => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
   const [rollInput, setRollInput] = useState('');
   const [prompt, setPrompt] = useState<ModuleForm>();
   const [promptError, setPromptError] = useState('');
@@ -183,7 +190,11 @@ export function ModuleGame({
     const previousMap = map && !mapUpdate ? [{ type: 'mapRequested' as const, map }] : [];
     const previousPrompt = rollPrompt && result.state.pendingRoll === pending && pending
       ? [rollPrompt] : [];
-    const events = result.events.map((event) => {
+    // Deliver only live events and exclude notifications from the saved snapshot.
+    const notices = result.events.flatMap((event) => event.type === 'toastRequested'
+      ? [{ ...event.toast, id: ++toastSequence.current }] : []);
+    if (notices.length) setToasts((current) => [...current, ...notices].slice(-5));
+    const events = result.events.filter((event) => event.type !== 'toastRequested').map((event) => {
       if (event.type !== 'formRequested' || form?.id !== event.form.id) return event;
       return { ...event, form: { ...event.form, fields: event.form.fields.map((field) => {
         const draft = form.fields.find((previous) => previous.id === field.id);
@@ -346,6 +357,7 @@ export function ModuleGame({
   }
   return (
     <div data-dice-visible={isRolling || settledRoll?.hasCanvas === true}>
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
       {settledRoll && (
         <>
         <button type="button" className="dice-dismiss" aria-label="Dismiss dice result" onClick={() => {

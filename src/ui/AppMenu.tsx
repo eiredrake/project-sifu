@@ -1,3 +1,4 @@
+import { GameLog } from './GameLog';
 import { DiceSettings } from './DiceSettings';
 import type { DiceSettingsApi } from './dicePreferences';
 import { faAnglesLeft } from '@fortawesome/free-solid-svg-icons/faAnglesLeft';
@@ -44,6 +45,8 @@ export function AppMenu(props: AppMenuProps): ReactElement {
   const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
     !library.modules.some((module) => startup === 'module:' + module.id);
+  const [showGameLog, setShowGameLog] = useState(false);
+  const active = library.saved.games.find(({ id }) => id === library.opened?.gameId);
   const [view, setView] = useState<View | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstEntry = useRef<HTMLButtonElement>(null);
@@ -76,6 +79,13 @@ export function AppMenu(props: AppMenuProps): ReactElement {
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [view]);
+
+  /** Dismisses the menu before invoking a terminal action. */
+  function runAction(action: () => void): void {
+    setView(null);
+    toggle.current?.focus();
+    action();
+  }
 
   return (
     <header className="app-header">
@@ -117,6 +127,10 @@ export function AppMenu(props: AppMenuProps): ReactElement {
                 <span><strong>{entry.title}</strong><small>{entry.description}</small></span>
               </button>
             ))}
+            {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
+              onClick={() => runAction(() => setShowGameLog(true))}>
+              View Game Log
+            </button>}
           </nav>
         )}
         {page && (
@@ -128,12 +142,9 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             {view !== 'modules' && <h2 id="menu-panel-title" tabIndex={-1} ref={heading}>{page.title}</h2>}
             {view === 'modules' && (
               <GameHome library={library} dice={dice} selection={selection} isRolling={isRolling}
-                headingId="menu-panel-title" headingRef={heading} onPlay={() => {
-                  setView(null);
-                  toggle.current?.focus();
-                }} />
+                headingId="menu-panel-title" headingRef={heading} runMenuAction={runAction} />
             )}
-            {view === 'store' && <ModuleStore library={library} />}
+            {view === 'store' && <ModuleStore library={library} runMenuAction={runAction} />}
             {view === 'settings' && (
               <fieldset className="theme-settings">
                 <legend>Theme</legend>
@@ -235,6 +246,9 @@ export function AppMenu(props: AppMenuProps): ReactElement {
           </section>
         )}
       </div>
+      {showGameLog && active && <GameLog key={active.id}
+        entries={library.opened?.gameModule.gameLog?.(active.snapshot.state) ?? []}
+        onClose={() => setShowGameLog(false)} />}
     </header>
   );
 }

@@ -1,3 +1,4 @@
+import type { ToastMessage } from './controls/toast/toast';
 import type { RollOwner } from './gameState';
 import type { ModuleMap } from './controls/mapgrid/mapModel';
 import type { ModuleForm } from './moduleForm';
@@ -6,6 +7,7 @@ import type { ActionableItem } from './actionableItems';
 
 /** An outcome or request produced by the game engine. */
 export type EngineEvent =
+  | { readonly type: 'toastRequested'; readonly toast: ToastMessage }
   | { readonly type: 'mapRequested'; readonly map: ModuleMap | null }
   | { readonly type: 'formRequested'; readonly form: ModuleForm }
   | {

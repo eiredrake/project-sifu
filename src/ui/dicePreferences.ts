@@ -31,7 +31,7 @@ export function diceOverrides(value: unknown): Partial<DicePreferences> {
 /** Reads app and module preferences from browser storage. */
 function readSettings(): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Partial<Settings>;
+    const saved = JSON.parse((typeof window === 'undefined' ? null : window.localStorage.getItem(storageKey)) ?? '{}') as Partial<Settings>;
     return { global: { ...defaultDicePreferences, ...diceOverrides(saved.global) },
       modules: Object.fromEntries(Object.entries(saved.modules ?? {}).map(([id, value]) => [id, diceOverrides(value)])) };
   } catch {

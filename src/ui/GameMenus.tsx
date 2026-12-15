@@ -17,7 +17,7 @@ type GameMenusProps = {
   readonly game: SavedGame;
   readonly setupStatus: string | null;
   readonly onBack: () => void;
-  readonly onSettingsSaved?: () => void;
+  readonly runMenuAction?: (action: () => void) => void;
   readonly headingId?: string;
 };
 
@@ -55,7 +55,7 @@ function download(name: string, data: unknown): void {
  * @returns The current menu panel.
  */
 export function GameMenus({
-  library, disabled, game, setupStatus, onBack, headingId, onSettingsSaved,
+  library, disabled, game, setupStatus, onBack, headingId, runMenuAction = (action) => action(),
 }: GameMenusProps): ReactElement {
   const [page, setPage] = useState<Page>('game');
   const [characterTab, setCharacterTab] = useState<'details' | 'images'>('details');
@@ -108,14 +108,14 @@ export function GameMenus({
           <>
             <button type="button" onClick={() => setPage('character')}>View Character</button>
             <button type="button" disabled={disabled || Boolean(setupStatus)} onClick={() => {
-              void library.openGameMap(game).then((ok) => { if (ok) onSettingsSaved?.(); });
+              runMenuAction(() => { void library.openGameMap(game); });
             }}>View Map</button>
             <button type="button" onClick={() => {
               setViewError('');
               void loadModule(moduleId).then(({ gameModule }) => {
                 const map = gameModule.gameViews?.map(game.snapshot.state);
                 if (!map) throw new Error('This module does not provide a map view.');
-                download('map.json', { format: 'sifu.map', version: 1, moduleId, data: map.data });
+                runMenuAction(() => download('map.json', { format: 'sifu.map', version: 1, moduleId, data: map.data }));
               }).catch((error: unknown) => {
                 setViewError(error instanceof Error ? error.message : 'Could not export the map.');
               });
@@ -124,7 +124,7 @@ export function GameMenus({
             <button type="button" onClick={() => setPage('settings')}>Game Settings</button>
             <button type="button" onClick={() => setPage('rename')}>Rename Game</button>
             <button type="button" onClick={() => setPage('delete')}>Delete Game</button>
-            <button type="button" onClick={() => download('game.json', exportGame(game))}>
+            <button type="button" onClick={() => runMenuAction(() => download('game.json', exportGame(game)))}>
               Export Game
             </button>
           </>
@@ -132,7 +132,8 @@ export function GameMenus({
         {page === 'settings' && <label>
           <input type="checkbox" checked={game.showMap ?? false} disabled={disabled}
             onChange={(event) => {
-              if (library.setShowMap(game.id, event.currentTarget.checked)) onSettingsSaved?.();
+              const checked = event.currentTarget.checked;
+              runMenuAction(() => { library.setShowMap(game.id, checked); });
             }} />
           Show Map
         </label>}
@@ -140,7 +141,7 @@ export function GameMenus({
           <form className="module-list" onSubmit={(event) => {
             event.preventDefault();
             const title = String(new FormData(event.currentTarget).get('title') ?? '');
-            void library.editGame(game, title).then((ok) => { if (ok) setPage('game'); });
+            runMenuAction(() => { void library.editGame(game, title).then((ok) => { if (ok) setPage('game'); }); });
           }}>
             <label>Game title <input name="title" defaultValue={game.title} /></label>
             <button type="submit" disabled={disabled}>Save game title</button>
@@ -150,7 +151,7 @@ export function GameMenus({
           <>
             <p>Delete “{game.title}”? This permanently removes the entire playthrough.</p>
             <button type="button" disabled={disabled} onClick={() => {
-              void library.editGame(game).then((ok) => { if (ok) onBack(); });
+              runMenuAction(() => { void library.editGame(game).then((ok) => { if (ok) onBack(); }); });
             }}>Delete entire playthrough</button>
           </>
         )}
@@ -164,7 +165,7 @@ export function GameMenus({
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
                   event.currentTarget.value = '';
-                  if (file) void library.importCharacterFile(game, file);
+                  if (file) runMenuAction(() => { void library.importCharacterFile(game, file); });
                 }} />
             </label>}
             {character && (views?.updateCharacterGallery || views?.updateCharacterImage) && <div className="character-tabs" role="group"
@@ -187,7 +188,7 @@ export function GameMenus({
               <form className="module-list" onSubmit={(event) => {
                 event.preventDefault();
                 const name = String(new FormData(event.currentTarget).get('name') ?? '');
-                void library.renameCharacter(game, name);
+                runMenuAction(() => { void library.renameCharacter(game, name); });
               }}>
                 <label>Character name <input name="name" key={character.name} defaultValue={character.name} /></label>
                 <button type="submit" disabled={disabled}>Save character name</button>
@@ -208,17 +209,17 @@ export function GameMenus({
                     {character.actions.map((action) => (
                       <button key={action.id} type="button" disabled={disabled} onClick={() => {
                         if (!action.confirmation || window.confirm(action.confirmation)) {
-                          void library.selectViewAction(game, action.id);
+                          runMenuAction(() => { void library.selectViewAction(game, action.id); });
                         }
                       }}>{action.label}</button>
                     ))}
                   </details>}
-                <button type="button" onClick={() => download(`${page}.json`, {
+                <button type="button" onClick={() => runMenuAction(() => download(`${page}.json`, {
                   format: `sifu.${page}`, version: 1, moduleId, data: character.data,
-                })}>Export Character</button>
+                }))}>Export Character</button>
               </>
             )}
-            <button type="button" onClick={() => download('game.json', exportGame(game))}>
+            <button type="button" onClick={() => runMenuAction(() => download('game.json', exportGame(game)))}>
               Export Game
             </button>
           </>

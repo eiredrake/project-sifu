@@ -22,7 +22,7 @@ type GameHomeProps = {
   readonly dice: DiceSettingsApi;
   readonly selection: GamePickerSelection;
   readonly isRolling?: boolean;
-  readonly onPlay?: () => void;
+  readonly runMenuAction?: (action: () => void) => void;
   readonly headingId?: string;
   readonly headingRef?: Ref<HTMLHeadingElement>;
 };
@@ -33,7 +33,7 @@ type GameHomeProps = {
  * @returns The home screen controls.
  */
 export function GameHome({
-  library, dice, selection, isRolling, onPlay, headingId, headingRef,
+  library, dice, selection, isRolling, runMenuAction, headingId, headingRef,
 }: GameHomeProps): ReactElement {
   const idPrefix = useId();
   const [settingsId, setSettingsId] = useState<string>();
@@ -97,13 +97,9 @@ export function GameHome({
    * @param gameId - A saved game, or omitted to create a new game.
    */
   function play(moduleId: string, gameId?: string): void {
-    if (gameId && gameId === library.opened?.gameId) {
-      onPlay?.();
-      return;
-    }
-    // Launching a game is a leaf action, so dismiss the menu before loading it.
-    onPlay?.();
-    void library.activate(moduleId, gameId);
+    (runMenuAction ?? ((action) => action()))(() => {
+      if (!gameId || gameId !== library.opened?.gameId) void library.activate(moduleId, gameId);
+    });
   }
 
   if (settingsModule) {
@@ -117,7 +113,7 @@ export function GameHome({
 
   if (options) {
     return <GameMenus key={options.id} library={library} disabled={disabled} game={options}
-      onSettingsSaved={onPlay}
+      runMenuAction={runMenuAction}
       setupStatus={getSetupStatus(options)} headingId={headingId}
       onBack={() => setOptionsId(undefined)} />;
   }
@@ -191,7 +187,9 @@ export function GameHome({
                   onChange={(event) => {
                     const file = event.currentTarget.files?.[0];
                     event.currentTarget.value = '';
-                    if (file) void library.loadGameFile(selected.id, file);
+                    if (file) (runMenuAction ?? ((action) => action()))(() => {
+                      void library.loadGameFile(selected.id, file);
+                    });
                   }} />
               </label>
             </div>
