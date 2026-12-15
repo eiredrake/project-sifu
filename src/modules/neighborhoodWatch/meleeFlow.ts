@@ -1,5 +1,6 @@
+import { availableCover } from './cover';
 import { changeInventory } from './capacity';
-import { equippedWeapon, weaponEquipPrefix } from './weaponEquipment';
+import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, defenses, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
@@ -17,7 +18,8 @@ function syncPlayerWeapon(session: NeighborhoodWatchState, fight: Fight): Fight 
   if (fight.phase !== 'turn' || fight.acting !== 'player') return fight;
   const weapon = equippedWeapon(session);
   const player = fight.fighters.player;
-  if (player.weapon.name === weapon.name && player.weapon.ranged === weapon.ranged) return fight;
+  if (player.weapon.name === weapon.name && player.weapon.ammunitionId === weapon.ammunitionId &&
+      player.weapon.ranged === weapon.ranged) return fight;
   return { ...fight, fighters: { ...fight.fighters, player: { ...player, weapon } } };
 }
 
@@ -69,14 +71,18 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
       : scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
     ...(!fight?.escaped || fight.fighters.enemy.health <= 0 ? [spawnMenu(scene)] : []),
   ] : [];
-  if (fight.phase === 'turn' && fight.fighters.player.weapon.ranged) {
+  if (fight.phase === 'turn' && firingIssue(session, fight.fighters.player.weapon)) {
     return [offer('attack', 'Firing unavailable: ' + fight.fighters.player.weapon.name)];
   }
   if (fight.phase === 'turn') return [offer('attack', `Attack with ${fight.fighters.player.weapon.name}`)];
   if (fight.phase === 'defend') {
-    const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
-    return available.map((defense) => offer(defense,
-      'Use ' + defense + ' (TN ' + hitTarget(fight.fighters.player, defense) + ')'));
+    const cover = availableCover(scene.cover, 'player');
+    return defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover).map((defense) => {
+      const label = defense === 'Cover' && cover
+        ? 'Take Cover: ' + cover.name + ' (resistance ' + cover.resistance + ')'
+        : 'Use ' + defense;
+      return offer(defense, label + ' (TN ' + hitTarget(fight.fighters.player, defense) + ')');
+    });
   }
   const side = fight.phase === 'absorb' ? opponent(fight.acting) : fight.acting;
   const stage = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Block' : 'Toughness' : fight.phase;
@@ -129,12 +135,20 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     lines = ['Melee begins. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
-    ({ fight, lines, continuation, immunityMessage } = rollFight(fight, face));
+    const result = rollFight(fight, face, scene.cover);
+    ({ fight, lines, continuation, immunityMessage } = result);
+    if (result.coverWear && scene.cover) {
+      nextScene = { ...scene, cover: scene.cover.map((object) => object.id === result.coverWear
+        ? { ...object, resistance: object.resistance - 1 } : object) };
+    }
     if (fight.phase === 'defend') {
-      const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
-      const preferred = available.find((defense) => defense === session.defaultDefense);
+      const cover = availableCover(scene.cover, 'player');
+      const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover);
+      // Offer the situational cover choice even when a normal defense is preferred.
+      const preferred = !available.includes('Cover') &&
+        available.find((defense) => defense === session.defaultDefense);
       if (preferred || available.length === 0) {
-        const resolved = resolveIncomingAttack(fight, preferred);
+        const resolved = resolveIncomingAttack(fight, preferred || undefined, cover);
         fight = resolved.fight;
         lines = [...lines, ...resolved.lines];
       }
@@ -149,16 +163,18 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     session = changeInventory(session, equipAction);
     lines = ['Equipped ' + equippedWeapon(session).name + '.'];
   } else if (fight.phase === 'turn' && action === 'melee:attack') {
-    if (fight.fighters.player.weapon.ranged) {
-      throw new Error('Ranged combat is unavailable. Equip a melee weapon or switch to Unarmed.');
-    }
-    fight = beginAttack(fight, npcDefense(fight));
+    const { name, weapon } = fight.fighters.player;
+    session = chamberShot(session, weapon);
+    const cover = availableCover(scene.cover, 'enemy');
+    fight = beginAttack(fight, npcDefense(fight, cover), cover);
+    if (weapon.ranged) lines = [name + ' fires ' + weapon.name + ' at ' + fight.fighters.enemy.name + '.'];
   } else if (fight.phase === 'defend') {
-    const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon);
+    const cover = availableCover(scene.cover, 'player');
+    const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover);
     const selected = available.find((defense) => action === 'melee:' + defense);
     if (!selected) return;
-    defaultDefense = selected;
-    ({ fight, lines } = resolveIncomingAttack(fight, selected));
+    if (selected !== 'Cover') defaultDefense = selected;
+    ({ fight, lines } = resolveIncomingAttack(fight, selected, cover));
   } else return;
   fight = syncPlayerWeapon(session, fight);
   return { session: { ...session, defaultDefense,

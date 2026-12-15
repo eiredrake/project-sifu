@@ -1,4 +1,5 @@
-import { equippedWeapon, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices } from './weaponEquipment';
+import { isCoverList } from './cover';
+import { equippedWeapon, firingIssue, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices } from './weaponEquipment';
 import { isStarterKitSelection } from './starterKits';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
@@ -152,6 +153,9 @@ function readState(state: GameState): NeighborhoodWatchState {
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
         typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0) ||
+      (session.scenes !== undefined && (!isRecord(session.scenes) ||
+        Object.values(session.scenes).some((scene) => isRecord(scene) && scene.cover !== undefined &&
+          !isCoverList(scene.cover)))) ||
       !isRecord(session.discoveredLocations) ||
       !Object.entries(session.discoveredLocations).every(([room, type]) =>
         rooms.includes(room) && allowedTypes.includes(type)) ||
@@ -230,6 +234,7 @@ export const gameViews: GameViews = {
       name: validateName(session.character.name), description: session.character.description ?? '',
       fields };
     const ratings = customizationRatings(session);
+    const weaponStatus = firingIssue(session, equippedWeapon(session));
     return {
       ...character,
       actionsPanel: 'Inventory',
@@ -251,8 +256,7 @@ export const gameViews: GameViews = {
           rating: ratings.find((entry) => entry.id === id)?.rating,
           items: id === 'inventory' ? inventoryDisplay(session).items : undefined }]),
         { id: 'equipped-weapon', label: 'Equipped Weapon', value: equippedWeapon(session).name },
-        ...(equippedWeapon(session).ranged ? [{ id: 'weapon-status', label: 'Weapon status',
-          value: 'Firing is unavailable until ranged combat is implemented.' }] : []),
+        ...(weaponStatus ? [{ id: 'weapon-status', label: 'Weapon status', value: weaponStatus }] : []),
         { id: 'tags', label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
       actions: [
         ...weaponEquipChoices(session).map(({ actionId, label }) => ({

@@ -1,3 +1,4 @@
+import { createSceneCover } from './cover';
 import { resolveRollTable, type RollTable, type RollTableOutcome } from '../../engine/linkedRollTables';
 import type { GearInstance } from './gear';
 import type { LocationType } from './locationTypes';
@@ -159,8 +160,10 @@ export function generateScene(
   const content: SceneContent = alleyEvent || roadEvent
     ? { description: locations[type].base, event: String(found.data) }
     : found.data as SceneContent;
+  const cover = createSceneCover(type);
   return {
     locationId: id, locationType: type, discoveryId: found.id, description: content.description,
+    ...(cover ? { cover, description: content.description + ' A low concrete barrier divides the lot.' } : {}),
     ...(alleyEvent ? { alleyEvent: { id: alleyEvent, resolved: alleyEvent === 'no-event' } } : {}),
     ...(roadEvent ? { roadEvent: { id: roadEvent, resolved: roadEvent === 'no-event' } } : {}),
     ...(content.vehicle ? { vehicle: content.vehicle } : {}),

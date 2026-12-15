@@ -13,6 +13,7 @@ export const neighborhoodTags = {
   small: 'neighborhood-watch:small',
   weapon: 'neighborhood-watch:weapon',
   tool: 'neighborhood-watch:tool',
+  cover: 'neighborhood-watch:cover',
   bladed: 'neighborhood-watch:bladed',
 } as const satisfies Record<string, Tag>;
 

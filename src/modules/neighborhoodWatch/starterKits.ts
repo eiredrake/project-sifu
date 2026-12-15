@@ -10,6 +10,7 @@ type StarterKit = {
   readonly cost: number;
   readonly items: readonly GearId[];
   readonly worn?: GearId;
+  readonly pistolRounds?: number;
 };
 
 const kits = {
@@ -17,9 +18,9 @@ const kits = {
   'street-fighter': { name: 'Street Fighter', cost: 0, items: ['baseball-bat', 'leather-jacket'] },
   firefighter: { name: 'Firefighter', cost: 2, worn: 'fire-resistant-jacket',
     items: ['ax', 'civilian-helmet', 'two-way-radio'] },
-  'gang-member': { name: 'Gang Member', cost: 1,
+  'gang-member': { name: 'Gang Member', cost: 1, pistolRounds: 6,
     items: ['leather-jacket', 'kitchen-knife', 'small-pistol'] },
-  'police-officer': { name: 'Police Officer', cost: 3, worn: 'civilian-vest',
+  'police-officer': { name: 'Police Officer', cost: 3, pistolRounds: 6, worn: 'civilian-vest',
     items: ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'] },
   emt: { name: 'Emergency Medical Technician (EMT)', cost: 3,
     items: ['first-aid-kit', 'medicine', 'antitoxin'] },
@@ -36,7 +37,7 @@ export function isStarterKitSelection(id: unknown, cost: unknown): boolean {
 
 /** Adds kit items to the draft loadout, granting starter rations only when missing. */
 function loadout(session: NeighborhoodWatchState, id: StarterKitId): NeighborhoodWatchState {
-  const { items, worn }: StarterKit = kits[id];
+  const { items, worn, pistolRounds }: StarterKit = kits[id];
   const rations = (['food', 'water'] as const).filter((itemId) =>
     !session.inventory.some((stack) => stack.itemId === itemId && stack.quantity > 0));
   const capacityGear = { ...session.capacityGear };
@@ -47,6 +48,7 @@ function loadout(session: NeighborhoodWatchState, id: StarterKitId): Neighborhoo
     if (slot && slot !== 'bag' && !capacityGear[slot]) capacityGear[slot] = stack;
     else inventory.push(stack);
   }
+  if (pistolRounds) inventory.push({ itemId: 'pistol-ammunition', quantity: pistolRounds });
   return { ...session, inventory, capacityGear };
 }
 
@@ -68,7 +70,8 @@ export function starterKitFields(session: NeighborhoodWatchState): ModuleForm['f
         return gearTable[item as GearId].name + (slot && slot !== 'bag' && !session.capacityGear?.[slot] ? ' (worn)' : '');
       });
     return { id, label: kit.name, kind: 'choice',
-      description: [...names, '1 Food', '1 Water'].join(', '),
+      description: [...names, '1 Food', '1 Water',
+        ...(kit.pistolRounds ? [kit.pistolRounds + ' rounds of Pistol Ammunition'] : [])].join(', '),
       preview: used + ' / ' + total + ' slots used · ' + price,
       action: { id: starterKitActionPrefix + id, label: selected ? 'Selected' : 'Select', disabled: selected },
     };

@@ -1,3 +1,4 @@
+import type { CoverObject } from './cover';
 import type { StarterKitId } from './starterKits';
 import type { EquipmentSlot } from './gear';
 import type { Adversary, CharacterInventory, CharacterSheet, NPC } from '../../engine/character.ts';
@@ -61,6 +62,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly alleyEvent?: AlleyEvent;
   readonly roadEvent?: RoadEvent;
   readonly melee?: Fight;
+  readonly cover?: readonly CoverObject[];
   readonly fleeAttempt?: { readonly target: LocationId; readonly dice: readonly number[] };
   readonly spawnSequence?: number;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';

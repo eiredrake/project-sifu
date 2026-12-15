@@ -36,6 +36,7 @@ export type GearDefinition = Taggable & {
   readonly armorBonus?: number;
   readonly clothingNote?: number | null;
   readonly baseDamage?: number;
+  readonly ammunitionId?: string;
   readonly damageType?: DamageType;
   readonly notes?: string;
 };
@@ -155,7 +156,11 @@ export const gearTable = {
   'bow': weapon('bow', 'Bow', 'A bow drawn by hand.', 1, 'ranged', ['manual', 'short-range']),
   'crossbow': weapon('crossbow', 'Crossbow', 'A stock-mounted bow that fires bolts.', 2, 'ranged', ['manual', 'long-range']),
   'compound-bow': weapon('compound-bow', 'Compound Bow', 'A bow with a pulley system.', 2, 'ranged', ['manual', 'long-range']),
-  'small-pistol': weapon('small-pistol', 'Small Pistol', 'A compact handgun.', 1, 'ranged', ['short-range']),
+  'small-pistol': {
+    ...weapon('small-pistol', 'Small Pistol', 'A compact handgun.', 1, 'ranged',
+      ['short-range'], 'piercing'),
+    ammunitionId: 'pistol-ammunition',
+  },
   'large-pistol': weapon('large-pistol', 'Large Pistol', 'A large handgun.', 2, 'ranged', ['short-range']),
   'shotgun': weapon('shotgun', 'Shotgun', 'A shoulder-fired shotgun.', 3, 'ranged', ['short-range']),
   'carbine': weapon('carbine', 'Carbine', 'A compact shoulder-fired firearm.', 2, 'ranged', ['medium-range']),

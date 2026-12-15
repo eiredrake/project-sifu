@@ -106,8 +106,8 @@ test.each([
   ['scavenger', 0, 5, ['small-bag', 'flashlight', 'batteries'], undefined],
   ['street-fighter', 0, 4, ['baseball-bat'], 'leather-jacket'],
   ['firefighter', 2, 6, ['ax', 'two-way-radio'], 'fire-resistant-jacket'],
-  ['gang-member', 1, 4, ['kitchen-knife', 'small-pistol'], 'leather-jacket'],
-  ['police-officer', 3, 7, ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'], 'civilian-vest'],
+  ['gang-member', 1, 5, ['kitchen-knife', 'small-pistol'], 'leather-jacket'],
+  ['police-officer', 3, 8, ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'], 'civilian-vest'],
   ['emt', 3, 6, ['first-aid-kit', 'medicine', 'antitoxin'], undefined],
 ] as const)('%s previews and grants the correct gear for %i points', (id, cost, slots, items, worn) => {
   const draft = startSession(module);
@@ -123,8 +123,11 @@ test.each([
     slots + ' / 10 slots used · ' + (cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points')) }));
   const finished = submitForm(saved.state, 'create-character', { name: 'Barry' }, module);
   const character = stateOf(restoreSession(JSON.parse(JSON.stringify(finished)), module));
-  expect(character.inventory).toEqual(['food', 'water', ...items]
-    .map((itemId) => ({ itemId, quantity: 1 })));
+  const ammo = id === 'gang-member' || id === 'police-officer'
+    ? [{ itemId: 'pistol-ammunition', quantity: 6 }] : [];
+  expect(character.inventory).toEqual([
+    ...['food', 'water', ...items].map((itemId) => ({ itemId, quantity: 1 })), ...ammo,
+  ]);
   expect(character.capacityGear).toMatchObject({
     top: { itemId: 'top' }, pants: { itemId: 'pants' }, footwear: { itemId: 'footwear' },
   });
@@ -154,7 +157,7 @@ test('an overloaded draft cannot select a kit that exceeds its carrying capacity
   const state = { ...draft.state, moduleState: { ...stateOf(draft),
     inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 2 }],
   } };
-  expect(() => selectAction(state, 'creation:kit:police-officer', module)).toThrow('Free up 1 slot.');
+  expect(() => selectAction(state, 'creation:kit:police-officer', module)).toThrow('Free up 2 slots.');
   expect(state.moduleState.starterKitId).toBeUndefined();
   expect(state.moduleState.character.fields.unspentPoints).toBe(50);
 });

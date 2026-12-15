@@ -17,12 +17,12 @@ function meleeWeapon(id: string): Weapon | undefined {
 }
 
 
-/** Finds a ranged weapon that can be equipped before firing is implemented. */
+/** Resolves ranged catalog data while keeping unsupported gear equippable. */
 function rangedWeapon(id: string): Weapon | undefined {
   const gear = findGear(id);
   if (!gear?.isPortable || !hasTag(gear, 'neighborhood-watch:ranged')) return;
-  return { name: gear.name, damage: 0, type: 'blunt', skill: 'projectiles',
-    canBeParried: false, ranged: true };
+  return { name: gear.name, damage: gear.baseDamage ?? 0, type: gear.damageType ?? 'blunt',
+    skill: 'projectiles', canBeParried: false, ranged: true, ammunitionId: gear.ammunitionId };
 }
 
 /** Checks whether a persisted equipped stack represents exactly one supported weapon. */
@@ -87,4 +87,27 @@ export function equipWeapon(session: NeighborhoodWatchState, id: string): Neighb
   const next = id === 'unarmed' ? { ...current, equippedWeaponId: undefined, equippedWeaponStack: undefined }
     : takeWeapon(current, id);
   return previous ? { ...next, inventory: [...next.inventory, previous] } : next;
+}
+
+/** Explains why an equipped ranged weapon cannot commit a shot. */
+export function firingIssue(session: NeighborhoodWatchState, weapon: Weapon): string | undefined {
+  if (!weapon.ranged) return;
+  const ammunitionId = weapon.ammunitionId;
+  if (!ammunitionId) return 'Firing ' + weapon.name + ' is not supported yet.';
+  if (!session.inventory.some(({ itemId }) => itemId === ammunitionId)) {
+    return 'No ' + (findGear(ammunitionId)?.name ?? ammunitionId) + ' for ' + weapon.name + '.';
+  }
+}
+
+/** Removes one compatible round in the same transaction that commits the attack. */
+export function chamberShot(session: NeighborhoodWatchState, weapon: Weapon): NeighborhoodWatchState {
+  const issue = firingIssue(session, weapon);
+  if (issue) throw new Error(issue);
+  if (!weapon.ranged) return session;
+  const inventory = [...session.inventory];
+  const index = inventory.findIndex(({ itemId }) => itemId === weapon.ammunitionId);
+  const stack = inventory[index];
+  if (stack.quantity === 1) inventory.splice(index, 1);
+  else inventory[index] = { ...stack, quantity: stack.quantity - 1 };
+  return { ...session, inventory };
 }

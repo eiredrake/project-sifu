@@ -86,25 +86,25 @@ test('Police Officer clothing and armor are worn, and equipping one pistol leave
   const draft = startSession(module);
   const kit = selectAction(withCreationPoints(draft.state, 3), 'creation:kit:police-officer', module);
   const officer = submitForm(kit.state, 'create-character', { name: 'Police Officer' }, module);
-  expect(carryingCapacity(stateOf(officer)).used).toBe(7);
+  expect(carryingCapacity(stateOf(officer)).used).toBe(8);
   const issued = stateOf(officer).inventory.map((stack) => stack.itemId === 'small-pistol'
     ? { ...stack, instanceId: 'issued' } : stack);
   const withSpare = { ...officer, state: { ...officer.state, moduleState: { ...stateOf(officer),
     inventory: [...issued, { itemId: 'small-pistol', instanceId: 'spare', quantity: 1 }],
   } } };
-  expect(carryingCapacity(stateOf(withSpare)).used).toBe(8);
+  expect(carryingCapacity(stateOf(withSpare)).used).toBe(9);
   const restored = restoreSession(JSON.parse(JSON.stringify(act(withSpare, 'Equip Small Pistol'))), module);
   expect(stateOf(restored).equippedWeaponStack).toMatchObject({ instanceId: 'issued', quantity: 1 });
   expect(stateOf(restored).inventory.filter(({ itemId }) => itemId === 'small-pistol')).toEqual([
     { itemId: 'small-pistol', instanceId: 'spare', quantity: 1 },
   ]);
-  expect(carryingCapacity(stateOf(restored)).used).toBe(7);
+  expect(carryingCapacity(stateOf(restored)).used).toBe(8);
   expect(module.gameViews?.character(restored.state)?.fields).toContainEqual(
     expect.objectContaining({ label: 'Equipped Weapon', value: 'Small Pistol' }),
   );
 
   const full = { ...restored, state: { ...restored.state, moduleState: { ...stateOf(restored),
-    inventory: [...stateOf(restored).inventory, { itemId: 'book', quantity: 3 }],
+    inventory: [...stateOf(restored).inventory, { itemId: 'book', quantity: 2 }],
   } } };
   expect(() => act(full, 'Equip Unarmed')).toThrow('Free up 1 slot.');
   expect(() => act(full, 'Unequip Civilian Vest')).toThrow('Free up 1 slot.');
@@ -118,9 +118,8 @@ test('Police Officer clothing and armor are worn, and equipping one pistol leave
     const spawned = selectAction(scene.state, 'melee:spawn:AA:0:opponent', module);
     const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
     expect(turn.events).toContainEqual(expect.objectContaining({
-      type: 'actionOffered', label: 'Firing unavailable: Small Pistol',
+      type: 'actionOffered', label: 'Attack with Small Pistol',
     }));
-    expect(() => selectAction(turn.state, 'melee:attack', module)).toThrow('Ranged combat is unavailable');
     expect(turn.state.pendingRoll).toBeNull();
     const unarmed = selectAction(turn.state, 'melee:equip:unarmed', module);
     expect(unarmed.events).toContainEqual(expect.objectContaining({
