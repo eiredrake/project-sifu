@@ -1,5 +1,5 @@
 import { ItemSummary } from './ItemSummary';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
 
 /** Renders an inline item and a disclosure containing its available actions. */
@@ -30,9 +30,39 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   const firstAction = useRef<HTMLButtonElement>(null);
   const menuId = useId();
 
-  useEffect(() => {
-    if (!open) return;
-    (firstAction.current ?? popup.current)?.focus();
+  useLayoutEffect(() => {
+    const menu = popup.current;
+    const anchor = trigger.current;
+    if (!open || !menu || !anchor) return;
+    const visual = window.visualViewport;
+
+    /** Fits the popup above or below the anchor within the visible viewport. */
+    function position(): void {
+      if (!menu || !anchor) return;
+      const bounds = anchor.getBoundingClientRect();
+      const left = visual?.offsetLeft ?? 0;
+      const top = visual?.offsetTop ?? 0;
+      const right = left + (visual?.width ?? document.documentElement.clientWidth);
+      const bottom = top + (visual?.height ?? window.innerHeight);
+      const gutter = 8;
+      menu.style.maxWidth = Math.max(0, Math.min(right - left - 2 * gutter, 352)) + 'px';
+      const below = Math.max(0, bottom - bounds.bottom - 2 * gutter);
+      const above = Math.max(0, bounds.top - top - 2 * gutter);
+      const placeBelow = menu.scrollHeight <= below || below >= above;
+      menu.style.maxHeight = Math.min(bottom - top - 2 * gutter, Math.max(44,
+        placeBelow ? below : above)) + 'px';
+      menu.style.left = Math.max(left + gutter, Math.min(bounds.left,
+        right - menu.offsetWidth - gutter)) + 'px';
+      const preferredTop = placeBelow ? bounds.bottom + gutter : bounds.top - gutter - menu.offsetHeight;
+      menu.style.top = Math.max(top + gutter, Math.min(preferredTop,
+        bottom - menu.offsetHeight - gutter)) + 'px';
+    }
+    position();
+    (firstAction.current ?? menu).focus({ preventScroll: true });
+    document.addEventListener('scroll', position, true);
+    window.addEventListener('resize', position);
+    visual?.addEventListener('resize', position);
+    visual?.addEventListener('scroll', position);
     const dismissOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !container.current?.contains(event.target)) setOpen(false);
     };
@@ -46,6 +76,10 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
     document.addEventListener('pointerdown', dismissOutside);
     document.addEventListener('keydown', dismissWithEscape, true);
     return () => {
+      document.removeEventListener('scroll', position, true);
+      window.removeEventListener('resize', position);
+      visual?.removeEventListener('resize', position);
+      visual?.removeEventListener('scroll', position);
       document.removeEventListener('pointerdown', dismissOutside);
       document.removeEventListener('keydown', dismissWithEscape, true);
     };
@@ -54,7 +88,7 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   return <span className="narration-item" ref={container}>
     <button type="button" className={inline ? 'narration-action' : undefined} ref={trigger} disabled={disabled}
       aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>{label}</button>
-    {open && <span className={inline ? 'narration-item-options' : 'narration-item-options location-action-choices'} id={menuId}
+    {open && <span className="narration-item-options" id={menuId}
       role="group" aria-label={label + ' actions'} ref={popup} tabIndex={-1}>
       {items ? <ItemSummary summary={description} items={items} />
         : description && <span className="action-menu-description">{description}</span>}

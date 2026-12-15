@@ -64,7 +64,6 @@ type PlayState = {
 
 type ModuleGameProps = {
   readonly showMap: boolean;
-  readonly mapRequest?: number;
   readonly initial: EngineResult;
   readonly dicePreferences?: DicePreferences;
   readonly onCharacterCreated?: () => void;
@@ -117,7 +116,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, mapRequest,
+  initial, onSave, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -372,7 +371,7 @@ export function ModuleGame({
         </output>
         </>
       )}
-      <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit} request={mapRequest}>
+      <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit}>
       {encounter && <EntityProfile {...encounter} />}
       <section className="module-content" style={contentStyle} aria-label="Location Description" aria-live="polite">
         {narration.flatMap(({ text, actionableItems }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>

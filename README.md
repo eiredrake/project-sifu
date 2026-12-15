@@ -179,7 +179,10 @@ Successful travel uses one Water every five blocks and one Food every ten.
 Revisits count. Each missing ration costs one Health, and missed rations
 do not carry forward. Uses and shortages appear in the destination Scene Log.
 
-Open **Menu → View Game Log** during a playthrough to review entries across locations.
+During a playthrough, **View Character Sheet**, **View Map**, **View Inventory**,
+and **View Game Log** in the hamburger menu each open a standalone dialog. The
+dialog’s contents scroll independently of its Close button. The Game Log shows
+entries across locations.
 The Scene Log shows only the current location. New entries retain their recording order
 across reloads, and older entries without cross-location ordering retain their original
 order within each location. Combat round markers are saved with the log. Notifications

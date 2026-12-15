@@ -23,7 +23,7 @@ type GameHomeProps = {
   readonly selection: GamePickerSelection;
   readonly isRolling?: boolean;
   readonly runMenuAction?: (action: () => void) => void;
-  readonly onCharacterSheet: (id: string) => void;
+  readonly onOpenGameView: (id: string, kind?: 'sheet' | 'inventory' | 'map') => void;
   readonly headingId?: string;
   readonly headingRef?: Ref<HTMLHeadingElement>;
 };
@@ -34,7 +34,7 @@ type GameHomeProps = {
  * @returns The home screen controls.
  */
 export function GameHome({
-  library, dice, selection, isRolling, runMenuAction, onCharacterSheet, headingId, headingRef,
+  library, dice, selection, isRolling, runMenuAction, onOpenGameView, headingId, headingRef,
 }: GameHomeProps): ReactElement {
   const idPrefix = useId();
   const [settingsId, setSettingsId] = useState<string>();
@@ -108,13 +108,13 @@ export function GameHome({
       <button type="button" className="menu-back" aria-label="Back to available game systems"
         onClick={() => setSettingsId(undefined)}><MenuIcon definition={faAngleLeft} /></button>
       <h2 id={systemsTitleId} ref={settingsHeading} tabIndex={-1}>{settingsModule.name} Settings</h2>
-      <DiceSettings api={dice} moduleId={settingsModule.id} />
+      <DiceSettings api={dice} moduleId={settingsModule.id} runMenuAction={runMenuAction} />
     </section>;
   }
 
   if (options) {
     return <GameMenus key={options.id} library={library} disabled={disabled} game={options}
-      runMenuAction={runMenuAction} onCharacterSheet={onCharacterSheet}
+      runMenuAction={runMenuAction} onOpenGameView={onOpenGameView}
       setupStatus={getSetupStatus(options)} headingId={headingId}
       onBack={() => setOptionsId(undefined)} />;
   }

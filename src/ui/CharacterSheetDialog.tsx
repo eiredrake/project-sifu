@@ -11,10 +11,11 @@ import type { ModuleLibrary } from './useModuleLibrary';
 import './characterSheetDialog.css';
 
 /** Hosts a module-authored character sheet in a scrollable app dialog. */
-export function CharacterSheetDialog({ game, library, isRolling, onClose }: {
+export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, onClose }: {
   readonly game: SavedGame;
   readonly library: ModuleLibrary;
   readonly isRolling: boolean;
+  readonly inventoryOnly?: boolean;
   readonly onClose: () => void;
 }): ReactElement {
   const [views, setViews] = useState<GameViews>();
@@ -53,11 +54,27 @@ export function CharacterSheetDialog({ game, library, isRolling, onClose }: {
     ],
   } || undefined;
 
-  return <ImageDialog title="Character Sheet" className="character-sheet-dialog" onClose={onClose}>
+  const actions = character?.actions?.length ? <div className="module-list">
+    {character.actions.map(({ id, label, confirmation }) => (
+      <button type="button" disabled={disabled} key={id} onClick={() => {
+        if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id);
+      }}>{label}</button>
+    ))}
+  </div> : undefined;
+  const inventoryFields = character && form?.fields.filter(({ id }) =>
+    form.panels?.find(({ title }) => title === (character.actionsPanel ?? 'Inventory'))
+      ?.rows.some((row) => row.includes(id)));
+
+  return <ImageDialog title={inventoryOnly ? 'Inventory' : 'Character Sheet'} className="character-sheet-dialog" onClose={onClose}>
     <div className="character-sheet-scroll">
       {viewError && <p role="alert">{viewError}</p>}
       {library.notice && <p role="status">{library.notice}</p>}
-      {character && form ? <>
+      {character && form && inventoryOnly ? <>
+        <ModuleFormView form={{ ...form, title: 'Carried equipment', panels: undefined,
+          fields: inventoryFields ?? [] }} sheet disabled={disabled} onDraft={() => {}}
+          onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id); }} />
+        {actions}
+      </> : character && form ? <>
         <form className="character-sheet-name" onSubmit={(event) => {
           event.preventDefault();
           const name = String(new FormData(event.currentTarget).get('name') ?? '');
@@ -74,21 +91,13 @@ export function CharacterSheetDialog({ game, library, isRolling, onClose }: {
             canEditPrimary={Boolean(moduleViews?.updateCharacterImage)}
             canEditGallery={Boolean(moduleViews?.updateCharacterGallery)}
             onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
-          panelContent={(title) => title === (character.actionsPanel ?? 'Inventory') &&
-            Boolean(character.actions?.length) &&
-            <div className="module-list">
-              {character.actions?.map(({ id, label, confirmation }) => (
-                <button type="button" disabled={disabled} key={id} onClick={() => {
-                  if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id);
-                }}>{label}</button>
-              ))}
-            </div>} />
+          panelContent={(title) => title === (character.actionsPanel ?? 'Inventory') && actions} />
         <button type="button" onClick={() => download('character.json', {
           format: 'sifu.character', version: 1, moduleId: game.moduleId, data: character.data,
         })}>Export Character</button>
       </> : moduleViews && !viewError && <>
         <p>Character creation is still in progress.</p>
-        {moduleViews.importCharacter && <label>Import Character
+        {!inventoryOnly && moduleViews.importCharacter && <label>Import Character
           <input type="file" accept="application/json,.json" disabled={disabled} onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';

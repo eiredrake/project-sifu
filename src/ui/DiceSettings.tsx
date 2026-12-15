@@ -1,7 +1,9 @@
 import { moduleDicePreferences, type DicePreferences, type DiceSettingsApi } from './dicePreferences';
 
 /** Shows shared dice controls for the app or an installed module. */
-export function DiceSettings({ api, moduleId }: { api: DiceSettingsApi; moduleId?: string }) {
+export function DiceSettings({ api, moduleId, runMenuAction = (action) => action() }: {
+  api: DiceSettingsApi; moduleId?: string; runMenuAction?: (action: () => void) => void;
+}) {
   const values = moduleDicePreferences(api.settings, moduleId);
   const change = (changes: Partial<DicePreferences>) => moduleId
     ? api.setModule(moduleId, changes) : api.setGlobal(changes);
@@ -24,6 +26,6 @@ export function DiceSettings({ api, moduleId }: { api: DiceSettingsApi; moduleId
       onChange={(event) => change({ playerColor: event.currentTarget.value })} /></label>
     <label>Adversary Dice Color <input type="color" value={values.adversaryColor}
       onChange={(event) => change({ adversaryColor: event.currentTarget.value })} /></label>
-    {moduleId && <button type="button" onClick={() => api.inherit(moduleId)}>Use application defaults</button>}
+    {moduleId && <button type="button" onClick={() => runMenuAction(() => api.inherit(moduleId))}>Use application defaults</button>}
   </fieldset>;
 }

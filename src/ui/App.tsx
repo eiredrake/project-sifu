@@ -1,6 +1,7 @@
 import { moduleDicePreferences, useDicePreferences } from './dicePreferences';
 import { useState, type ReactElement } from 'react';
 import { CharacterSheetDialog } from './CharacterSheetDialog';
+import { GameMapDialog } from './GameMapDialog';
 import { AppMenu } from './AppMenu';
 import { GameHome } from './GameHome';
 import { ModuleGame } from './ModuleGame';
@@ -13,12 +14,13 @@ export function App(): ReactElement {
   const library = useModuleLibrary();
   const dice = useDicePreferences();
   const [isRolling, setIsRolling] = useState(false);
-  const [sheetId, setSheetId] = useState<string>();
+  const [view, setView] = useState<{ id: string; kind: 'sheet' | 'inventory' | 'map' }>();
   const [selectedId, setSelectedId] = useState<string>();
   const selection = { selectedId, onSelect: setSelectedId };
   const { opened } = library;
   const active = library.saved.games.find(({ id }) => id === opened?.gameId);
-  const sheetGame = library.saved.games.find(({ id }) => id === sheetId);
+  const viewGame = library.saved.games.find(({ id }) => id === view?.id);
+  const openView = (id: string, kind: 'sheet' | 'inventory' | 'map' = 'sheet') => setView({ id, kind });
 
   return (
     <>
@@ -30,7 +32,7 @@ export function App(): ReactElement {
         dice={dice}
         selection={selection}
         isRolling={isRolling}
-        onCharacterSheet={setSheetId}
+        onOpenGameView={openView}
       />
       <main>
         <p className="eyebrow">Solo tabletop RPG Engine</p>
@@ -42,7 +44,6 @@ export function App(): ReactElement {
             key={active.id}
             initial={active.snapshot}
             showMap={active.showMap ?? false}
-            mapRequest={library.mapRequest?.gameId === active.id ? library.mapRequest.sequence : undefined}
             onSave={library.saveProgress}
             dicePreferences={moduleDicePreferences(dice.settings, active.moduleId)}
             onCharacterCreated={() => dice.initialize(active.moduleId)}
@@ -56,11 +57,15 @@ export function App(): ReactElement {
         ) : library.isInitializing ? (
           <p role="status">Checking for a saved game...</p>
         ) : (
-          <GameHome library={library} dice={dice} selection={selection} onCharacterSheet={setSheetId} />
+          <GameHome library={library} dice={dice} selection={selection} onOpenGameView={openView} />
         )}
         <div id="dice-tray" aria-hidden="true" />
-        {sheetGame && <CharacterSheetDialog key={'sheet:' + sheetGame.id} game={sheetGame} library={library}
-          isRolling={isRolling} onClose={() => setSheetId(undefined)} />}
+        {viewGame && view?.kind === 'map' && <GameMapDialog key={'map:' + viewGame.id}
+          game={viewGame} library={library} onClose={() => setView(undefined)} />}
+        {viewGame && view?.kind !== 'map' && <CharacterSheetDialog
+          key={view?.kind + ':' + viewGame.id} game={viewGame} library={library}
+          inventoryOnly={view?.kind === 'inventory'} isRolling={isRolling}
+          onClose={() => setView(undefined)} />}
       </main>
     </>
   );

@@ -4,19 +4,15 @@ import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { EditButton } from './EditButton';
 
 /** Presents gameplay and its optional live map, keeping the setup map separate. */
-export function LiveMapLayout({ view, children, disabled, onEdit, request }: {
+export function LiveMapLayout({ view, children, disabled, onEdit }: {
   view?: GameView; children: ReactNode; disabled: boolean; onEdit: (id: string) => void;
-  request?: number;
 }) {
   const [panel, setPanel] = useState<'game' | 'map'>('game');
   const [pinned, setPinned] = useState(false);
-  const [selected, setSelected] = useState<string>();
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const map = view?.liveMap;
-  const tile = view?.grid?.cells.find((cell) => cell.label === selected);
-  const [handledRequest, setHandledRequest] = useState<number>();
 
-  /** Uses the same map action for the menu and the gameplay button. */
+  /** Shows the live map alongside gameplay on wide screens. */
   function showMap(): void {
     if (window.matchMedia('(min-width: 48rem)').matches) {
       setPinned(!pinned);
@@ -24,11 +20,6 @@ export function LiveMapLayout({ view, children, disabled, onEdit, request }: {
     } else {
       setPanel('map');
     }
-  }
-
-  if (map && request !== undefined && request !== handledRequest) {
-    setHandledRequest(request);
-    showMap();
   }
 
   return <div className="live-map-layout" data-panel={map ? panel : 'game'}
@@ -60,6 +51,20 @@ export function LiveMapLayout({ view, children, disabled, onEdit, request }: {
     </nav>}
     <div className="live-map-game">{children}</div>
     {map && <aside className="live-map-panel" aria-label="Gameplay map">
+      <DiscoveredMap view={view} disabled={disabled} onEdit={onEdit} />
+    </aside>}
+  </div>;
+}
+
+/** Renders a discovered map with the same selection and editing in either host. */
+export function DiscoveredMap({ view, disabled, onEdit }: {
+  view?: GameView; disabled: boolean; onEdit: (id: string) => void;
+}) {
+  const [selected, setSelected] = useState<string>();
+  const map = view?.liveMap;
+  const tile = view?.grid?.cells.find((cell) => cell.label === selected);
+  if (!map) return <p>No map is available yet.</p>;
+  return <>
       <MapGrid map={{ ...map, cells: map.cells.map((cell) => ({
         ...cell, selected: selected === cell.id,
       })) }} onActivate={setSelected} />
@@ -67,6 +72,5 @@ export function LiveMapLayout({ view, children, disabled, onEdit, request }: {
         {tile.edit && <EditButton label={tile.edit.phrase} disabled={disabled}
           onClick={() => { if (tile.edit) onEdit(tile.edit.id); }} />}
       </p>}
-    </aside>}
-  </div>;
+  </>;
 }

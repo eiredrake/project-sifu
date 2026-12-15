@@ -57,6 +57,13 @@
   --shadow: rgb(27 55 80 / 20%);
 }
 
+:root {
+  --viewport-left: max(0.75rem, env(safe-area-inset-left));
+  --viewport-right: max(0.75rem, env(safe-area-inset-right));
+  --viewport-top: max(0.75rem, env(safe-area-inset-top));
+  --viewport-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -74,9 +81,23 @@ body {
 main {
   align-self: center;
   border-inline-start: 2px solid var(--accent);
-  margin: 1rem clamp(1.25rem, 10vw, 12rem) 2rem;
+  margin-block: 1rem max(2rem, var(--viewport-bottom));
+  margin-inline: max(var(--viewport-left), 10vw) max(var(--viewport-right), 10vw);
   padding-inline-start: clamp(1rem, 4vw, 3rem);
   min-width: 0;
+}
+
+@media (max-width: 58rem) {
+  main {
+    margin-inline: var(--viewport-left) var(--viewport-right);
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  main .theme-settings {
+    margin-inline: 0;
+    padding-inline: 0.5rem;
+  }
 }
 
 .eyebrow {
@@ -140,7 +161,7 @@ a {
   position: relative;
   z-index: 12;
   justify-self: end;
-  margin: 1rem;
+  margin: var(--viewport-top) var(--viewport-right) 0.25rem;
 }
 
 .menu-toggle,
@@ -180,9 +201,11 @@ a {
   inset-block-start: calc(100% + 0.5rem);
   inset-inline-end: 0;
   box-sizing: border-box;
-  width: min(22rem, calc(100vw - 2rem));
-  max-height: calc(100svh - 6rem);
+  width: min(22rem, calc(100vw - var(--viewport-left) - var(--viewport-right)));
+  max-height: calc(100dvh - var(--viewport-top) - var(--viewport-bottom) - 52px);
   overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: 0.75rem;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
@@ -516,22 +539,26 @@ a {
 }
 
 .narration-item-options {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: 100%;
-  inset-inline-start: 0;
+  position: fixed;
+  z-index: 11;
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
+  inline-size: max-content;
+  max-inline-size: min(22rem, calc(100vw - var(--viewport-left) - var(--viewport-right)));
+  overflow: auto;
+  overscroll-behavior: contain;
   gap: 0.25rem;
   padding: 0.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.5rem;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.location-action-choices {
-  flex-direction: column;
-  inset-inline: auto 0;
+.narration-item-options button {
+  flex: none;
 }
 
 .roll-controls button svg {
@@ -746,7 +773,7 @@ main:has([data-dice-visible="true"]) #dice-tray {
 .module-form-header input {
   min-inline-size: 0;
   inline-size: 100%;
-  font-size: clamp(1.5rem, 4vw, 2.625rem);
+  font-size: clamp(1.125rem, 4vw, 2.625rem);
   font-weight: 600;
   line-height: 1.15;
   padding-inline: clamp(0.5rem, 2vw, 1rem);
@@ -766,6 +793,12 @@ main:has([data-dice-visible="true"]) #dice-tray {
   background: var(--surface);
   line-height: 1.05;
   text-align: center;
+}
+
+@media (max-width: 24rem) {
+  .module-form-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .module-form-counter strong {

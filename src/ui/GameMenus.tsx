@@ -3,7 +3,6 @@ import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { exportGame, type SavedGame } from './gameSaves';
 import { MenuIcon } from './MenuIcon';
-import { loadModule } from './moduleStorage';
 import type { ModuleLibrary } from './useModuleLibrary';
 
 type Page = 'game' | 'rename' | 'delete' | 'settings';
@@ -14,7 +13,7 @@ type GameMenusProps = {
   readonly setupStatus: string | null;
   readonly onBack: () => void;
   readonly runMenuAction?: (action: () => void) => void;
-  readonly onCharacterSheet: (id: string) => void;
+  readonly onOpenGameView: (id: string, kind?: 'sheet' | 'inventory' | 'map') => void;
   readonly headingId?: string;
 };
 
@@ -35,14 +34,12 @@ const previous: Partial<Record<Page, Page>> = {
  * @returns The current menu panel.
  */
 export function GameMenus({
-  library, disabled, game, setupStatus, onBack, headingId, onCharacterSheet, runMenuAction = (action) => action(),
+  library, disabled, game, setupStatus, onBack, headingId, onOpenGameView, runMenuAction = (action) => action(),
 }: GameMenusProps): ReactElement {
   const [page, setPage] = useState<Page>('game');
-  const [viewError, setViewError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const fallbackId = useId();
   const titleId = headingId ?? fallbackId;
-  const { moduleId } = game;
 
   useEffect(() => { heading.current?.focus(); }, [page]);
   return (
@@ -60,23 +57,20 @@ export function GameMenus({
         {page === 'game' && (
           <>
             <button type="button" aria-haspopup="dialog"
-              onClick={() => runMenuAction(() => onCharacterSheet(game.id))}>
+              onClick={() => runMenuAction(() => onOpenGameView(game.id))}>
               View Character Sheet
             </button>
-            <button type="button" disabled={disabled || Boolean(setupStatus)} onClick={() => {
-              runMenuAction(() => { void library.openGameMap(game); });
+            <button type="button" aria-haspopup="dialog" disabled={disabled || Boolean(setupStatus)} onClick={() => {
+              runMenuAction(() => onOpenGameView(game.id, 'map'));
             }}>View Map</button>
-            <button type="button" onClick={() => {
-              setViewError('');
-              void loadModule(moduleId).then(({ gameModule }) => {
-                const map = gameModule.gameViews?.map(game.snapshot.state);
-                if (!map) throw new Error('This module does not provide a map view.');
-                runMenuAction(() => download('map.json', { format: 'sifu.map', version: 1, moduleId, data: map.data }));
-              }).catch((error: unknown) => {
-                setViewError(error instanceof Error ? error.message : 'Could not export the map.');
-              });
-            }}>Export Map</button>
-            {viewError && <p role="alert">{viewError}</p>}
+            <button type="button" aria-haspopup="dialog" disabled={disabled || Boolean(setupStatus)}
+              onClick={() => runMenuAction(() => onOpenGameView(game.id, 'inventory'))}>
+              View Inventory
+            </button>
+            <button type="button" disabled={disabled}
+              onClick={() => runMenuAction(() => { void library.exportGameMap(game); })}>
+              Export Map
+            </button>
             <button type="button" onClick={() => setPage('settings')}>Game Settings</button>
             <button type="button" onClick={() => setPage('rename')}>Rename Game</button>
             <button type="button" onClick={() => setPage('delete')}>Delete Game</button>

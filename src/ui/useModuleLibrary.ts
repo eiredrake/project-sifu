@@ -1,3 +1,4 @@
+import { download } from './download';
 import type { CharacterImageTarget } from '../engine/characterImages';
 import { useEffect, useState } from 'react';
 import { starterPackages } from 'virtual:sifu-starter-packages';
@@ -29,7 +30,6 @@ export function useModuleLibrary() {
   const [modules, setModules] = useState<readonly ModuleManifest[]>([]);
   const [saved, setSaved] = useState<GameLibrary>({ games: [], active: {} });
   const [opened, setOpened] = useState<OpenedGame | null>(null);
-  const [mapRequest, setMapRequest] = useState<{ gameId: string; sequence: number }>();
   const [startup, setStartup] = useState(readStartupChoice);
   const [startupModule, setStartupModule] = useState<string>();
   const [isInitializing, setIsInitializing] = useState(true);
@@ -299,12 +299,14 @@ export function useModuleLibrary() {
     }
   }
 
-  /** Opens the selected playthrough and requests its shared map control. */
-  async function openGameMap(game: SavedGame): Promise<boolean> {
-    if (opened?.gameId !== game.id && !await activate(game.moduleId, game.id)) return false;
-    if (!game.showMap && !setShowMap(game.id, true)) return false;
-    setMapRequest((previous) => ({ gameId: game.id, sequence: (previous?.sequence ?? 0) + 1 }));
-    return true;
+  /** Exports the selected map and reports errors after the menu closes. */
+  async function exportGameMap(game: SavedGame): Promise<boolean> {
+    return run(async () => {
+      const { gameModule } = await loadModule(game.moduleId);
+      const map = gameModule.gameViews?.map(game.snapshot.state);
+      if (!map) throw new Error('This module does not provide a map view.');
+      download('map.json', { format: 'sifu.map', version: 1, moduleId: game.moduleId, data: map.data });
+    });
   }
 
   /** Passes one view action to the module for the latest saved state. */
@@ -363,7 +365,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt, selectViewAction, setShowMap, openGameMap, mapRequest, saveCharacterImage, importCharacterFile,
+    submitViewPrompt, selectViewAction, setShowMap, exportGameMap, saveCharacterImage, importCharacterFile,
   };
 }
 

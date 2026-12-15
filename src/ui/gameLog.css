@@ -1,7 +1,6 @@
 .game-log-dialog {
   box-sizing: border-box;
   width: min(42rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
   overflow: hidden;
 }
 
@@ -11,6 +10,7 @@
 }
 
 .game-log-scroll {
+  min-inline-size: 0;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;

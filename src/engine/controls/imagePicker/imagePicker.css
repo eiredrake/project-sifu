@@ -10,8 +10,10 @@
 
 .image-dialog {
   box-sizing: border-box;
-  max-inline-size: min(52rem, calc(100vw - 2rem));
-  max-block-size: calc(100dvh - 2rem);
+  inset: var(--viewport-top, 0.75rem) var(--viewport-right, 0.75rem)
+    var(--viewport-bottom, 0.75rem) var(--viewport-left, 0.75rem);
+  max-inline-size: min(52rem, calc(100vw - var(--viewport-left, 0.75rem) - var(--viewport-right, 0.75rem)));
+  max-block-size: calc(100dvh - var(--viewport-top, 0.75rem) - var(--viewport-bottom, 0.75rem));
   padding: 1rem;
   overflow: auto;
   color: var(--text);
