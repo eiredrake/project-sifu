@@ -307,3 +307,11 @@ Current Sanity to the reduced maximum. Reaching zero Max Sanity ends the game.
 The game-over dialog can respawn the character at the first discovered Holy
 Place, Graveyard, or Hospital in map order. Respawning restores the original
 kit and pools, clears breakdown Banes, and retains the explored world.
+
+## Neighborhood Watch martial arts
+
+Brawling retains the saved skill ID `unarmed` and applies to fists and natural
+attacks with their authored damage types. Martial Artist costs 3 points and
+adds eligible damage and unarmed defenses. Master Martial Artist costs 5
+points and adds Avoid, fixed Parry, and Block bonuses. Its immunity exception
+uses Resistance 5 for qualifying hits.

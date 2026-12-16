@@ -6,6 +6,9 @@ import type { NeighborhoodWatchState } from './state';
 export function traitCheckBonus(session: NeighborhoodWatchState, check: Check,
   context?: 'dirty-water' | 'supernatural'): number {
   const { ability } = check;
+  if (ability.kind === 'save' && ability.id === 'avoid') {
+    return hasCreationTrait(session, 'boons', 'master-martial-artist') ? 2 : 0;
+  }
   if (ability.kind === 'skill' && ['notice', 'investigation'].includes(ability.id)) {
     return 2 * (Number(hasCreationTrait(session, 'boons', 'eagle-eyes')) -
       Number(hasCreationTrait(session, 'banes', 'poor-eyesight')));

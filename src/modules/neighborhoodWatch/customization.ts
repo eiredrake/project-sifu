@@ -1,4 +1,5 @@
 import type { RatingModel } from '../../engine/controls/rating/ratingModel';
+import { brawlingSkill, canonicalSkillId } from './skillIds';
 import { characterFields, type NeighborhoodWatchState } from './state';
 
 const stats = [
@@ -8,7 +9,7 @@ const stats = [
 
 const skills = new Map([
   ['notice', 'Notice'], ['lockpick', 'Lockpick'], ['dodge', 'Dodge'], ['blades', 'Blades'],
-  ['unarmed', 'Martial Fighting'], ['stealth', 'Stealth'], ['projectiles', 'Projectiles'],
+  [brawlingSkill, 'Brawling'], ['clubs', 'Blunt'], ['stealth', 'Stealth'], ['projectiles', 'Projectiles'],
   ['drive', 'Drive'], ['mechanical', 'Mechanical'], ['electronics', 'Electronics'],
 ]);
 
@@ -114,7 +115,8 @@ export function customizationRatings(session: NeighborhoodWatchState) {
 /** Validates an action against the latest state and commits its rating and points together. */
 export function changeRating(session: NeighborhoodWatchState, actionId: string): NeighborhoodWatchState {
   const split = actionId.lastIndexOf(':');
-  const id = actionId.slice(ratingActionPrefix.length, split);
+  const selected = actionId.slice(ratingActionPrefix.length, split);
+  const id = selected.startsWith('skill:') ? 'skill:' + canonicalSkillId(selected.slice(6)) : selected;
   const targetText = actionId.slice(split + 1);
   const entries = ratings(session);
   const entry = entries.find((rating) => rating.id === id);

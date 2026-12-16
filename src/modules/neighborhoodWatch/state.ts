@@ -13,6 +13,7 @@ import type { RoadEvent } from './roadEvents';
 import type { Defense, Fight } from './melee';
 import { defaultSaveRatings, type RatedTrait, type SaveRatings } from './savingThrows';
 
+import { canonicalSkillId } from './skillIds';
 export type { RatedTrait } from './savingThrows';
 
 type StartingStats = Partial<SaveRatings> & {
@@ -40,6 +41,19 @@ type StartingStats = Partial<SaveRatings> & {
 /** Supplies defaults for fields added after older characters were created. */
 export function characterFields(fields: StartingStats) {
   const convert = (rating: number) => fields.ratingScale === 2 ? rating : Math.floor(rating / 2);
+  const skills = new Map<string, RatedTrait>();
+  for (const entry of fields.skills ?? []) {
+    const id = canonicalSkillId(typeof entry === 'string' ? entry : entry.id);
+    const previous = skills.get(id);
+    if (typeof entry === 'string') {
+      if (!previous) skills.set(id, id);
+    } else {
+      const rating = convert(entry.rating);
+      if (typeof previous !== 'object' || rating > previous.rating) {
+        skills.set(id, { ...entry, id, rating });
+      }
+    }
+  }
   return { boons: [], banes: fields.flaws ?? [], ...fields, ratingScale: 2 as const,
     strength: fields.strength ?? 2,
     dexterity: fields.dexterity ?? 2,
@@ -47,8 +61,7 @@ export function characterFields(fields: StartingStats) {
     avoid: fields.avoid === undefined ? defaultSaveRatings.avoid : convert(fields.avoid),
     toughness: fields.toughness === undefined ? defaultSaveRatings.toughness : convert(fields.toughness),
     sanitySave: fields.sanitySave === undefined ? defaultSaveRatings.sanitySave : convert(fields.sanitySave),
-    skills: (fields.skills ?? []).map((skill) => typeof skill === 'string'
-      ? skill : { ...skill, rating: convert(skill.rating) }),
+    skills: [...skills.values()],
   };
 }
 

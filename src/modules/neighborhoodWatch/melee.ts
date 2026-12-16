@@ -1,3 +1,4 @@
+import { brawlingSkill, canonicalSkillId } from './skillIds';
 import scarecrowImage from './scarecrow.webp';
 import { availableCover, type CoverObject } from './cover';
 import { explodingTotal } from './savingThrows';
@@ -17,6 +18,7 @@ export type Weapon = {
   readonly type: DamageType;
   readonly fixedDamage?: number;
   readonly ranged?: boolean;
+  readonly unarmed?: boolean;
   readonly ammunitionId?: string;
   readonly parry?: boolean;
   readonly block?: boolean;
@@ -34,6 +36,8 @@ export type Fighter = Pick<Adversary, 'tags'> & {
   readonly skills: Readonly<Record<string, number>>;
   readonly weapon: Weapon;
   readonly roomToEvade: boolean;
+  readonly martialArtist?: boolean;
+  readonly masterMartialArtist?: boolean;
   readonly ammunition?: number;
   readonly resistances?: Readonly<Partial<Record<DamageType, number>>>;
   readonly immunity?: readonly DamageType[];
@@ -66,7 +70,8 @@ export type Fight = {
   readonly escaped?: boolean;
 };
 
-export const fists: Weapon = { name: 'fists', skill: 'unarmed', damage: 0, type: 'blunt', canBeParried: true };
+export const fists: Weapon = { name: 'fists', skill: brawlingSkill, damage: 0,
+  type: 'blunt', canBeParried: true, unarmed: true };
 export const macaronico: Weapon = { name: 'Macaronico', skill: 'swords', damage: 2, type: 'slashing',
   parry: true, block: true, canBeParried: true };
 export const kitchenKnife: Weapon = { name: 'kitchen knife', skill: 'knives', damage: 1, type: 'piercing',
@@ -166,7 +171,22 @@ export function opponent(side: Side): Side {
 
 /** Returns the bonus for a named skill, with zero for untrained fighters. */
 function skill(fighter: Fighter, id: string): number {
-  return Object.hasOwn(fighter.skills, id) ? fighter.skills[id] : 0;
+  const canonical = canonicalSkillId(id);
+  if (canonical !== brawlingSkill && canonical !== 'clubs') {
+    return Object.hasOwn(fighter.skills, canonical) ? fighter.skills[canonical] : 0;
+  }
+  return Object.entries(fighter.skills).reduce((highest, [key, value]) =>
+    canonicalSkillId(key) === canonical ? Math.max(highest, value) : highest, 0);
+}
+
+/** Checks whether the defender can use Martial Artist's unarmed techniques. */
+function unarmedDefense(defender: Fighter): boolean {
+  return Boolean(defender.martialArtist && (defender.weapon.unarmed ?? defender.weapon.name === fists.name));
+}
+
+/** Returns the skill used for a weapon-based defense or a Martial Artist's unarmed defense. */
+function defenseSkill(defender: Fighter): number {
+  return skill(defender, unarmedDefense(defender) ? brawlingSkill : defender.weapon.skill);
 }
 
 /** Returns defenses supported by the room, gear and incoming attack. */
@@ -177,15 +197,16 @@ export function defenses(defender: Fighter, attack: Weapon, cover?: CoverObject)
     if (cover) choices.push('Cover');
     return choices;
   }
-  if (defender.weapon.parry && attack.canBeParried) choices.push('Parry');
-  if (defender.weapon.block) choices.push('Block');
+  const canDefendUnarmed = unarmedDefense(defender) && attack.canBeParried;
+  if ((defender.weapon.parry && attack.canBeParried) || canDefendUnarmed) choices.push('Parry');
+  if (defender.weapon.block || canDefendUnarmed) choices.push('Block');
   return choices;
 }
 
 /** Calculates the fixed hit threshold for the chosen defense. */
 export function hitTarget(defender: Fighter, defense?: Defense): number {
   return defenseBaseline + defender.dexterity + (defense === 'Dodge' ? skill(defender, 'dodge')
-    : defense === 'Parry' ? skill(defender, defender.weapon.skill) : 0);
+    : defense === 'Parry' ? defenseSkill(defender) + (defender.masterMartialArtist ? 2 : 0) : 0);
 }
 
 /** Calculates the fixed part of the current roll. */
@@ -197,7 +218,8 @@ export function rollBonus(fight: Fight): number {
     case 'attack': return attacker.dexterity + skill(attacker, attacker.weapon.skill) + modifier(attacker);
     case 'damage': return attacker.weapon.damage +
       (attacker.weapon.ranged ? skill(attacker, 'projectiles') : attacker.strength);
-    case 'absorb': return fight.defense === 'Block' ? defender.strength + skill(defender, defender.weapon.skill)
+    case 'absorb': return fight.defense === 'Block' ? defender.strength + defenseSkill(defender) +
+      (defender.masterMartialArtist ? 2 : 0)
       : defender.toughness + skill(defender, 'absorption:' + attacker.weapon.type) + modifier(defender);
     default: throw new Error('Combat is not awaiting a die.');
   }
@@ -299,6 +321,11 @@ function resolveDamage(fight: Fight, total: number, lines: string[],
   const attacker = fight.fighters[fight.acting];
   const defender = fight.fighters[opponent(fight.acting)];
   const type = attacker.weapon.type;
+  const attackSkill = canonicalSkillId(attacker.weapon.skill);
+  if (attacker.martialArtist && [brawlingSkill, 'blades', 'clubs'].includes(attackSkill)) {
+    total += 2;
+    lines.push(attacker.name + ' adds 2 damage from Martial Artist.');
+  }
   const cover = attacker.weapon.ranged && fight.defense === 'Cover'
     ? availableCover(objects?.filter(({ id }) => id === fight.coverId), opponent(fight.acting))
     : undefined;
@@ -310,11 +337,16 @@ function resolveDamage(fight: Fight, total: number, lines: string[],
     if (coverWear) lines.push(cover.name + ' loses 1 resistance (' + (cover.resistance - 1) + ' left).');
     if (incoming === 0) return finishAttack(fight, 0, lines);
   }
-  if (defender.immunity?.includes(type)) {
+  const immune = defender.immunity?.includes(type);
+  const bypass = immune && fight.acting === 'player' && attacker.masterMartialArtist &&
+    (type === 'blunt' || (!attacker.weapon.ranged && (type === 'slashing' || type === 'piercing')));
+  if (immune && !bypass) {
     const immunityMessage = defender.name + ' is immune to ' + type + '.';
     return { ...finishAttack(fight, 0, [...lines, immunityMessage]), immunityMessage, coverWear };
   }
-  const resistance = defender.resistances?.[type] ?? 0;
+  if (bypass) lines.push('Master Martial Artist treats ' + defender.name + '’s ' + type +
+    ' immunity as Resistance 5 for this hit.');
+  const resistance = bypass ? 5 : defender.resistances?.[type] ?? 0;
   const remaining = Math.max(0, incoming - resistance);
   if (!remaining) return { ...finishAttack(fight, 0, lines), coverWear };
   if (fight.defense !== 'Block' && defender.vulnerability?.includes(type)) {

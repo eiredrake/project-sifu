@@ -9,15 +9,16 @@ import type { EngineResult } from '../../engine/applyModuleRequests';
 
 afterEach(() => vi.restoreAllMocks());
 
-test('the exported catalog has the ten Boons and ten Banes at their listed prices', () => {
+test('the exported catalog has the Boons and Banes at their listed prices', () => {
   expect(traitCatalog.map(({ name, points }) => [name, points])).toEqual([
     ['Likable', 1], ['Quick Reaction', 1], ['Always Watchful', 3], ['Light Eater', 2],
     ['Camelback', 2], ['Eagle Eyes', 2], ['Seen Worse', 2], ['Makeshift Mechanic', 2],
-    ['Surefooted', 1], ['Iron Stomach', 1], ['Uncouth', 1], ['Poor Eyesight', 2],
+    ['Surefooted', 1], ['Iron Stomach', 1], ['Martial Artist', 3], ['Master Martial Artist', 5],
+    ['Uncouth', 1], ['Poor Eyesight', 2],
     ['Butterfingers', 1], ['Heavy Footed', 1], ['Squeamish', 1], ['Weak Stomach', 1],
     ['Claustrophobic', 2], ['Slow Starter', 2], ['Always Thirsty', 2], ['White-Knuckle Driver', 1],
   ]);
-  expect(traitCatalog.filter(({ kind }) => kind === 'boons')).toHaveLength(10);
+  expect(traitCatalog.filter(({ kind }) => kind === 'boons')).toHaveLength(12);
   const initial = startSession(module);
   expect(() => selectAction(initial.state, 'creation:trait:add:likable', module)).toThrow('NPC reaction');
   expect(initial.state.moduleState).toMatchObject({ character: { fields: { unspentPoints: 50 } } });

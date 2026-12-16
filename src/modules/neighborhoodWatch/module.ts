@@ -337,8 +337,9 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
   const fields = characterFields(session.character.fields);
   const dodge = fields.skills.find((skill) => typeof skill !== 'string' && skill.id === 'dodge');
   const tn = attempt.tn ?? legacyFleeTn;
-  const result = resolveCheck(dice, fields, { ability: { kind: 'save', id: 'avoid' }, tn },
-    typeof dodge === 'object' ? dodge.rating : 0);
+  const check: Check = { ability: { kind: 'save', id: 'avoid' }, tn };
+  const result = resolveCheck(dice, fields, check,
+    (typeof dodge === 'object' ? dodge.rating : 0) + traitCheckBonus(session, check));
   if (!result) {
     return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
       ...session.scenes, [scene.locationId]: { ...scene, fleeAttempt: { ...attempt, tn, dice } },
@@ -1109,7 +1110,7 @@ const moduleDefinition = {
       if (request.actionId === 'dodge-car' && !scene.dodgeResolved) {
         const fields = characterFields(session.character.fields);
         const dice = [...(scene.dodgeDice ?? []), face];
-        const check = resolveCheck(dice, fields, carSave);
+        const check = resolveCheck(dice, fields, carSave, traitCheckBonus(session, carSave));
         if (!check) return [
           { type: 'replaceModuleState', moduleState: { ...session,
             scenes: { ...session.scenes, [locationId]: { ...scene, dodgeDice: dice } } } },

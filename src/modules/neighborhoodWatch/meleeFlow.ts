@@ -106,6 +106,8 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
     initiativeModifier: Number(hasCreationTrait(session, 'boons', 'quick-reaction')) -
       Number(unexpected && hasCreationTrait(session, 'banes', 'slow-starter')),
     dexterity: fields.dexterity, strength: fields.strength, toughness: fields.toughness, weapon,
+    martialArtist: hasCreationTrait(session, 'boons', 'martial-artist') || undefined,
+    masterMartialArtist: hasCreationTrait(session, 'boons', 'master-martial-artist') || undefined,
     skills: Object.fromEntries(fields.skills.flatMap((entry) => typeof entry === 'string'
       ? [] : [[entry.id.toLowerCase(), entry.rating]])),
     roomToEvade: true };

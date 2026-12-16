@@ -1,3 +1,4 @@
+import { canonicalSkillId } from './skillIds';
 import type { Taggable } from '../../engine/tags';
 
 export const saveLabels = { avoid: 'Avoid', toughness: 'Toughness', sanitySave: 'Sanity Save' } as const;
@@ -31,10 +32,15 @@ export function resolveCheck(dice: readonly number[], ratings: Ratings, check: C
     throw new RangeError('A check needs an integer TN and an integer modifier from -2 to +2.');
   }
   const { ability } = check;
-  const skill = ability.kind === 'skill' ? ratings.skills?.find((trait) =>
-    typeof trait !== 'string' && trait.id === ability.id) : undefined;
+  const skillRating = ability.kind === 'skill' ? (ratings.skills ?? []).reduce((highest, trait) => {
+    if (typeof trait === 'string' || canonicalSkillId(trait.id) !== canonicalSkillId(ability.id)) return highest;
+    if (!Number.isInteger(trait.rating) || trait.rating < 0 || trait.rating > 5) {
+      throw new RangeError('Invalid check rating.');
+    }
+    return Math.max(highest, trait.rating);
+  }, 0) : 0;
   const rating = ability.kind === 'save' ? ratings[ability.id] ?? defaultSaveRatings[ability.id]
-    : typeof skill === 'object' ? skill.rating : 0;
+    : skillRating;
   if (!Number.isInteger(rating) || rating < 0 || rating > 5) throw new RangeError('Invalid check rating.');
   if (!Number.isSafeInteger(traitBonus)) throw new RangeError('Invalid check trait bonus.');
   const total = explodingTotal(dice, rating + modifier + traitBonus);
