@@ -1,7 +1,7 @@
 import scarecrowImage from './scarecrow.webp';
 import { availableCover, type CoverObject } from './cover';
 import { explodingTotal } from './savingThrows';
-import type { Adversary } from '../../engine/character';
+import type { Adversary, NPC } from '../../engine/character';
 import { neighborhoodTags as tags } from './tags';
 
 export const defenseBaseline = 5;
@@ -15,6 +15,7 @@ export type Weapon = {
   readonly skill: string;
   readonly damage: number;
   readonly type: DamageType;
+  readonly fixedDamage?: number;
   readonly ranged?: boolean;
   readonly ammunitionId?: string;
   readonly parry?: boolean;
@@ -41,7 +42,7 @@ export type Fighter = {
 };
 
 /** Neighborhood Watch's authored adversary combat data. */
-export type AdversaryStatBlock = Adversary & Fighter & {
+export type AdversaryStatBlock = (Adversary | NPC) & Fighter & {
   readonly personality: string;
   readonly weapons: readonly Weapon[];
   readonly loot: readonly string[];
@@ -75,7 +76,7 @@ const scarecrowPortrait = 'data:image/svg+xml,' + encodeURIComponent(
 );
 
 const sickle: Weapon = {
-  name: 'Sickle', skill: 'blades', damage: 1, type: 'slashing', parry: true, canBeParried: true,
+  name: 'Sickle', skill: 'blades', damage: 1, fixedDamage: 6, type: 'slashing', parry: true, canBeParried: true,
 };
 
 const damageTypes = ['slashing', 'piercing', 'blunt', 'fire'] as const;
@@ -115,6 +116,20 @@ export const scarecrow = defineAdversary({
   roomToEvade: true, vulnerability: ['fire'],
   resistances: { slashing: 4, piercing: 4 },
 });
+
+export const mugger = defineAdversary({
+  id: 'mugger', kind: 'npc', name: 'Mugger',
+  description: 'A mugger squares up with clenched fists.',
+  health: 5, strength: 2, dexterity: 2, reaction: 2, toughness: 1,
+  skills: { unarmed: 1 }, weapon: { ...fists, fixedDamage: 4 },
+  weapons: [], loot: [], personality: 'threatening', roomToEvade: true,
+});
+
+/** Looks up a combat-ready adversary for a discovered encounter. */
+export function encounterAdversary(id?: string): AdversaryStatBlock | undefined {
+  if (id === scarecrow.id) return scarecrow;
+  if (id === mugger.id) return mugger;
+}
 
 /** Moves legacy resistance skill entries into the dedicated field, preserving explicit ratings. */
 function migrateFighter(fighter: Fighter): Fighter {
@@ -277,8 +292,38 @@ function finishAttack(fight: Fight, damage: number, lines: readonly string[], re
     lines: [...outcome, `${target.name} can no longer fight.`] } : advanceTurn(updated, outcome);
 }
 
+/** Applies cover and damage traits to either rolled or authored damage. */
+function resolveDamage(fight: Fight, total: number, lines: string[],
+  objects?: readonly CoverObject[]): Step {
+  const attacker = fight.fighters[fight.acting];
+  const defender = fight.fighters[opponent(fight.acting)];
+  const type = attacker.weapon.type;
+  const cover = attacker.weapon.ranged && fight.defense === 'Cover'
+    ? availableCover(objects?.filter(({ id }) => id === fight.coverId), opponent(fight.acting))
+    : undefined;
+  const absorbed = cover ? Math.min(cover.resistance, total) : 0;
+  const incoming = total - absorbed;
+  const coverWear = cover && incoming > 0 ? cover.id : undefined;
+  if (cover) {
+    lines.push(cover.name + ' absorbs ' + absorbed + ' damage.');
+    if (coverWear) lines.push(cover.name + ' loses 1 resistance (' + (cover.resistance - 1) + ' left).');
+    if (incoming === 0) return finishAttack(fight, 0, lines);
+  }
+  if (defender.immunity?.includes(type)) {
+    const immunityMessage = defender.name + ' is immune to ' + type + '.';
+    return { ...finishAttack(fight, 0, [...lines, immunityMessage]), immunityMessage, coverWear };
+  }
+  const resistance = defender.resistances?.[type] ?? 0;
+  const remaining = Math.max(0, incoming - resistance);
+  if (!remaining) return { ...finishAttack(fight, 0, lines), coverWear };
+  if (fight.defense !== 'Block' && defender.vulnerability?.includes(type)) {
+    return { ...finishAttack(fight, remaining, [...lines, `${type} vulnerability skips Toughness.`], remaining < total), coverWear };
+  }
+  return { fight: { ...fight, phase: 'absorb', remaining, damageReduced: remaining < total }, lines, coverWear };
+}
+
 /** Compares a completed attack to its fixed defense target. */
-function resolveHit(fight: Fight, total: number, math: string): Step {
+function resolveHit(fight: Fight, total: number, math: string, objects?: readonly CoverObject[]): Step {
   const attacker = fight.fighters[fight.acting];
   const defender = fight.fighters[opponent(fight.acting)];
   const tn = hitTarget(defender, fight.defense);
@@ -286,7 +331,14 @@ function resolveHit(fight: Fight, total: number, math: string): Step {
   const lines = [attacker.name + (attacker.weapon.ranged ? ' fires ' : ' attacks with ') +
     attacker.weapon.name + ': ' + math +
     ' vs ' + (fight.defense === 'Cover' ? 'Take Cover' : fight.defense ?? 'base defense') + ' TN ' + tn + '. ' + (hit ? 'Hit.' : 'Miss.')];
-  if (hit) return { fight: { ...fight, phase: 'damage' }, lines };
+  if (hit) {
+    const damage = attacker.weapon.fixedDamage;
+    if (fight.acting === 'enemy' && damage !== undefined) {
+      lines.push(attacker.name + ' deals ' + damage + ' ' + attacker.weapon.type + ' damage before mitigation.');
+      return resolveDamage(fight, damage, lines, objects);
+    }
+    return { fight: { ...fight, phase: 'damage' }, lines };
+  }
   if (fight.acting === 'enemy' && fight.defense === 'Dodge') lines.push('You dodge the attack.');
   if (fight.acting === 'enemy' && fight.defense === 'Parry') lines.push('You parry the attack.');
   return advanceTurn(fight, lines);
@@ -305,7 +357,7 @@ export function resolveIncomingAttack(fight: Fight, defense?: Defense, cover?: C
   const bonus = rollBonus({ ...fight, phase: 'attack' });
   return resolveHit({ ...fight, incomingAttack: undefined, defense,
     coverId: defense === 'Cover' ? cover?.id : undefined }, attack.total,
-    attack.dice.join(' + ') + ' + ' + bonus + ' = ' + attack.total);
+    attack.dice.join(' + ') + ' + ' + bonus + ' = ' + attack.total, cover ? [cover] : undefined);
 }
 
 /** Advances one die without resolving a stage until all exploding dice are in. */
@@ -316,7 +368,6 @@ export function rollFight(fight: Fight, face: number, objects?: readonly CoverOb
   if (total === null) return { fight: { ...fight, dice }, lines: [], continuation: true };
   const next = { ...fight, dice: [] };
   const attacker = fight.fighters[fight.acting];
-  const defender = fight.fighters[opponent(fight.acting)];
   const math = `${dice.join(' + ')} + ${bonus} = ${total}`;
   switch (fight.phase) {
     case 'initiative': {
@@ -338,33 +389,8 @@ export function rollFight(fight: Fight, face: number, objects?: readonly CoverOb
         return { fight: { ...next, phase: 'defend', incomingAttack: { total, dice } },
           lines: [attacker.name + ' attack roll: ' + math + '.'] };
       }
-      return resolveHit(next, total, math);
-    case 'damage': {
-      const type = attacker.weapon.type;
-      const lines: string[] = [];
-      const cover = attacker.weapon.ranged && fight.defense === 'Cover'
-        ? availableCover(objects?.filter(({ id }) => id === fight.coverId), opponent(fight.acting))
-        : undefined;
-      const absorbed = cover ? Math.min(cover.resistance, total) : 0;
-      const incoming = total - absorbed;
-      const coverWear = cover && incoming > 0 ? cover.id : undefined;
-      if (cover) {
-        lines.push(cover.name + ' absorbs ' + absorbed + ' damage.');
-        if (coverWear) lines.push(cover.name + ' loses 1 resistance (' + (cover.resistance - 1) + ' left).');
-        if (incoming === 0) return finishAttack(next, 0, lines);
-      }
-      if (defender.immunity?.includes(type)) {
-        const immunityMessage = defender.name + ' is immune to ' + type + '.';
-        return { ...finishAttack(next, 0, [...lines, immunityMessage]), immunityMessage, coverWear };
-      }
-      const resistance = defender.resistances?.[type] ?? 0;
-      const remaining = Math.max(0, incoming - resistance);
-      if (!remaining) return { ...finishAttack(next, 0, lines), coverWear };
-      if (fight.defense !== 'Block' && defender.vulnerability?.includes(type)) {
-        return { ...finishAttack(next, remaining, [...lines, `${type} vulnerability skips Toughness.`], remaining < total), coverWear };
-      }
-      return { fight: { ...next, phase: 'absorb', remaining, damageReduced: remaining < total }, lines, coverWear };
-    }
+      return resolveHit(next, total, math, objects);
+    case 'damage': return resolveDamage(next, total, [], objects);
     case 'absorb': {
       const remaining = fight.remaining ?? 0;
       const absorbed = Math.max(0, total);

@@ -45,7 +45,7 @@ const contents = [
 /** Authors an encounter opening without starting combat. */
 function encounter(id: string, opening: string, kind: 'npc' | 'monster'): RollTableOutcome {
   return result(id, opening,
-    { event: opening, statBlockId: kind === 'npc' ? 'regular-human' : id }, kind);
+    { event: opening, statBlockId: kind === 'npc' && id !== 'mugger' ? 'regular-human' : id }, kind);
 }
 
 const linked = [

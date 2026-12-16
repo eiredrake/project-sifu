@@ -1,4 +1,4 @@
-import { withCreationPoints } from './creationTestFixtures';
+import { withCreationPoints, withScarecrowEncounter } from './creationTestFixtures';
 import { expect, test, vi } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
@@ -15,7 +15,7 @@ test('Barry parries 11, and an attack of 12 meets his Parry TN', () => {
   const attack = beginAttack({ ...startFight(barry, scarecrow), acting: 'enemy' }, 'Parry');
   expect(hitTarget(barry, 'Parry')).toBe(12);
   expect(rollFight(attack, 6).fight.phase).toBe('turn');
-  expect(rollFight(attack, 7).fight.phase).toBe('damage');
+  expect(rollFight(attack, 7).fight).toMatchObject({ phase: 'absorb', remaining: 6 });
 });
 
 test('resistance and Toughness fully absorb seven slashing damage', () => {
@@ -43,12 +43,11 @@ test('a hit against Block rolls Block absorption in place of Toughness', () => {
   const attack = beginAttack({ ...startFight(barry, scarecrow), acting: 'enemy' }, 'Block');
   expect(hitTarget(barry, 'Block')).toBe(8);
   const landed = rollFight(attack, 3);
-  expect(landed.fight.phase).toBe('damage');
-  const block = rollFight(landed.fight, 6).fight;
-  expect(block).toMatchObject({ phase: 'absorb', remaining: 9, defense: 'Block' });
-  const result = rollFight(block, 1);
-  expect(result.fight.fighters.player.health).toBe(9);
-  expect(result.lines).toContain('You take 1 damage (reduced).');
+  expect(landed.fight).toMatchObject({ phase: 'absorb', remaining: 6, defense: 'Block' });
+  expect(landed.lines).toContain('Possessed Scarecrow deals 6 slashing damage before mitigation.');
+  const result = rollFight(landed.fight, 1);
+  expect(result.fight.fighters.player.health).toBe(10);
+  expect(result.lines).toContain('You took no damage.');
 });
 
 test('initiative explodes, breaks a total tie by Reaction, and rerolls an exact tie', () => {
@@ -101,7 +100,7 @@ test('Spawn and session restore preserve Health and pending dice in a legacy fig
   const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   const discovered = submitRoll(entered.state, [4], module);
-  const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+  const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
   const pending = submitRoll(spawned.state, [10], module);
   const state = pending.state.moduleState as NeighborhoodWatchState;
   const scene = state.scenes?.AA;
@@ -112,6 +111,7 @@ test('Spawn and session restore preserve Health and pending dice in a legacy fig
     ...state, scenes: { ...state.scenes, AA: { ...scene, melee: {
       ...fight, fighters: { ...fight.fighters, enemy: {
         ...fight.fighters.enemy, health: 6, resistances: undefined,
+        weapon: { ...fight.fighters.enemy.weapon, fixedDamage: undefined },
         skills: { blades: 2, 'resistance:slashing': 4 },
       } },
     } } },
@@ -132,7 +132,7 @@ test('the Scarecrow owns its initiative and every exploding continuation', () =>
   const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   const discovered = submitRoll(entered.state, [4], module);
-  const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+  const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
   expect(spawned.state.pendingRoll?.owner).toBeUndefined();
   const enemy = submitRoll(spawned.state, [3], module);
   expect(enemy.state.pendingRoll?.owner).toBe('adversary');
@@ -154,7 +154,7 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
       ...session.character.fields, dexterity: 3, skills: [{ id: 'dodge', rating: 3 }],
     } },
   };
-  const spawned = selectAction({ ...discovered.state, moduleState: tuned }, 'melee:spawn:AA:0:opponent', module);
+  const spawned = selectAction(withScarecrowEncounter({ ...discovered.state, moduleState: tuned }), 'melee:start', module);
   const first = submitRoll(spawned.state, [1], module);
   const incoming = submitRoll(first.state, [8], module);
   const warning = 'The Possessed Scarecrow attacks you with its sickle.';
@@ -188,14 +188,12 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
 
   const exact = submitRoll(incoming.state, [6], module);
   const hit = selectAction(exact.state, 'melee:Dodge', module);
-  expect(fight(hit)?.phase).toBe('damage');
-  expect(hit.state.pendingRoll?.owner).toBe('adversary');
-  const damage = submitRoll(hit.state, [4], module);
-  expect(fight(damage)?.phase).toBe('absorb');
+  const damage = hit;
+  expect(fight(damage)).toMatchObject({ phase: 'absorb', remaining: 6 });
   expect(damage.state.pendingRoll?.owner).toBeUndefined();
   const absorbed = submitRoll(damage.state, [3], module);
-  expect(fight(absorbed)).toMatchObject({ phase: 'turn', fighters: { player: { health: 7 } } });
-  expect(module.gameLog?.(absorbed.state).filter(({ text }) => text === 'You take 3 damage (reduced).')).toHaveLength(1);
+  expect(fight(absorbed)).toMatchObject({ phase: 'turn', fighters: { player: { health: 8 } } });
+  expect(module.gameLog?.(absorbed.state).filter(({ text }) => text === 'You take 2 damage (reduced).')).toHaveLength(1);
   const fullyAbsorbed = submitRoll(damage.state, [8], module);
   expect(fight(fullyAbsorbed)?.fighters.player.health).toBe(10);
   expect(fullyAbsorbed.events.flatMap((event) =>
@@ -208,7 +206,7 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   const preferred = submitRoll({ ...incoming.state, moduleState: {
     ...(incoming.state.moduleState as NeighborhoodWatchState), defaultDefense: 'Dodge',
   } }, [6], module);
-  expect(fight(preferred)?.phase).toBe('damage');
+  expect(fight(preferred)?.phase).toBe('absorb');
   expect(preferred.events.some(({ type }) => type === 'actionOffered')).toBe(false);
 
   const legacy = restoreSession({ ...below, state: { ...below.state, moduleState: {
@@ -227,7 +225,7 @@ test('combat records one immunity notice and ordered rounds through restore and 
     const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
     const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
     const discovered = submitRoll(entered.state, [4], module);
-    const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+    const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
     const opening = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
     const session = opening.state.moduleState as NeighborhoodWatchState;
     const scene = session.scenes?.AA;
@@ -254,8 +252,7 @@ test('combat records one immunity notice and ordered rounds through restore and 
     // At default Dexterity and Dodge, the enemy's minimum attack meets Dodge TN.
     const incoming = submitRoll(restored.state, [1], module);
     const enemyHit = selectAction(incoming.state, 'melee:Dodge', module);
-    const damage = submitRoll(enemyHit.state, [1], module);
-    const roundTwo = submitRoll(damage.state, [5], module);
+    const roundTwo = submitRoll(enemyHit.state, [5], module);
     const roundLog = module.gameLog?.(roundTwo.state).map(({ text }) => text);
     expect(roundLog?.filter((entry) => entry.startsWith('Round:'))).toEqual(['Round: 1', 'Round: 2']);
     expect(roundLog?.filter((entry) => entry === message)).toHaveLength(1);
@@ -276,3 +273,30 @@ test('combat records one immunity notice and ordered rounds through restore and 
     random.mockRestore();
   }
 });
+
+test.each([['opponent', undefined], ['ambush-opponent', 'enemy'], ['ambush-character', 'player']])(
+  'test spawn %s uses the same Mugger and preserves surprise', (option, surprised) => {
+    const draft = startSession(module);
+    const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Barry' }, module);
+    const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+    const place = submitRoll(entered.state, [4], module);
+    const spawn = selectAction(place.state, 'melee:spawn:AA:0:' + option, module);
+    const state = spawn.state.moduleState as NeighborhoodWatchState;
+    const fight = state.scenes?.AA?.melee;
+    expect(fight?.surprised).toBe(surprised);
+    expect(fight?.fighters.enemy).toMatchObject({
+      name: 'Mugger', health: 5, strength: 2, dexterity: 2, reaction: 2, toughness: 1,
+      skills: { unarmed: 1 }, weapon: { fixedDamage: 4, type: 'blunt' },
+    });
+    expect(fight?.fighters.enemy.resistances).toBeUndefined();
+    expect(fight?.fighters.enemy.immunity).toBeUndefined();
+    const opening = submitRoll(submitRoll(spawn.state, [8], module).state, [1], module);
+    const combat = (opening.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee;
+    expect(combat?.acting).toBe(surprised === 'player' ? 'enemy' : 'player');
+    if (surprised === 'player') {
+      expect(module.gameLog?.(opening.state)).toContainEqual(expect.objectContaining({
+        text: 'Barry is surprised and skips the round one turn.',
+      }));
+    }
+  },
+);

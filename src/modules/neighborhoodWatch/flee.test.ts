@@ -120,7 +120,7 @@ test('Avoid and Dodge stack, and returning after a saved exploding roll reaches 
   const discovered = submitRoll(escaped.state, [4], module);
   const returned = selectAction(discovered.state, 'travel:AA', module);
   expect(returned.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', actionId: 'melee:start', label: 'Attack Possessed Scarecrow',
+    type: 'actionOffered', actionId: 'melee:start', label: 'Attack Mugger',
   }));
   const restarted = selectAction(returned.state, 'melee:start', module);
   expect(stateOf(restarted).scenes?.AA?.encounter).toEqual(stateOf(turn).scenes?.AA?.encounter);

@@ -9,7 +9,7 @@ import type { GameView, GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
 import { isCharacterGallery, isPortableCharacterImage } from '../../engine/characterImages';
 import type { Character } from '../../engine/character';
-import { scarecrow } from './melee';
+import { encounterAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
 import { locationTypeByRoll } from './locationTypes';
 import type { LocationType } from './locationTypes';
@@ -362,9 +362,10 @@ export const gameViews: GameViews = {
     const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
     const encounter = scene?.encounter;
     if (!encounter) return undefined;
-    if (encounter.statBlockId === scarecrow.id) {
-      const { name, description, icon, image } = scarecrow;
-      return { kind: 'monster', id: encounter.id, name, description, icon, image };
+    const adversary = encounterAdversary(encounter.statBlockId);
+    if (adversary) {
+      const { kind, name, description, icon, image } = adversary;
+      return { kind, id: encounter.id, name, description, icon, image };
     }
     return { ...encounter, name: encounter.name ?? encounter.id.split('-')
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),

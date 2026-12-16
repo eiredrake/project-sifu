@@ -3,9 +3,9 @@ import { changeInventory } from './capacity';
 import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, defenses, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
+import { beginAttack, defenses, encounterAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
-  migrateFight, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
+  migrateFight, mugger, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
 
 /** Determines whether the current scene is in a melee fight. */
@@ -65,10 +65,11 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   const fight = scene.melee;
   const offer = (actionId: string, label: string): ModuleRequest =>
     ({ type: 'offerAction', actionId: 'melee:' + actionId, label });
+  const adversary = encounterAdversary(scene.encounter?.statBlockId);
   if (!fight || fight.phase === 'finished') return session.character.fields.health > 0 ? [
     ...(fight?.escaped && fight.fighters.enemy.health > 0
       ? [offer('start', 'Attack ' + fight.fighters.enemy.name)]
-      : scene.encounter?.statBlockId === 'scarecrow' && !fight ? [offer('start', 'Fight Scarecrow')] : []),
+      : adversary && !fight ? [offer('start', 'Fight ' + (adversary === scarecrow ? 'Scarecrow' : adversary.name))] : []),
     ...(!fight?.escaped || fight.fighters.enemy.health <= 0 ? [spawnMenu(scene)] : []),
   ] : [];
   if (fight.phase === 'turn') {
@@ -122,6 +123,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   let feedback: string | undefined;
   let highlight: SceneLogEntry | undefined;
   let nextScene = scene;
+  let coverWear: string | undefined;
   if (action.startsWith('melee:spawn:')) {
     if (inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
         session.character.fields.health <= 0) return;
@@ -129,25 +131,21 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     const choice = spawnOptions.find(({ id }) =>
       action === `melee:spawn:${scene.locationId}:${sequence}:${id}`);
     if (!choice) return;
-    fight = startFight(playerFighter(session, choice.surprised === 'player'), scarecrow, choice.surprised);
+    fight = startFight(playerFighter(session, choice.surprised === 'player'), mugger, choice.surprised);
     nextScene = { ...scene, spawnSequence: sequence + 1, encounter: {
-      id: scarecrow.id, statBlockId: scarecrow.id, kind: scarecrow.kind,
+      id: mugger.id, statBlockId: mugger.id, kind: mugger.kind,
     } };
-    lines = [scarecrow.name + ' appears. Roll initiative.'];
+    lines = [mugger.name + ' appears. Roll initiative.'];
   } else if (!fight || fight.phase === 'finished') {
     const enemy = fight ? fight.escaped && fight.fighters.enemy.health > 0 ? fight.fighters.enemy : undefined
-      : scene.encounter?.statBlockId === 'scarecrow' ? scarecrow : undefined;
+      : encounterAdversary(scene.encounter?.statBlockId);
     if (action !== 'melee:start' || !enemy || session.character.fields.health <= 0) return;
     fight = startFight(playerFighter(session), enemy);
     lines = [enemy.name + ' is ready to fight. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
     const result = rollFight(fight, face, scene.cover);
-    ({ fight, lines, continuation, immunityMessage } = result);
-    if (result.coverWear && scene.cover) {
-      nextScene = { ...scene, cover: scene.cover.map((object) => object.id === result.coverWear
-        ? { ...object, resistance: object.resistance - 1 } : object) };
-    }
+    ({ fight, lines, continuation, immunityMessage, coverWear } = result);
     if (fight.phase === 'defend') {
       const cover = availableCover(scene.cover, 'player');
       const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover);
@@ -156,7 +154,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
         available.find((defense) => defense === session.defaultDefense);
       if (preferred || available.length === 0) {
         const resolved = resolveIncomingAttack(fight, preferred || undefined, cover);
-        fight = resolved.fight;
+        ({ fight, immunityMessage, coverWear } = resolved);
         lines = [...lines, ...resolved.lines];
       }
     }
@@ -188,8 +186,12 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     const selected = available.find((defense) => action === 'melee:' + defense);
     if (!selected) return;
     if (selected !== 'Cover') defaultDefense = selected;
-    ({ fight, lines } = resolveIncomingAttack(fight, selected, cover));
+    ({ fight, lines, immunityMessage, coverWear } = resolveIncomingAttack(fight, selected, cover));
   } else return;
+  if (coverWear && nextScene.cover) {
+    nextScene = { ...nextScene, cover: nextScene.cover.map((object) => object.id === coverWear
+      ? { ...object, resistance: object.resistance - 1 } : object) };
+  }
   fight = syncPlayerWeapon(session, fight);
   return { session: { ...session, defaultDefense,
     character: { ...session.character, fields: { ...session.character.fields,

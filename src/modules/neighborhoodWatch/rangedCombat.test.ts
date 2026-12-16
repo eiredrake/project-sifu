@@ -3,7 +3,7 @@ import type { EngineResult } from '../../engine/applyModuleRequests';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { carryingCapacity } from './capacity';
-import { withCreationPoints } from './creationTestFixtures';
+import { withCreationPoints, withScarecrowEncounter } from './creationTestFixtures';
 import { availableCover } from './cover';
 import { macaronico, rollBonus } from './melee';
 import { neighborhoodWatchModule as module } from './module';
@@ -38,7 +38,7 @@ function start(cover = false, rounds = 6, projectiles = 0): EngineResult {
     } };
     const entered = selectAction(selectAction(player, 'AA', module).state, 'begin', module);
     const discovered = submitRoll(entered.state, [cover ? 10 : 4], module);
-    const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+    const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
     return submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
   } finally {
     random.mockRestore();
