@@ -22,6 +22,7 @@ type StartingStats = Partial<SaveRatings> & {
   readonly dexterity?: number;
   readonly reaction?: number;
   readonly health: number;
+  readonly xp?: number;
   readonly power: number;
   readonly sanity: number;
   readonly healthMax?: number;
@@ -54,7 +55,7 @@ export function characterFields(fields: StartingStats) {
       }
     }
   }
-  return { boons: [], banes: fields.flaws ?? [], ...fields, ratingScale: 2 as const,
+  return { boons: [], banes: fields.flaws ?? [], ...fields, xp: fields.xp ?? 0, ratingScale: 2 as const,
     strength: fields.strength ?? 2,
     dexterity: fields.dexterity ?? 2,
     reaction: fields.reaction ?? 2,
@@ -84,7 +85,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly indoors?: boolean;
   readonly encounter?: Partial<Pick<NPC | Adversary, 'name' | 'description' | 'icon' | 'image'>> &
     Taggable & Pick<NPC | Adversary, 'kind' | 'id'> & {
-    readonly statBlockId: string; readonly alerted?: boolean };
+    readonly statBlockId: string; readonly alerted?: boolean; readonly variant?: number; readonly loadout?: number };
   readonly description: string;
   readonly visibleLoot?: string;
   readonly hiddenLoot?: string;

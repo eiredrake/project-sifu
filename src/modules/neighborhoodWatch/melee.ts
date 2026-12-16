@@ -1,5 +1,7 @@
 import { brawlingSkill, canonicalSkillId } from './skillIds';
 import scarecrowImage from './scarecrow.webp';
+import { groundedAdversary } from './groundedAdversaries';
+import type { GearId } from './gear';
 import { availableCover, type CoverObject } from './cover';
 import { explodingTotal } from './savingThrows';
 import type { Adversary, NPC } from '../../engine/character';
@@ -29,6 +31,7 @@ export type Weapon = {
 export type Fighter = Pick<Adversary, 'tags'> & {
   readonly name: string;
   readonly health: number;
+  readonly xp?: number;
   readonly reaction: number;
   readonly initiativeModifier?: number;
   readonly dexterity: number;
@@ -52,6 +55,8 @@ export type AdversaryStatBlock = (Adversary | NPC) & Fighter & {
   readonly personality: string;
   readonly weapons: readonly Weapon[];
   readonly loot: readonly string[];
+  readonly drops?: readonly { readonly itemId: GearId; readonly quantity: number; readonly maximum?: number }[];
+  readonly venomous?: boolean;
 };
 
 export type Fight = {
@@ -108,7 +113,9 @@ export function defineAdversary(definition: AdversaryStatBlock): AdversaryStatBl
     throw new TypeError('Adversary description must be a string of at most 255 characters.');
   }
   validateDamageTraits(definition);
-  return definition;
+  const xp = definition.xp ?? 0;
+  if (!Number.isSafeInteger(xp) || xp < 0) throw new RangeError('Adversary XP must be a nonnegative integer.');
+  return { ...definition, xp };
 }
 
 export const scarecrow = defineAdversary({
@@ -133,9 +140,21 @@ export const mugger = defineAdversary({
 });
 
 /** Looks up a combat-ready adversary for a discovered encounter. */
-export function encounterAdversary(id?: string): AdversaryStatBlock | undefined {
+export function encounterAdversary(id?: string, variant?: number, loadout?: number): AdversaryStatBlock | undefined {
   if (id === scarecrow.id) return scarecrow;
-  if (id === mugger.id) return mugger;
+  if (id === 'test-mugger') return mugger;
+  const grounded = id ? groundedAdversary(id, variant, loadout) : undefined;
+  return grounded ? defineAdversary(grounded) : undefined;
+}
+
+/** Looks up an encounter's saved profile, including older generic humanoid references. */
+export function sceneAdversary(encounter?: {
+  id: string; statBlockId: string; variant?: number; loadout?: number;
+}): AdversaryStatBlock | undefined {
+  if (!encounter) return undefined;
+  const id = encounter.statBlockId === 'regular-human' ? encounter.id : encounter.statBlockId;
+  return encounterAdversary(id, encounter.variant, encounter.loadout) ??
+    (id !== encounter.statBlockId ? encounterAdversary(encounter.statBlockId) : undefined);
 }
 
 /** Moves legacy resistance skill entries into the dedicated field, preserving explicit ratings. */

@@ -322,3 +322,20 @@ Rename an individual weapon from Inventory and leave the custom name blank
 to restore the catalog name. Macaronico is a player-given name for a Cheap
 Katana. Older owned copies retain that name and their equipped status, while
 unclaimed copies become unnamed Cheap Katanas.
+
+## Neighborhood Watch grounded encounters and XP
+
+Road human encounters use civilian, criminal, or military profiles by role.
+Police Officers and Snipers have their own profiles. The Road pet encounters
+choose Cat or Dog, and the Park adversary branch uses the authored animal
+table. Snake venom, farm species, deer sex, and military roles and loadouts
+are determined at discovery and saved with the encounter. The test spawn
+still uses the starter Mugger.
+
+Defeats award XP and leave authored loot in the scene in the same save
+transition. The Character Sheet shows cumulative XP. XP spending is deferred.
+Venom is saved as encounter data, with poison effects deferred. Alternate
+attacks are authored data for now and combat uses the designated weapon.
+Dog breed is flavor text in the export, with no breed table. Military loadout
+odds use a 3/3/4 split, and firearms without an authored damage number use the
+matching catalog damage.

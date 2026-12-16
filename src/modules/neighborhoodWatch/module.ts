@@ -112,7 +112,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
         ...(isRename ? [] : [
           ...characterDetails(previewStarterKit(session)).filter(({ id }) =>
-            !['points', 'conditions', 'skills', 'boons', 'banes'].includes(id))
+            !['points', 'conditions', 'skills', 'boons', 'banes', 'xp'].includes(id))
             .map((field) => {
               const { id, label } = field;
               return id === 'health' || id === 'power' || id === 'sanity'
@@ -907,9 +907,9 @@ const moduleDefinition = {
         throw new Error('That item action is no longer available.');
       }
       const inventory = pickedUp ? [...session.inventory,
-        { itemId: item.gearId, instanceId: item.id, quantity: 1 }] : session.inventory;
+        { itemId: item.gearId, instanceId: item.id, quantity: item.quantity ?? 1 }] : session.inventory;
       if (pickedUp) requireSpace({ inventory, capacityGear: session.capacityGear });
-      const message = pickedUp ? `You pick up the ${definition.name}.` : definition.examination;
+      const message = pickedUp ? `You pick up ${item.quantity && item.quantity > 1 ? item.quantity + ' × ' : 'the '}${definition.name}.` : definition.examination;
       const updatedScene = { ...scene,
         visibleGear: visibleGear(scene).filter(({ id }) => !pickedUp || id !== item.id),
         log: [...sceneHistory(scene), message] };

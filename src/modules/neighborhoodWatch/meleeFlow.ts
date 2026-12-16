@@ -3,7 +3,7 @@ import { changeInventory } from './capacity';
 import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, defenses, encounterAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
+import { beginAttack, defenses, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
   migrateFight, mugger, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
@@ -43,8 +43,10 @@ export function migrateSavedMelee(session: NeighborhoodWatchState): Neighborhood
     // Older saves could pause for a defense before the incoming attack was rolled.
     const needsAttack = melee.phase === 'defend' && !melee.incomingAttack;
     if (needsAttack) melee = beginAttack(melee);
-    if (melee !== scene.melee) scenes = { ...scenes, [scene.locationId]: {
-      ...scene, melee,
+    const encounter = scene.encounter?.statBlockId === 'mugger' && (scene.spawnSequence ?? 0) > 0
+      ? { ...scene.encounter, statBlockId: 'test-mugger' } : scene.encounter;
+    if (melee !== scene.melee || encounter !== scene.encounter) scenes = { ...scenes, [scene.locationId]: {
+      ...scene, melee, encounter,
       ...(needsAttack ? { log: [...(scene.log ?? []), incomingAttackAnnouncement(melee)] } : {}),
     } };
   }
@@ -71,7 +73,7 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   const fight = scene.melee;
   const offer = (actionId: string, label: string): ModuleRequest =>
     ({ type: 'offerAction', actionId: 'melee:' + actionId, label });
-  const adversary = encounterAdversary(scene.encounter?.statBlockId);
+  const adversary = sceneAdversary(scene.encounter);
   if (!fight || fight.phase === 'finished') return session.character.fields.health > 0 ? [
     ...(fight?.escaped && fight.fighters.enemy.health > 0
       ? [offer('start', 'Attack ' + fight.fighters.enemy.name)]
@@ -142,12 +144,12 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     if (!choice) return;
     fight = startFight(playerFighter(session, choice.surprised === 'player'), mugger, choice.surprised);
     nextScene = { ...scene, spawnSequence: sequence + 1, encounter: {
-      id: mugger.id, statBlockId: mugger.id, kind: mugger.kind,
+      id: mugger.id, statBlockId: 'test-mugger', kind: mugger.kind,
     } };
     lines = [mugger.name + ' appears. Roll initiative.'];
   } else if (!fight || fight.phase === 'finished') {
     const enemy = fight ? fight.escaped && fight.fighters.enemy.health > 0 ? fight.fighters.enemy : undefined
-      : encounterAdversary(scene.encounter?.statBlockId);
+      : sceneAdversary(scene.encounter);
     if (action !== 'melee:start' || !enemy || session.character.fields.health <= 0) return;
     fight = startFight(playerFighter(session), enemy);
     lines = [enemy.name + ' is ready to fight. Roll initiative.'];
@@ -201,10 +203,22 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     nextScene = { ...nextScene, cover: nextScene.cover.map((object) => object.id === coverWear
       ? { ...object, resistance: object.resistance - 1 } : object) };
   }
+  const defeated = scene.melee && scene.melee.phase !== 'finished' && scene.melee.fighters.enemy.health > 0 &&
+    fight.phase === 'finished' && fight.fighters.enemy.health === 0;
+  const profile = defeated ? sceneAdversary(scene.encounter) : undefined;
+  const xp = defeated ? (fight.fighters.enemy.xp ?? profile?.xp ?? 0) : 0;
+  if (xp > 0) lines = [...lines, 'You gained ' + xp + ' XP.'];
+  if (profile?.drops?.length) {
+    const loot = profile.drops.map(({ itemId, quantity, maximum }, index) => ({
+      id: scene.locationId + ':defeat:' + (scene.spawnSequence ?? 0) + ':' + index,
+      gearId: itemId, quantity: maximum ? quantity + Math.floor(Math.random() * (maximum - quantity + 1)) : quantity,
+    }));
+    nextScene = { ...nextScene, visibleGear: [...(nextScene.visibleGear ?? []), ...loot] };
+  }
   fight = syncPlayerWeapon(session, fight);
   return { session: { ...session, defaultDefense,
     character: { ...session.character, fields: { ...session.character.fields,
-      health: fight.fighters.player.health } },
+      health: fight.fighters.player.health, ...(xp > 0 ? { xp: (session.character.fields.xp ?? 0) + xp } : {}) } },
     scenes: { ...session.scenes, [scene.locationId]: { ...nextScene, melee: fight,
       log: [...(scene.log ?? []), ...lines,
         ...(highlight ? [highlight] : [])] } },

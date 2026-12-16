@@ -31,7 +31,7 @@ export type GearDefinition = Taggable & {
   readonly examination: string;
   readonly isPortable: boolean;
   readonly size?: ItemSize;
-  readonly stackRule?: 'ration' | 'ammunition';
+  readonly stackRule?: 'ration' | 'ammunition' | 'currency';
   readonly capacity?: { readonly slot: CapacitySlot; readonly bonus: number };
   readonly armorBonus?: number;
   readonly clothingNote?: number | null;
@@ -63,6 +63,15 @@ function weapon(id: string, name: string, description: string, baseDamage: numbe
 
 /** Neighborhood Watch gear definitions, keyed by the stable inventory and scene ID. */
 export const gearTable = {
+  money: item('money', 'Money', 'equipment', 'A bundle of usable currency.', { stackRule: 'currency' }),
+  'stun-gun': item('stun-gun', 'Stun Gun', 'equipment', 'A handheld electrical stun device.',
+    { tags: [tags.battery, tags.electrical] }),
+  'sniper-rifle': weapon('sniper-rifle', 'Sniper Rifle', 'A precision rifle with a scope.', 2,
+    'ranged', ['long-range', 'large'], 'piercing'),
+  'bear-skin': item('bear-skin', 'Bear Skin', 'equipment', 'A heavy bear hide.', { size: 'large' }),
+  'wolf-skin': item('wolf-skin', 'Wolf Skin', 'equipment', 'The hide of a wolf.', { size: 'medium' }),
+  'deer-skin': item('deer-skin', 'Deer Skin', 'equipment', 'The hide of a deer.', { size: 'medium' }),
+  antlers: item('antlers', 'Antlers', 'equipment', 'A pair of antlers.', { size: 'medium' }),
   'snow-shovel': item('snow-shovel', 'snow shovel', 'tool', 'Its handle is intact, and the blade is scuffed from use.', { tags: [tags.tool] }),
   'flashlight': item('flashlight', 'Light', 'equipment', 'A portable flashlight with a scuffed casing and intact lens.', { tags: [tags.battery, tags.electrical] }),
   'mobile-phone': item('mobile-phone', 'Cellphone', 'equipment', 'A battery powers the handset.', { tags: [tags.communications, tags.battery, tags.electrical] }),
@@ -174,6 +183,7 @@ export type GearId = keyof typeof gearTable;
 export type GearInstance = Taggable & {
   readonly id: string;
   readonly gearId: GearId;
+  readonly quantity?: number;
 };
 
 /** Looks up a catalog item by the ID carried in an inventory stack or scene. */

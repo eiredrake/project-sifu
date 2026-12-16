@@ -1,3 +1,4 @@
+import { animalTableIds, rollGroundedVariant } from './groundedAdversaries';
 import { createSceneCover } from './cover';
 import { resolveRollTable, type RollTable, type RollTableOutcome } from '../../engine/linkedRollTables';
 import type { GearInstance } from './gear';
@@ -45,11 +46,14 @@ const contents = [
 /** Authors an encounter opening without starting combat. */
 function encounter(id: string, opening: string, kind: 'npc' | 'monster'): RollTableOutcome {
   return result(id, opening,
-    { event: opening, statBlockId: kind === 'npc' && id !== 'mugger' ? 'regular-human' : id }, kind);
+    { event: opening, statBlockId: id }, kind);
 }
 
 const linked = [
   roadEvents,
+  table('park-animals', animalTableIds.map((id) => result(id, 'An animal stirs nearby.', {
+    statBlockId: id,
+  }, 'monster'))),
   table('road-npc', [
     encounter('military-checkpoint', 'Soldiers at a military checkpoint signal you to stop.', 'npc'),
     encounter('militia-patrol', 'A militia patrol rounds the corner and watches you approach.', 'npc'),
@@ -116,7 +120,7 @@ const locations: Record<LocationType, { base: string;
   'Cemetery / Graveyard': { base: 'Headstones lean toward a narrow gravel path.',
     destinations: { events: 'cemetery-events' } },
   'Sewer Entrance': { base: 'Water echoes below a ladder bolted into the shaft.', destinations: { loot: 'sewer-loot' } },
-  Park: { base: 'A row of benches faces an empty playground.', destinations: { loot: 'park-loot' } },
+  Park: { base: 'A row of benches faces an empty playground.', destinations: { adversaries: 'park-animals', loot: 'park-loot' } },
   Garage: { base: 'A workbench and a silent lift fill the garage.', destinations: { loot: 'garage-loot' } },
   'Holy Place': { base: 'Rows of worn seats face a quiet alcove.', destinations: { loot: 'holy-place-loot' } },
   'Parking Lot': { base: 'Empty parking bays surround a faded payment kiosk.', destinations: { loot: 'lot-loot' } },
@@ -162,6 +166,10 @@ export function generateScene(
   const content: SceneContent = alleyEvent || roadEvent
     ? { description: locations[type].base, event: String(found.data) }
     : found.data as SceneContent;
+  const statBlockId = content.statBlockId;
+  const variant = statBlockId ? rollGroundedVariant(statBlockId, random) : undefined;
+  const loadout = statBlockId === 'military-checkpoint' || statBlockId === 'militia-patrol'
+    ? 1 + Math.floor(random() * 10) : undefined;
   const cover = createSceneCover(type);
   return {
     locationId: id, locationType: type, discoveryId: found.id, description: content.description,
@@ -171,8 +179,9 @@ export function generateScene(
     ...(content.vehicle ? { vehicle: content.vehicle } : {}),
     indoors: indoorTypes.includes(type), temperatureFahrenheit: 60, snowDepthInches: 0,
     visibleGear: content.gear ? [{ id: `${id}:${content.gear}`, gearId: content.gear }] : [],
-    ...(content.statBlockId && (found.kind === 'npc' || found.kind === 'monster')
-      ? { encounter: { kind: found.kind, id: found.id, statBlockId: content.statBlockId } } : {}),
+    ...(statBlockId && (found.kind === 'npc' || found.kind === 'monster')
+      ? { encounter: { kind: found.kind, id: found.id, statBlockId,
+        ...(variant !== undefined ? { variant } : {}), ...(loadout !== undefined ? { loadout } : {}) } } : {}),
     searched: false, revealed: false, dodgeResolved: true,
     log: content.event ? [content.event] : [],
   };

@@ -1,0 +1,105 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import type { EngineResult } from '../../engine/applyModuleRequests';
+import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { submitRoll } from '../../engine/submitRoll';
+import { withCreationPoints } from './creationTestFixtures';
+import { encounterAdversary, sceneAdversary } from './melee';
+import { neighborhoodWatchModule as module } from './module';
+import { generateScene } from './sceneTables';
+import type { NeighborhoodWatchState } from './state';
+
+afterEach(() => vi.restoreAllMocks());
+
+/** Generates a location using exact ordinary dice faces. */
+function scene(type: 'Road' | 'Park', ...faces: number[]) {
+  return generateScene('AA', type, () => ((faces.shift() ?? 1) - 0.5) / 10);
+}
+
+test('grounded discovery uses the correct human templates, specific profiles, and animal table', () => {
+  expect(sceneAdversary(scene('Road', 4, 6).encounter)).toMatchObject({
+    name: 'Police Officer', xp: 2, health: 5, skills: { projectiles: 3 }, resistances: { piercing: 2 },
+  });
+  expect(sceneAdversary(scene('Road', 4, 1, 8, 10).encounter)).toMatchObject({
+    name: 'Sniper', xp: 4, dexterity: 4, skills: { projectiles: 5 }, weapon: { name: 'Sniper Rifle' },
+  });
+  expect(sceneAdversary(scene('Road', 4, 3).encounter)).toMatchObject({ name: 'Lost Child', health: 3, xp: 0 });
+  expect(sceneAdversary(scene('Road', 4, 4).encounter)).toMatchObject({ name: 'Mugger', toughness: 3, xp: 2 });
+  expect(sceneAdversary(scene('Road', 4, 8, 1).encounter)).toMatchObject({ name: 'Dog', xp: 0, dexterity: 6 });
+  expect(sceneAdversary(scene('Road', 7, 8, 10).encounter)).toMatchObject({ name: 'Cat', xp: 0 });
+  expect(sceneAdversary(scene('Park', 7, 8).encounter)).toMatchObject({ name: 'Bear', health: 8, xp: 2 });
+  expect(sceneAdversary(scene('Park', 7, 9).encounter)).toMatchObject({ name: 'Wolf', health: 6, xp: 1 });
+  expect(Array.from({ length: 10 }, (_, index) => scene('Park', 7, index + 1).encounter?.id)).toEqual([
+    'dog', 'cat', 'rat', 'raven', 'snake', 'farm-animal', 'deer', 'bear', 'wolf', 'monkey',
+  ]);
+});
+
+test('saved animal variants retain venom, species, and sex-specific attacks and loot', () => {
+  expect(sceneAdversary(scene('Park', 7, 5, 4).encounter)?.venomous).toBe(true);
+  expect(sceneAdversary(scene('Park', 7, 5, 5).encounter)?.venomous).toBe(false);
+  expect(sceneAdversary(scene('Park', 7, 6, 8).encounter)).toMatchObject({ name: 'Goat', weapon: { name: 'Headbutt' } });
+  expect(sceneAdversary(scene('Park', 7, 6, 6).encounter)).toMatchObject({ name: 'Horse', weapon: { name: 'Bite' } });
+  const buck = scene('Park', 7, 7, 6);
+  expect(sceneAdversary(JSON.parse(JSON.stringify(buck.encounter)))).toMatchObject({
+    name: 'Buck', weapon: { name: 'Gore', skill: 'unarmed' }, loot: expect.arrayContaining(['antlers']),
+  });
+  expect(sceneAdversary(scene('Park', 7, 7, 5).encounter)?.loot).not.toContain('antlers');
+  expect(encounterAdversary('test-mugger')).toMatchObject({ xp: 0, weapon: { fixedDamage: 4 } });
+});
+
+/** Reads module state from a gameplay result. */
+function data(result: EngineResult) {
+  return result.state.moduleState as NeighborhoodWatchState;
+}
+
+/** Reloads through the save-validation and session lifecycle. */
+function reload(result: EngineResult) {
+  const saved = JSON.parse(JSON.stringify(result)) as EngineResult;
+  module.gameViews?.validate(saved.state);
+  return restoreSession(saved, module);
+}
+
+/** Discovers a Bear at a newly entered Park, then wins initiative. */
+function startBear(entered: EngineResult) {
+  vi.mocked(Math.random).mockReturnValueOnce(0.65).mockReturnValueOnce(0.75);
+  const park = submitRoll(entered.state, [74], module);
+  const fight = selectAction(park.state, 'melee:start', module);
+  return submitRoll(submitRoll(fight.state, [8], module).state, [1], module);
+}
+
+/** Defeats the active enemy through one real attack and damage sequence. */
+function defeat(turn: EngineResult) {
+  const attack = selectAction(turn.state, 'melee:attack', module);
+  const hit = submitRoll(submitRoll(attack.state, [10], module).state, [3], module);
+  const damage = submitRoll(submitRoll(hit.state, [10], module).state, [9], module);
+  return submitRoll(damage.state, [1], module);
+}
+
+test('fleeing pays nothing and two separate Bears award XP and loot once each across reloads', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const draft = startSession(module);
+  const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Barry' }, module);
+  const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  const first = startBear(entered);
+  const attempt = selectAction(first.state, 'melee:flee:random', module);
+  const escaped = submitRoll(submitRoll(attempt.state, [10], module).state, [5], module);
+  expect(module.gameViews?.character(escaped.state)?.fields).toContainEqual(
+    expect.objectContaining({ label: 'XP', value: 0 }));
+  const next = submitRoll(escaped.state, [53], module);
+  const returned = selectAction(next.state, 'travel:AA', module);
+  const reentered = selectAction(returned.state, 'melee:start', module);
+  const renewed = submitRoll(submitRoll(reentered.state, [8], module).state, [1], module);
+  const won = reload(defeat(renewed));
+  expect(data(won).character.fields.xp).toBe(2);
+  expect(module.gameLog?.(won.state)?.filter(({ text }) => text === 'You gained 2 XP.')).toHaveLength(1);
+  const food = data(won).scenes?.AA?.visibleGear?.find(({ gearId }) => gearId === 'food');
+  if (!food) throw new Error('Expected food from the Bear.');
+  expect(food.quantity).toBe(5);
+  const picked = performAction(won.state, food.id, 'pick-up', module);
+  expect(data(picked).inventory).toContainEqual({ itemId: 'food', quantity: 5, instanceId: food.id });
+  const second = startBear(selectAction(picked.state, 'travel:AB', module));
+  const final = reload(defeat(second));
+  expect(data(final).character.fields.xp).toBe(4);
+  expect(module.gameViews?.character(final.state)?.fields).toContainEqual(
+    expect.objectContaining({ label: 'XP', value: 4 }));
+  expect(module.gameLog?.(final.state)?.filter(({ text }) => text === 'You gained 2 XP.')).toHaveLength(2);
+});

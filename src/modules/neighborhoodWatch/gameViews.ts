@@ -11,7 +11,7 @@ import type { GameView, GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
 import { isCharacterGallery, isPortableCharacterImage } from '../../engine/characterImages';
 import type { Character } from '../../engine/character';
-import { encounterAdversary } from './melee';
+import { sceneAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
 import { locationRanges } from './locationTypes';
 import type { LocationType } from './locationTypes';
@@ -122,6 +122,8 @@ function readState(state: GameState): NeighborhoodWatchState {
           max >= (pool === 'sanity' && session.isCharacterCreated ? 0 : 10) &&
           max <= 15 && Number(fields[pool]) <= max);
       }) ||
+      (session.character.fields.xp !== undefined && (typeof session.character.fields.xp !== 'number' ||
+        !Number.isSafeInteger(session.character.fields.xp) || session.character.fields.xp < 0)) ||
       (session.character.fields.purchasedSanityMax !== undefined &&
         (typeof session.character.fields.purchasedSanityMax !== 'number' ||
           !Number.isInteger(session.character.fields.purchasedSanityMax) ||
@@ -180,8 +182,16 @@ function readState(state: GameState): NeighborhoodWatchState {
         (item.instanceId === undefined || typeof item.instanceId === 'string') &&
         (item.customName === undefined || (isCarriedWeapon(item.itemId) && isWeaponName(item.customName)))) ||
       (session.scenes !== undefined && (!isRecord(session.scenes) ||
-        Object.values(session.scenes).some((scene) => isRecord(scene) && scene.cover !== undefined &&
-          !isCoverList(scene.cover)))) ||
+        Object.values(session.scenes).some((scene) => isRecord(scene) &&
+          ((scene.cover !== undefined && !isCoverList(scene.cover)) ||
+            (isRecord(scene.encounter) && ['variant', 'loadout'].some((key) => {
+              const face = (scene.encounter as Record<string, unknown>)[key];
+              return face !== undefined && (typeof face !== 'number' ||
+                !Number.isInteger(face) || face < 1 || face > 10);
+            })) ||
+            (Array.isArray(scene.visibleGear) && scene.visibleGear.some((item: unknown) =>
+              isRecord(item) && item.quantity !== undefined &&
+              (typeof item.quantity !== 'number' || !Number.isSafeInteger(item.quantity) || item.quantity < 1))))))) ||
       !isRecord(session.discoveredLocations) ||
       !Object.entries(session.discoveredLocations).every(([room, type]) =>
         rooms.includes(room) && allowedTypes.includes(type)) ||
@@ -226,6 +236,7 @@ function readState(state: GameState): NeighborhoodWatchState {
 export function characterDetails(session: NeighborhoodWatchState) {
   const fields = characterFields(session.character.fields);
   return [
+    { id: 'xp', label: 'XP', value: fields.xp },
     { id: 'health', label: 'Health Pool', value: fields.health },
     { id: 'power', label: 'Power Pool', value: fields.power },
     { id: 'sanity', label: session.isCharacterCreated ? 'Sanity' : 'Max Sanity',
@@ -268,7 +279,7 @@ export const gameViews: GameViews = {
       panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
-          ['strength', 'dexterity', 'reaction'], ['points', 'conditions', 'tags'],
+          ['strength', 'dexterity', 'reaction'], ['points', 'xp', 'conditions', 'tags'],
         ] },
         { title: 'Skills', layout: 'rating-list',
           rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
@@ -395,7 +406,7 @@ export const gameViews: GameViews = {
     const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
     const encounter = scene?.encounter;
     if (!encounter) return undefined;
-    const adversary = encounterAdversary(encounter.statBlockId);
+    const adversary = sceneAdversary(encounter);
     if (adversary) {
       const { kind, name, description, icon, image } = adversary;
       return { kind, id: encounter.id, name, description, icon, image };

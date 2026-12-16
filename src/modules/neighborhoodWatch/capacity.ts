@@ -23,7 +23,7 @@ export function carryingCapacity(session: Pick<NeighborhoodWatchState, 'inventor
     else used += slotsBySize[gear?.size ?? 'small'] * quantity;
   }
   for (const [itemId, quantity] of grouped) {
-    used += findGear(itemId)?.stackRule === 'ammunition' ? 1 : Math.ceil(quantity / rationsPerSlot);
+    used += findGear(itemId)?.stackRule === 'ration' ? Math.ceil(quantity / rationsPerSlot) : 1;
   }
   return { total, used, available: Math.max(0, total - used), excess: Math.max(0, used - total) };
 }

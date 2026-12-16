@@ -1,7 +1,7 @@
 import { hasTag } from '../../engine/tags';
 import { poolMaximum } from './creationOptions';
 import { locationIds, type LocationId } from './map';
-import { encounterAdversary } from './melee';
+import { sceneAdversary } from './melee';
 import { sceneHistory } from './sceneHistory';
 import { generateScene } from './sceneTables';
 import { restoreStarterKit } from './starterKits';
@@ -48,7 +48,7 @@ function unconsciousOutcome(session: NeighborhoodWatchState, shortage: boolean):
   if (shortage) return 'You fall unconscious and die from the ration shortage.';
   const scene = session.scenes?.[session.currentLocationId];
   const enemy = scene?.melee?.fighters.enemy;
-  const authored = encounterAdversary(scene?.encounter?.statBlockId);
+  const authored = sceneAdversary(scene?.encounter);
   const opponent = enemy ?? authored;
   if (!opponent) return 'You fall unconscious and die from your injuries.';
   const tagged = (tag: typeof neighborhoodTags[keyof typeof neighborhoodTags]) =>
