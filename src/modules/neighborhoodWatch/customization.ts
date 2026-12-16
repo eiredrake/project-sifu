@@ -53,6 +53,16 @@ export function spendPoints(points: number, cost: number): number {
   return points - cost;
 }
 
+/** Applies a rating charge and identifies the proposed change when it is unaffordable. */
+export function spendRatingPoints(points: number, cost: number, label: string, from: number,
+  to: number): number {
+  if (points < cost) {
+    throw new InsufficientCustomizationPoints('Not enough customization points. ' +
+      label + ' ' + from + ' → ' + to + ' costs ' + cost + (cost === 1 ? ' point.' : ' points.'));
+  }
+  return spendPoints(points, cost);
+}
+
 /** Legacy drafts may contain free ratings above the current starting baseline. */
 function minimum(session: NeighborhoodWatchState, id: string, value: number): number {
   const floor = session.ratingFloors?.[id];
@@ -117,7 +127,8 @@ export function changeRating(session: NeighborhoodWatchState, actionId: string):
   }
   const fields = characterFields(session.character.fields);
   const quote = entry.skill ? skillPrice(session, id, entry.value, target) : undefined;
-  const unspentPoints = spendPoints(fields.unspentPoints, quote?.cost ?? statPrice(entry.value, target));
+  const cost = quote?.cost ?? statPrice(entry.value, target);
+  const unspentPoints = spendRatingPoints(fields.unspentPoints, cost, entry.label, entry.value, target);
   const previousSkill = fields.skills.find((skill) =>
     typeof skill !== 'string' && skill.id === entry.field);
   const updated = entry.skill ? {

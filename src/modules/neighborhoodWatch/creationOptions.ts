@@ -1,5 +1,5 @@
 import type { ModuleForm } from '../../engine/moduleForm';
-import { pointPreview, spendPoints } from './customization';
+import { pointPreview, spendRatingPoints } from './customization';
 import type { NeighborhoodWatchState } from './state';
 
 type Fields = NeighborhoodWatchState['character']['fields'];
@@ -50,6 +50,9 @@ export function changeCreationOption(session: NeighborhoodWatchState, actionId: 
   }
   const key = `${pool}Max` as const;
   const value = Number(targetText);
-  const unspentPoints = spendPoints(fields.unspentPoints, (value - (fields[key] ?? poolBase)) * poolPrice);
+  const current = fields[key] ?? poolBase;
+  const label = pool[0].toUpperCase() + pool.slice(1) + ' Pool';
+  const unspentPoints = spendRatingPoints(fields.unspentPoints, (value - current) * poolPrice,
+    label, current, value);
   return { ...session, character: { ...session.character, fields: { ...fields, [key]: value, unspentPoints } } };
 }

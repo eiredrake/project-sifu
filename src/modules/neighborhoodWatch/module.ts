@@ -10,6 +10,7 @@ import type { SceneLogEntry } from './state';
 import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHistory';
 import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
   validateCreationTraits, type CreationTrait } from './creationTraits';
+import { randomizeCharacter, randomizeCharacterAction } from './randomCharacter';
 import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
 import { changeRating, customizationRatings, InsufficientCustomizationPoints, ratingActionPrefix } from './customization';
 import type { ModuleRequest } from '../../engine/moduleRequests';
@@ -730,12 +731,17 @@ const moduleDefinition = {
     const session = state.moduleState as NeighborhoodWatchState | undefined;
     const hasName = Boolean(values.name?.trim());
     if (formId === 'create-character' && session && !session.isCharacterCreated) {
-      const message = unspentPointsMessage(session.character.fields.unspentPoints);
+      const points = session.character.fields.unspentPoints;
       return {
-        message,
+        message: points < 0 ? unspentPointsMessage(points) : undefined,
+        auxiliary: { id: randomizeCharacterAction, label: 'Randomize Character' },
         primary: {
-          id: 'create-character', label: 'Create Character',
-          disabled: !hasName || Boolean(message), icon: 'gold-exclamation',
+          id: points > 0 ? 'create-anyway' : 'create-character', label: 'Create Character',
+          disabled: !hasName || points < 0, icon: 'gold-exclamation',
+          ...(points > 0 ? { confirmation: {
+            message: 'You still have ' + points + ' customization points. Create anyway?',
+            accept: 'Create Anyway', cancel: 'Keep Editing',
+          } } : {}),
         },
       };
     }
@@ -794,8 +800,10 @@ const moduleDefinition = {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) throw new Error('Open a character before changing ratings.');
       try {
-        const updated = request.actionId.startsWith(traitActionPrefix)
-          ? changeTrait(session, request.actionId, catalog)
+        const updated = request.actionId === randomizeCharacterAction
+          ? randomizeCharacter(session, catalog)
+          : request.actionId.startsWith(traitActionPrefix)
+            ? changeTrait(session, request.actionId, catalog)
           : request.actionId.startsWith(starterKitActionPrefix) ? selectStarterKit(session, request.actionId)
             : request.actionId.startsWith(creationActionPrefix)
               ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
@@ -1005,8 +1013,10 @@ const moduleDefinition = {
       }
 
       const name = validateName(request.values.name);
-      const pointError = isCreating && unspentPointsMessage(session.character.fields.unspentPoints);
-      if (pointError) throw new RangeError(pointError);
+      const points = session.character.fields.unspentPoints;
+      if (isCreating && (points < 0 || (points > 0 && request.actionId !== 'create-anyway'))) {
+        throw new RangeError(unspentPointsMessage(points));
+      }
       const finalized = isCreating ? grantStarterKit(session) : session;
       return [
         {

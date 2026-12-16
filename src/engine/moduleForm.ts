@@ -6,6 +6,7 @@ export type ModuleFormAction = {
   readonly label: string;
   readonly disabled?: boolean;
   readonly icon?: 'gold-exclamation';
+  readonly confirmation?: { readonly message: string; readonly accept: string; readonly cancel: string };
 };
 
 /** A module-owned toggle and its read-only details. */
@@ -24,6 +25,7 @@ export type ModuleFormControls = {
   readonly back?: ModuleFormAction;
   readonly next?: Omit<ModuleFormAction, 'label' | 'icon'>;
   readonly primary?: ModuleFormAction;
+  readonly auxiliary?: ModuleFormAction;
 };
 
 /** A form authored by the module and rendered by the host. */

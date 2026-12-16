@@ -1,3 +1,4 @@
+import { ImageDialog } from '../engine/controls/imagePicker/imagePicker';
 import { ItemSummary } from './ItemSummary';
 import { TraitChoice } from './TraitChoice';
 import { Rating } from '../engine/controls/rating/rating';
@@ -26,6 +27,8 @@ type ModuleFormViewProps = {
 export function ModuleFormView({
   form, disabled, getControls, onSubmit, onDraft, onAction, characterImages, sheet, panelContent,
 }: ModuleFormViewProps): ReactElement {
+  const formElement = useRef<HTMLFormElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const [values, setValues] = useState(() => Object.fromEntries(
     form.fields.flatMap((field) => field.kind === 'text' ? [[field.id, field.value]] : []),
   ));
@@ -128,9 +131,11 @@ export function ModuleFormView({
   }
 
   return (
-    <form onSubmit={(event) => {
+    <form ref={formElement} onSubmit={(event) => {
       event.preventDefault();
-      if (!hasNextPanel) void submit(event.currentTarget, primary);
+      if (hasNextPanel || primary?.disabled || sheet) return;
+      if (primary?.confirmation) setConfirming(true);
+      else void submit(event.currentTarget, primary);
     }} onChange={(event) => {
       setValues(Object.fromEntries([...new FormData(event.currentTarget)].map(([id, value]) =>
         [id, typeof value === 'string' ? value : value.name],
@@ -193,6 +198,10 @@ export function ModuleFormView({
         {!sheet && !hasNextPanel && controls.message && <p role="status">{controls.message}</p>}
         {!sheet && (back || primary || activePanel >= 0) && (
           <div className="module-form-actions">
+            {controls.auxiliary && <button type="button" disabled={controls.auxiliary.disabled}
+              onClick={() => { if (controls.auxiliary) onAction(controls.auxiliary.id); }}>
+              {controls.auxiliary.label}
+            </button>}
             {activePanel > 0 ? <button type="button" disabled={!canNavigate(activePanel - 1)}
               onClick={() => navigate(activePanel - 1)}>Back</button> : back && (
               <button type="button" disabled={back.disabled}
@@ -214,6 +223,16 @@ export function ModuleFormView({
           </div>
         )}
       </fieldset>
+      {confirming && primary?.confirmation && <ImageDialog title={primary.confirmation.message}
+        lightDismiss onClose={() => setConfirming(false)}>
+        <div className="module-form-actions">
+          <button type="button" autoFocus onClick={() => setConfirming(false)}>{primary.confirmation.cancel}</button>
+          <button type="button" disabled={blocked || primary.disabled} onClick={() => {
+            setConfirming(false);
+            void submit(formElement.current, primary);
+          }}>{primary.confirmation.accept}</button>
+        </div>
+      </ImageDialog>}
     </form>
   );
 }

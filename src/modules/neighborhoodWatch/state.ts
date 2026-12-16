@@ -138,12 +138,12 @@ function generateName(): string {
 const startingCustomizationPoints = 50;
 
 /** Creates a fresh character draft and starter supplies. */
-export function createInitialState(): NeighborhoodWatchState {
+export function createInitialState(name = generateName()): NeighborhoodWatchState {
   return {
     currentLocationId: 'AA',
     character: {
       id: 'player', description: '',
-      name: generateName(),
+      name,
       fields: characterFields({ health: 10, power: 10, sanity: 10, unspentPoints: startingCustomizationPoints, healthMax: 10, powerMax: 10, sanityMax: 10,
         ratingScale: 2, strength: 1, dexterity: 1, reaction: 1, avoid: 1, toughness: 1, sanitySave: 1 }),
     },

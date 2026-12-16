@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { createNeighborhoodWatchModule } from './module';
+import type { NeighborhoodWatchState } from './state';
 import type { CreationTrait } from './creationTraits';
 import { withCreationPoints } from './creationTestFixtures';
 
@@ -62,4 +63,36 @@ test('finalization locks selected traits and preserves them after reload', () =>
     isCharacterCreated: true, character: { fields: { boons: ['test-boon'], unspentPoints: 0 } },
   });
   expect(() => selectAction(restored.state, 'creation:trait:remove:test-boon', module)).toThrow('locked');
+});
+
+
+test('randomization retains the draft profile and does not finalize the character', () => {
+  const module = createNeighborhoodWatchModule(catalog);
+  const draft = startSession(module);
+  const session = draft.state.moduleState as NeighborhoodWatchState;
+  const character = { ...session.character, name: 'Keeper', gallery: ['portrait.png'] };
+  const randomized = selectAction({ ...draft.state, moduleState: { ...session, character } },
+    'creation:randomize', module);
+  const updated = randomized.state.moduleState as NeighborhoodWatchState;
+  expect(updated.isCharacterCreated).toBe(false);
+  expect(updated.character).toMatchObject({ name: 'Keeper', gallery: ['portrait.png'] });
+  expect(updated.character.fields.unspentPoints).toBeGreaterThanOrEqual(0);
+  expect(updated.character.fields.unspentPoints).toBeLessThan(50);
+  expect(updated.starterKitId).toBeTruthy();
+  expect(randomized.events.some(({ type }) => type === 'formRequested')).toBe(true);
+});
+
+test('positive points require Create Anyway, while a negative balance blocks confirmation', () => {
+  const module = createNeighborhoodWatchModule(catalog);
+  const draft = startSession(module);
+  const values = { name: 'Confirmed' };
+  expect(module.formControls?.('create-character', values, draft.state).primary).toMatchObject({
+    disabled: false, confirmation: { accept: 'Create Anyway', cancel: 'Keep Editing' },
+  });
+  const created = submitForm(draft.state, 'create-character', values, module, 'create-anyway');
+  expect(created.state.moduleState).toMatchObject({ isCharacterCreated: true,
+    character: { fields: { unspentPoints: 50 } } });
+  const negative = withCreationPoints(draft.state, -1);
+  expect(module.formControls?.('create-character', values, negative).primary?.disabled).toBe(true);
+  expect(() => submitForm(negative, 'create-character', values, module, 'create-anyway')).toThrow();
 });
