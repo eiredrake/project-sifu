@@ -21,6 +21,15 @@
       "problemMatcher": []
     },
     {
+      "label": "Tentacles: Deploy DEV",
+      "type": "shell",
+      "command": "npm run deploy:dev",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Tentacles: Run Tests",
       "type": "shell",
       "command": "npm test",

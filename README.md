@@ -24,10 +24,11 @@ enabled in the built app.
 
 ## Android PWA testing
 
-Build and start DEV from the repository root with Docker Desktop running.
+With Docker Desktop running, choose **Tentacles: Deploy DEV** in VS Code
+or run the same task from the repository root:
 
 ```powershell
-docker compose -f docker-compose.dev.yml up -d --build
+npm run deploy:dev
 ```
 
 Run the same command after app changes to rebuild and recreate the DEV
@@ -137,7 +138,9 @@ costs its rank in points. Stats and saves cost their new rating plus one. Charac
 to a rating's starting value. The saved character sheet allows increases
 within the remaining customization budget. New characters have 50 points.
 During creation, pool maximums cost two points per increase from 10 to 15.
-Pool maximums lock when the character is created. Character creation finishes only when the shared balance reaches zero.
+Pool maximums lock when the character is created. Choose **Randomize Character** to replace an editable build while retaining its name
+and images. **Create Character** asks for confirmation if the balance is positive.
+A negative balance prevents creation.
 The Boons and Banes lists show unavailable traits with their missing mechanics. Damage immunities, resistances, and vulnerabilities are
 adversary traits.
 
@@ -262,6 +265,7 @@ and progress are carried forward.
 | --- | --- |
 | Tentacles: Run DEV | `npm run dev` |
 | Tentacles: Build DEV | `npm run build` |
+| Tentacles: Deploy DEV | `npm run deploy:dev` |
 | Tentacles: Run Tests | `npm test` |
 
 Release PROD and Deploy PROD are deferred.
