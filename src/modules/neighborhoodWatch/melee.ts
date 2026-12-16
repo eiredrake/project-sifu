@@ -23,7 +23,7 @@ export type Weapon = {
   readonly canBeParried: boolean;
 };
 
-export type Fighter = {
+export type Fighter = Pick<Adversary, 'tags'> & {
   readonly name: string;
   readonly health: number;
   readonly reaction: number;
@@ -43,6 +43,7 @@ export type Fighter = {
 
 /** Neighborhood Watch's authored adversary combat data. */
 export type AdversaryStatBlock = (Adversary | NPC) & Fighter & {
+  readonly unconsciousOutcome?: 'death' | 'hospital';
   readonly personality: string;
   readonly weapons: readonly Weapon[];
   readonly loot: readonly string[];
@@ -121,7 +122,7 @@ export const mugger = defineAdversary({
   id: 'mugger', kind: 'npc', name: 'Mugger',
   description: 'A mugger squares up with clenched fists.',
   health: 5, strength: 2, dexterity: 2, reaction: 2, toughness: 1,
-  skills: { unarmed: 1 }, weapon: { ...fists, fixedDamage: 4 },
+  tags: [tags.humanoid], skills: { unarmed: 1 }, weapon: { ...fists, fixedDamage: 4 },
   weapons: [], loot: [], personality: 'threatening', roomToEvade: true,
 });
 

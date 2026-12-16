@@ -35,7 +35,8 @@ export function poolField(fields: Fields, pool: Pool, label: string): FormField 
 /** Sets the current pools to the chosen maximums when character generation finishes. */
 export function finalizePools(fields: Fields): Fields {
   const { healthMax = poolBase, powerMax = poolBase, sanityMax = poolBase } = fields;
-  return { ...fields, healthMax, powerMax, sanityMax, health: healthMax, power: powerMax, sanity: sanityMax };
+  return { ...fields, healthMax, powerMax, sanityMax, purchasedSanityMax: sanityMax,
+    health: healthMax, power: powerMax, sanity: sanityMax };
 }
 
 /** Applies a legal pool change to the draft and its point balance. */

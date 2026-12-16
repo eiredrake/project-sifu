@@ -26,6 +26,8 @@ type StartingStats = Partial<SaveRatings> & {
   readonly healthMax?: number;
   readonly powerMax?: number;
   readonly sanityMax?: number;
+  readonly purchasedSanityMax?: number;
+  readonly insanityBanes?: readonly string[];
   readonly unspentPoints: number;
   readonly wounds?: number;
   readonly flaws?: readonly string[];
@@ -108,6 +110,7 @@ export type NeighborhoodWatchState = {
   readonly skillRankPayments?: Readonly<Record<string, readonly number[]>>;
   readonly ratingFloors?: Readonly<Record<string, number>>;
   readonly inventory: readonly CarriedStack[];
+  readonly gameOver?: { readonly reason: string };
   readonly starterKitId?: StarterKitId;
   readonly starterKitCost?: number;
   readonly equippedWeaponId?: string;

@@ -87,8 +87,14 @@ test('a blocked move consumes nothing, and zero Health prevents spawning a fight
   expect(blocked.state.currentRoomId).toBe('AA');
   expect(stateOf(blocked).blocksTraveled).toBe(4);
   const arrived = selectAction(vulnerable, 'travel:BA', module);
-  const discovered = submitRoll(arrived.state, [53], module);
-  expect(stateOf(discovered).character.fields.health).toBe(0);
-  const spawned = selectAction(discovered.state, 'melee:spawn:BA:0:opponent', module);
-  expect(stateOf(spawned).scenes?.BA?.melee).toBeUndefined();
+  expect(arrived.state.pendingRoll).toBeNull();
+  expect(stateOf(arrived).character.fields.health).toBe(0);
+  expect(module.gameOver?.(arrived.state)).toMatchObject({
+    message: expect.stringContaining('die from the ration shortage'),
+    unavailable: expect.stringContaining('discovered'),
+  });
+  const restored = restoreSession(JSON.parse(JSON.stringify(arrived)), module);
+  expect(restored.state).toEqual(arrived.state);
+  const spawned = selectAction(restored.state, 'melee:spawn:BA:0:opponent', module);
+  expect(spawned.state).toEqual(restored.state);
 });

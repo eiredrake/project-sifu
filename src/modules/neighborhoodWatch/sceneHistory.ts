@@ -15,10 +15,10 @@ export function sceneHistory(scene: NeighborhoodWatchScene): readonly SceneLogEn
 /** Addresses each saved entry by location, visit, and position within that visit. */
 function savedEntries(session: NeighborhoodWatchState): Map<string, GameLogEntry> {
   const entries = new Map<string, GameLogEntry>();
-  for (const id of Object.keys(session.scenes ?? {}) as LocationId[]) {
+  const locations = new Set([...Object.keys(session.scenes ?? {}), ...Object.keys(session.earlierVisits ?? {})]);
+  for (const id of locations as Set<LocationId>) {
     const scene = session.scenes?.[id];
-    if (!scene) continue;
-    const visits = [...(session.earlierVisits?.[id] ?? []), sceneHistory(scene)];
+    const visits = [...(session.earlierVisits?.[id] ?? []), ...(scene ? [sceneHistory(scene)] : [])];
     visits.forEach((visit, visitIndex) => visit.forEach((entry, entryIndex) => {
       entries.set(id + ':' + visitIndex + ':' + entryIndex, {
         location: id, ...(typeof entry === 'string' ? { text: entry } : entry),
@@ -32,7 +32,7 @@ function savedEntries(session: NeighborhoodWatchState): Map<string, GameLogEntry
 export function recordLogOrder(previous: NeighborhoodWatchState | undefined,
   next: NeighborhoodWatchState): NeighborhoodWatchState {
   if (previous?.scenes === next.scenes && previous?.earlierVisits === next.earlierVisits) return next;
-  if (!next.scenes) return next;
+  if (!next.scenes && !next.earlierVisits) return next;
   const order = next.logOrder ?? (previous ? [...savedEntries(previous).keys()] : []);
   const known = new Set(order);
   const added = [...savedEntries(next).keys()].filter((key) => !known.has(key));

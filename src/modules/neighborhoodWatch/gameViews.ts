@@ -1,5 +1,6 @@
 import { isCoverList } from './cover';
 import { equippedWeapon, firingIssue, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices } from './weaponEquipment';
+import { canUsePower } from './poolOutcomes';
 import { isStarterKitSelection } from './starterKits';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
@@ -117,8 +118,22 @@ function readState(state: GameState): NeighborhoodWatchState {
         const { fields } = session.character as { fields: Record<string, unknown> };
         const max = fields[pool + 'Max'];
         return max === undefined || (typeof max === 'number' && Number.isInteger(max) &&
-          max >= 10 && max <= 15 && Number(fields[pool]) <= max);
+          max >= (pool === 'sanity' && session.isCharacterCreated ? 0 : 10) &&
+          max <= 15 && Number(fields[pool]) <= max);
       }) ||
+      (session.character.fields.purchasedSanityMax !== undefined &&
+        (typeof session.character.fields.purchasedSanityMax !== 'number' ||
+          !Number.isInteger(session.character.fields.purchasedSanityMax) ||
+          session.character.fields.purchasedSanityMax < 10 || session.character.fields.purchasedSanityMax > 15 ||
+          (typeof session.character.fields.sanityMax === 'number' &&
+            session.character.fields.sanityMax > session.character.fields.purchasedSanityMax))) ||
+      (session.character.fields.insanityBanes !== undefined &&
+        (!Array.isArray(session.character.fields.insanityBanes) ||
+          !session.character.fields.insanityBanes.every((bane: unknown) => typeof bane === 'string' && !!bane.trim()))) ||
+      (session.gameOver !== undefined && (!session.isCharacterCreated || state.pendingRoll !== null ||
+        !isRecord(session.gameOver) || typeof session.gameOver.reason !== 'string' ||
+        !session.gameOver.reason.trim() ||
+        (session.character.fields.health !== 0 && session.character.fields.sanityMax !== 0))) ||
       (session.character.fields.ratingScale !== undefined && session.character.fields.ratingScale !== 2) ||
       !['strength', 'dexterity', 'reaction'].every((key) => {
         const { fields } = session.character as { fields: Record<string, unknown> };
@@ -210,7 +225,8 @@ export function characterDetails(session: NeighborhoodWatchState) {
   return [
     { id: 'health', label: 'Health Pool', value: fields.health },
     { id: 'power', label: 'Power Pool', value: fields.power },
-    { id: 'sanity', label: 'Sanity Pool', value: fields.sanity },
+    { id: 'sanity', label: session.isCharacterCreated ? 'Sanity' : 'Max Sanity',
+      value: fields.sanity },
     { id: 'points', label: 'Unspent customization points', value: fields.unspentPoints },
     { id: 'avoid', label: saveLabels.avoid, value: fields.avoid },
     { id: 'toughness', label: saveLabels.toughness, value: fields.toughness },
@@ -218,7 +234,7 @@ export function characterDetails(session: NeighborhoodWatchState) {
     { id: 'inventory', label: 'Inventory', ...inventoryDisplay(session) },
     { id: 'skills', label: 'Skills', value: formatTraits(fields.skills) },
     { id: 'boons', label: 'Boons', value: formatPlayerTraits(fields.boons) },
-    { id: 'banes', label: 'Banes', value: formatPlayerTraits(fields.banes) },
+    { id: 'banes', label: 'Banes', value: formatPlayerTraits([...fields.banes, ...(fields.insanityBanes ?? [])]) },
     { id: 'strength', label: 'Strength', value: fields.strength },
     { id: 'dexterity', label: 'Dexterity', value: fields.dexterity },
     { id: 'reaction', label: 'Reaction', value: fields.reaction },
@@ -259,10 +275,12 @@ export const gameViews: GameViews = {
       ],
       fields: [...characterDetails(session).flatMap<GameView['fields'][number]>(({ id, label, value }) =>
         id === 'skills' ? ratings.filter((entry) => entry.skill)
-          : [{ id, label, value: id === 'health' || id === 'power' || id === 'sanity'
-            ? `${value}/${poolMaximum(fields, id)}` : value,
+          : [{ id, label, value: id === 'sanity' ? `${value} / ${poolMaximum(fields, id)}`
+            : id === 'health' || id === 'power' ? `${value}/${poolMaximum(fields, id)}` : value,
           rating: ratings.find((entry) => entry.id === id)?.rating,
-          items: id === 'inventory' ? inventoryDisplay(session).items : undefined }]),
+          items: id === 'inventory' ? inventoryDisplay(session).items
+            : id === 'power' && fields.power === 0 && !canUsePower(session, 1)
+              ? ['Power-requiring magic is unavailable.'] : undefined }]),
         { id: 'equipped-weapon', label: 'Equipped Weapon', value: equippedWeapon(session).name },
         ...(weaponStatus ? [{ id: 'weapon-status', label: 'Weapon status', value: weaponStatus }] : []),
         { id: 'tags', label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],

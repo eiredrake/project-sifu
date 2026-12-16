@@ -208,7 +208,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     expect(formEvent?.form.fields).toEqual(expect.arrayContaining([
       ...['strength', 'dexterity', 'reaction', 'avoid', 'toughness', 'sanity-save'].map((id) =>
         expect.objectContaining({ id, value: 1, rating: expect.objectContaining({ commit: 'immediate' }) })),
-      ...['Health Pool', 'Power Pool', 'Sanity Pool'].map((label) => expect.objectContaining({ label })),
+      ...['Health Pool', 'Power Pool', 'Max Sanity'].map((label) => expect.objectContaining({ label })),
       expect.objectContaining({ id: 'health', value: 10,
         rating: expect.objectContaining({ commit: 'immediate' }) }),
       expect.objectContaining({ id: 'skill:notice', value: 0,

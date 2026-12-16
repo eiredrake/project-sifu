@@ -35,9 +35,6 @@ export function travelTo(session: NeighborhoodWatchState, destination: LocationI
     arrivalLog.push({ text: 'You’re out of ' + ration.itemId +
       (lostHealth ? '. You lose 1 Health.' : '.'), emphasis: 'warning' });
   }
-  if (fields.health > 0 && health === 0) {
-    arrivalLog.push({ text: (session.character.name ?? 'You') + ' can no longer fight.', emphasis: 'warning' });
-  }
   return [
     { type: 'replaceModuleState', moduleState: { ...session, currentLocationId: destination,
       previousLocationId: session.currentLocationId,

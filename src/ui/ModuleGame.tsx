@@ -17,6 +17,7 @@ import type { ModuleForm } from '../engine/moduleForm';
 import { performAction, selectAction, submitForm } from '../engine/session';
 import { ActionMenu, NarrationItem } from './NarrationItem';
 import { EditButton } from './EditButton';
+import { GameOverDialog } from './GameOverDialog';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
 import { EntityProfile } from './EntityProfile';
@@ -64,6 +65,7 @@ type PlayState = {
 };
 
 type ModuleGameProps = {
+  onStartNewGame?: () => void;
   readonly showMap: boolean;
   readonly initial: EngineResult;
   readonly dicePreferences?: DicePreferences;
@@ -117,7 +119,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap,
+  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -362,7 +364,8 @@ export function ModuleGame({
     : rollOffer?.label;
   const rollButtonStyle = { borderColor: (pending ? owner : rollOffer?.owner) === 'adversary'
     ? dicePreferences.adversaryColor : dicePreferences.playerColor };
-  const areControlsDisabled = disabled || isRolling || settledRoll !== null;
+  const gameOver = gameModule.gameOver?.(state);
+  const areControlsDisabled = disabled || isRolling || settledRoll !== null || Boolean(gameOver);
   const encounter = useMemo(() => {
     try {
       return state.currentRoomId ? gameModule.gameViews?.encounter?.(state) : undefined;
@@ -523,7 +526,12 @@ export function ModuleGame({
         </form>
       )}
       </LiveMapLayout>
-      {prompt && <TextPrompt form={prompt} error={promptError} disabled={areControlsDisabled}
+      {gameOver && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}
+        disabled={disabled || isRolling} error={playError} onRespawn={() => {
+          setSettledRoll(null);
+          handleAction(gameOver.recoveryAction);
+        }} onStartNewGame={onStartNewGame} />}
+      {prompt && !gameOver && <TextPrompt form={prompt} error={promptError} disabled={areControlsDisabled}
         onCancel={() => setPrompt(undefined)} onSave={(data) => {
           try {
             const result = submitForm(state, prompt.id, Object.fromEntries(

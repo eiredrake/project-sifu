@@ -101,3 +101,11 @@ export function grantStarterKit(session: NeighborhoodWatchState): NeighborhoodWa
   requireSpace(loaded);
   return { ...loaded, starterKitId, starterKitCost: kits[starterKitId].cost };
 }
+
+/** Replaces carried and equipped gear with the original kit and validates the resulting loadout. */
+export function restoreStarterKit(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  const restored = previewStarterKit({ ...session, inventory: [], capacityGear: undefined,
+    equippedWeaponId: undefined, equippedWeaponStack: undefined });
+  requireSpace(restored);
+  return restored;
+}

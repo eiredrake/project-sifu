@@ -27,6 +27,12 @@ export type GameModule = {
   readonly formControls?: (
     formId: string, values: Readonly<Record<string, string>>, state: GameState,
   ) => ModuleFormControls;
+  /** Provides the current terminal outcome and optional recovery action for the host dialog. */
+  readonly gameOver?: (state: GameState) => {
+    readonly message: string;
+    readonly recoveryAction: string;
+    readonly unavailable?: string;
+  } | undefined;
   readonly roomIds: readonly string[];
   /** Handles an engine request and returns the instructions to carry out in order. */
   readonly handleRequest?: (request: EngineRequest) => readonly ModuleRequest[];

@@ -45,6 +45,7 @@ export function App(): ReactElement {
             initial={active.snapshot}
             showMap={active.showMap ?? false}
             onSave={library.saveProgress}
+            onStartNewGame={() => { void library.activate(active.moduleId); }}
             dicePreferences={moduleDicePreferences(dice.settings, active.moduleId)}
             onCharacterCreated={() => dice.initialize(active.moduleId)}
             onSaveCharacterImage={(target, source) => library.saveCharacterImage(active, target, source)}

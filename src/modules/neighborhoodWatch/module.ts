@@ -19,6 +19,7 @@ import { characterDetails, gameViews, validateName } from './gameViews';
 import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
 import { locationRanges } from './locationTypes';
+import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
 import { resolveCheck, type Check } from './savingThrows';
 import { alleyChecks, type AlleyEvent } from './alleyEvents';
@@ -761,6 +762,13 @@ const moduleDefinition = {
     return {};
   },
 
+  gameOver(state) {
+    const session = state.moduleState as NeighborhoodWatchState | undefined;
+    if (!session?.gameOver) return undefined;
+    return { message: session.gameOver.reason, recoveryAction: respawnAction,
+      unavailable: respawnDestination(session) ? undefined : noRespawnMessage };
+  },
+
   handleRequest(request: Parameters<NonNullable<GameModule['handleRequest']>>[0],
     catalog: readonly CreationTrait[] = []) {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
@@ -1191,12 +1199,50 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
   validateCreationTraits(catalog);
   return { ...moduleDefinition, handleRequest: (request) => {
     let previous = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined : undefined;
-    return moduleDefinition.handleRequest(request, catalog).map((response): ModuleRequest => {
-      if (response.type !== 'replaceModuleState') return response;
-      const moduleState = recordLogOrder(previous, response.moduleState as NeighborhoodWatchState);
+    if (previous?.gameOver) {
+      if (request.type === 'actionSelected' && request.actionId === respawnAction) {
+        const recovered = respawn(previous);
+        return [{ type: 'replaceModuleState', moduleState: recordLogOrder(previous, recovered.session) },
+          { type: 'enterRoom', roomId: recovered.destination }];
+      }
+      if (request.type !== 'sessionRestored' && request.type !== 'roomEntered') return [];
+      const id = previous.currentLocationId;
+      const scene = previous.scenes?.[id];
+      const visits = previous.earlierVisits?.[id] ?? [];
+      return previous.arrivalLog?.length && scene
+        ? showSceneLog(undefined, [...visits, sceneHistory(scene)], previous.arrivalLog)
+        : showSceneLog(scene, visits, previous.arrivalLog);
+    }
+    const responses = moduleDefinition.handleRequest(request, catalog);
+    const output: ModuleRequest[] = [];
+    const poolLog: ModuleRequest[] = [];
+    const shortage = responses.some((response) => response.type === 'enterRoom');
+    const sanityCause = request.type === 'rollCompleted' && request.actionId === 'alley:sanity'
+      ? 'Phobia: Shadows' : 'Phobia: Supernatural Events';
+    for (const response of responses) {
+      if (response.type !== 'replaceModuleState') {
+        output.push(response);
+        continue;
+      }
+      const next = response.moduleState as NeighborhoodWatchState;
+      const outcome = resolvePoolOutcome(previous, next, shortage, sanityCause);
+      const moduleState = recordLogOrder(previous, outcome.session);
       previous = moduleState;
-      return { ...response, moduleState };
-    });
+      output.push({ ...response, moduleState });
+      if (outcome.destination) return [...output, { type: 'enterRoom', roomId: outcome.destination }];
+      if (moduleState.gameOver) {
+        const entry = responses.find((instruction) => instruction.type === 'enterRoom');
+        return entry ? [...output, entry] : [...output,
+          ...showSceneLog(moduleState.scenes?.[moduleState.currentLocationId],
+            moduleState.earlierVisits?.[moduleState.currentLocationId], moduleState.arrivalLog)];
+      }
+      if (outcome.session !== next) {
+        const scene = outcome.session.scenes?.[outcome.session.currentLocationId];
+        const latest = scene?.log?.at(-1);
+        if (latest) poolLog.push(logText(latest));
+      }
+    }
+    return [...output, ...poolLog];
   } };
 }
 

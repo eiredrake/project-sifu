@@ -287,3 +287,23 @@ target of 9. A successful escape leaves the living opponent in that scene.
 On the first visit to an undiscovered square, Reveal Location uses the module's
 weighted d100 table. Hospital occupies 99–100 and has a playable base scene
 while its regional tables are pending. Contents still uses a separate d10.
+
+## Planned Neighborhood Watch work
+
+- Convert the remaining content and generation tables, including Contents,
+  regional events, NPCs, adversaries, loot, and weather, to weighted d100.
+  Keep linked subtables and preserve current odds in the initial conversion.
+  Tune the weights and add results in a separate playtest pass. Keep combat
+  rolls, fleeing, saves, and skill checks on their existing d10 rules, and
+  retain fixed defense targets.
+
+## Neighborhood Watch recovery
+
+Zero Health ends normal actions. A non-evil humanoid opponent gives the player
+a d10 chance of waking up in a Hospital. A fatal ration shortage ends the game.
+Sanity breakdowns add a zero-point Bane and lower Max Sanity by two, refilling
+Current Sanity to the reduced maximum. Reaching zero Max Sanity ends the game.
+
+The game-over dialog can respawn the character at the first discovered Holy
+Place, Graveyard, or Hospital in map order. Respawning restores the original
+kit and pools, clears breakdown Banes, and retains the explored world.
