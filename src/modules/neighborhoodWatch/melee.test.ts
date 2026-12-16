@@ -154,6 +154,16 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
       ...session.character.fields, dexterity: 3, skills: [{ id: 'dodge', rating: 3 }],
     } },
   };
+  const baseline = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
+  expect(baseline.events).toContainEqual(expect.objectContaining({
+    type: 'rollRequested', label: 'Roll for Initiative', diceExpression: '1d10',
+  }));
+  const baselineOpponent = submitRoll(baseline.state, [1], module);
+  const baselineAttack = submitRoll(baselineOpponent.state, [8], module);
+  expect(submitRoll(baselineAttack.state, [3], module).events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'melee:Dodge', label: 'Dodge (TN 6)',
+  }));
+
   const spawned = selectAction(withScarecrowEncounter({ ...discovered.state, moduleState: tuned }), 'melee:start', module);
   const first = submitRoll(spawned.state, [1], module);
   const incoming = submitRoll(first.state, [8], module);
@@ -178,7 +188,7 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   expect(fight(restored)?.incomingAttack).toEqual({ total: 10, dice: [5] });
   expect(module.gameLog?.(restored.state).filter(({ text }) => text === warning)).toHaveLength(1);
   expect(restored.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', actionId: 'melee:Dodge', label: 'Use Dodge (TN 11)',
+    type: 'actionOffered', actionId: 'melee:Dodge', label: 'Dodge (TN 11)',
   }));
   const miss = selectAction(restored.state, 'melee:Dodge', module);
   expect(fight(miss)?.phase).toBe('turn');

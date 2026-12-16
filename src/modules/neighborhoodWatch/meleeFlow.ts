@@ -94,13 +94,13 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     return defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover).map((defense) => {
       const label = defense === 'Cover' && cover
         ? 'Take Cover: ' + cover.name + ' (resistance ' + cover.resistance + ')'
-        : 'Use ' + defense;
+        : defense === 'Dodge' ? 'Dodge' : 'Use ' + defense;
       return offer(defense, label + ' (TN ' + hitTarget(fight.fighters.player, defense) + ')');
     });
   }
   const side = fight.phase === 'absorb' ? opponent(fight.acting) : fight.acting;
   const label = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Roll Block' : 'Roll Toughness'
-    : fight.phase === 'initiative' ? 'Roll Initiative'
+    : fight.phase === 'initiative' ? 'Roll for Initiative'
       : fight.phase === 'damage' ? 'Roll Damage' : 'Roll to Attack';
   return [{ type: 'requestRoll', actionId: 'melee:roll', diceExpression: '1d10', mode: 'required',
     ...(side === 'enemy' ? { owner: 'adversary' as const } : {}),
