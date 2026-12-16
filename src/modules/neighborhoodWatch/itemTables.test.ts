@@ -35,8 +35,8 @@ test.each(Object.keys(expected) as (keyof typeof itemTables)[])(
 
 test('saved IDs, data, and weapon tags resolve through the catalog', () => {
   const legacy: InventoryStack[] = JSON.parse('[{"itemId":"food","quantity":2},{"itemId":"water","quantity":1},' +
-    '{"itemId":"macaronico","quantity":1},{"itemId":"mobile-phone","quantity":1}]');
-  expect(legacy.map(({ itemId }) => findGear(itemId)?.name)).toEqual(['Food', 'Water', 'Macaronico', 'Cellphone']);
+    '{"itemId":"cheap-katana","quantity":1},{"itemId":"mobile-phone","quantity":1}]');
+  expect(legacy.map(({ itemId }) => findGear(itemId)?.name)).toEqual(['Food', 'Water', 'Cheap Katana', 'Cellphone']);
   for (const [id, item] of Object.entries(gearTable)) {
     expect(item).toMatchObject({ id, name: expect.any(String), description: expect.any(String) });
   }

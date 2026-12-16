@@ -5,7 +5,7 @@ import { submitRoll } from '../../engine/submitRoll';
 import { carryingCapacity } from './capacity';
 import { withCreationPoints, withScarecrowEncounter } from './creationTestFixtures';
 import { availableCover } from './cover';
-import { macaronico, rollBonus } from './melee';
+import { cheapKatana, rollBonus } from './melee';
 import { neighborhoodWatchModule as module } from './module';
 import type { NeighborhoodWatchState } from './state';
 import { equippedWeapon } from './weaponEquipment';
@@ -53,7 +53,7 @@ function shoot(turn: EngineResult): EngineResult {
 test('a pistol miss still uses exactly one round and reload does not charge again', () => {
   const turn = start();
   expect(state(turn).inventory).toContainEqual({ itemId: 'pistol-ammunition', quantity: 6 });
-  expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', label: 'Roll to Attack' }));
+  expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', label: 'Attack with Small Pistol' }));
   const committed = shoot(turn);
   const announcement = 'Barry fires Small Pistol at Possessed Scarecrow.';
   expect(committed.events.findIndex((event) => event.type === 'textOutput' && event.text === announcement))
@@ -143,7 +143,7 @@ test('an incoming pistol attack offers Dodge or reachable cover after the roll, 
   const shot = pending.scenes!.AA!;
   const rolled = submitRoll({ ...incoming.state, moduleState: { ...pending, scenes: {
     AA: { ...shot, melee: { ...shot.melee!, fighters: { ...shot.melee!.fighters,
-      player: { ...shot.melee!.fighters.player, weapon: macaronico },
+      player: { ...shot.melee!.fighters.player, weapon: cheapKatana },
     } } },
   } } }, [8], module);
   expect(rolled.state.pendingRoll).toBeNull();

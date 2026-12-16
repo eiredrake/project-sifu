@@ -65,7 +65,7 @@ const linked = [
   table('road-monster', [
     encounter('possessed-vehicle', 'An empty vehicle turns toward you on its own.', 'monster'),
     result('seasonal-killer', 'The Scarecrow waits beneath a streetlight, holding a sickle.',
-      { event: 'The Scarecrow raises its sickle.', statBlockId: 'scarecrow', gear: 'macaronico' }, 'monster'),
+      { event: 'The Scarecrow raises its sickle.', statBlockId: 'scarecrow', gear: 'cheap-katana' }, 'monster'),
     encounter('escaped-lunatic', 'A frantic figure in a torn hospital gown steps into the lane.', 'monster'),
     link('serial-killer'),
     encounter('road-gator', 'A road gator crawls out of a drainage ditch.', 'monster'),
@@ -97,7 +97,7 @@ const linked = [
     result('discarded-drink', 'A discarded drink bottle lies beside the curb.', { gear: 'water' }, 'loot'),
     ...([
       ['discarded-clothing', 'clothing'],
-      ['discarded-weapon', 'weapon'], ['discarded-book', 'book'], ['empty-adult-backpack', 'adult-backpack'],
+      ['discarded-weapon', 'cheap-katana'], ['discarded-book', 'book'], ['empty-adult-backpack', 'adult-backpack'],
       ['empty-briefcase', 'briefcase'], ['empty-child-backpack', 'child-backpack'],
     ] as const).map(([id, gear]) => result(id, 'An abandoned curbside pullout breaks up the road.', { gear }, 'loot')),
     result(brokenVehicle.id, 'The road widens at a turnout.', { vehicle: brokenVehicle.id }, 'loot'),

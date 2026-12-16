@@ -310,13 +310,19 @@ export function useModuleLibrary() {
   }
 
   /** Passes one view action to the module for the latest saved state. */
-  async function selectViewAction(game: SavedGame, actionId: string): Promise<boolean> {
+  async function selectViewAction(game: SavedGame, actionId: string,
+    onPrompt?: (form: import('../engine/moduleForm').ModuleForm) => void): Promise<boolean> {
     return run(async () => {
       const { gameModule } = await loadModule(game.moduleId);
       commit((current) => {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
         const { state, events } = selectAction(existing.snapshot.state, actionId, gameModule);
+        const prompt = events.find((event) => event.type === 'formRequested' && event.form.presentation === 'prompt');
+        if (prompt?.type === 'formRequested' && onPrompt) {
+          onPrompt(prompt.form);
+          return current;
+        }
         const replacesControls = events.some(({ type }) =>
           type === 'actionOffered' || type === 'rollRequested' || type === 'rollOffered' ||
           type === 'formRequested');
@@ -343,8 +349,10 @@ export function useModuleLibrary() {
       commit((current) => {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
-        const { state } = submitForm(existing.snapshot.state, formId, values, gameModule);
-        return replaceGame(current, { ...existing, snapshot: { ...existing.snapshot, state } });
+        const { state, events } = submitForm(existing.snapshot.state, formId, values, gameModule);
+        const replacesActions = events.some(({ type }) => type === 'actionOffered');
+        const previous = existing.snapshot.events.filter((event) => !replacesActions || event.type !== 'actionOffered');
+        return replaceGame(current, { ...existing, snapshot: { state, events: [...previous, ...events] } });
       });
     });
   }

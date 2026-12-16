@@ -1,5 +1,5 @@
 import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
-import { equippedWeapon, migrateEquippedWeapon, weaponEquipChoices, weaponEquipPrefix } from './weaponEquipment';
+import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
 import { changeInventory, inventoryDisplay, inventoryActionPrefix, requireSpace } from './capacity';
 export { itemTables, rollCatalogItem } from './itemTables';
@@ -801,6 +801,23 @@ const moduleDefinition = {
           : locationRequests(step.session, false)),
         ...(step.immunityMessage ? [{ type: 'showToast' as const,
           toast: { kind: 'error' as const, message: step.immunityMessage } }] : [])];
+    }
+    if (combatSession && request.type === 'actionSelected' && request.actionId.startsWith(weaponRenamePrefix)) {
+      return [{ type: 'requestForm', form: weaponRenamePrompt(combatSession, request.actionId) }];
+    }
+    if (combatSession && request.type === 'formSubmitted' && request.formId.startsWith(weaponRenamePrefix)) {
+      let updated = renameWeapon(combatSession, request.formId, request.values.name);
+      if (activeScene?.melee && inMelee(activeScene) && updated.equippedWeaponStack !== combatSession.equippedWeaponStack) {
+        const fight = activeScene.melee;
+        const scene = { ...activeScene, melee: { ...fight, fighters: { ...fight.fighters,
+          player: { ...fight.fighters.player, weapon: { ...fight.fighters.player.weapon,
+            name: equippedWeapon(updated).name } },
+        } } };
+        updated = { ...updated, scenes: { ...updated.scenes, [scene.locationId]: scene } };
+        return [{ type: 'replaceModuleState', moduleState: updated },
+          ...(!request.state.pendingRoll ? combatControls(updated, scene) : [])];
+      }
+      return [{ type: 'replaceModuleState', moduleState: updated }];
     }
     if (request.type === 'actionSelected' || request.type === 'performAction') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;

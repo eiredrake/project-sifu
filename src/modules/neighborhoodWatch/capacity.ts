@@ -1,4 +1,6 @@
 import { equipWeapon, migrateEquippedWeapon } from './weaponEquipment';
+export { stackReference } from './inventoryStack';
+import { stackName, stackReference } from './inventoryStack';
 import { equipmentSlot, findGear, type EquipmentSlot } from './gear';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 
@@ -31,10 +33,9 @@ export function inventoryDisplay(session: NeighborhoodWatchState) {
   const { used, total, excess } = carryingCapacity(session);
   const value = used + ' / ' + total + ' slots used' + (excess ? ' (' + excess + ' over capacity)' : '');
   const items = [
-    ...session.inventory.map(({ itemId, quantity }) => (findGear(itemId)?.name ?? itemId) + ' ×' + quantity),
+    ...session.inventory.map((stack) => stackName(stack) + ' ×' + stack.quantity),
     ...[session.equippedWeaponStack, ...Object.values(session.capacityGear ?? {})].flatMap((stack) =>
-      stack ? [stack] : []).map(({ itemId }) =>
-      (findGear(itemId)?.name ?? itemId) + ' (equipped)'),
+      stack ? [stack] : []).map((stack) => stackName(stack) + ' (equipped)'),
   ];
   return { value, items };
 }
@@ -51,7 +52,7 @@ export function changeInventory(session: NeighborhoodWatchState, actionId: strin
   session = migrateEquippedWeapon(session);
   const [verb, key, expected] = actionId.slice(inventoryActionPrefix.length).split(':');
   if (verb === 'weapon') {
-    const updated = equipWeapon(session, key);
+    const updated = equipWeapon(session, key, expected);
     requireSpace(updated);
     return updated;
   }
@@ -87,11 +88,6 @@ export function changeInventory(session: NeighborhoodWatchState, actionId: strin
   }
   requireSpace({ inventory, capacityGear });
   return { ...session, inventory, capacityGear };
-}
-
-/** Builds an action reference that detects changes to the displayed stack. */
-export function stackReference(stack: CarriedStack): string {
-  return encodeURIComponent(JSON.stringify([stack.itemId, stack.instanceId, stack.quantity]));
 }
 
 /** Validates equipped capacity stacks without rejecting legacy overloaded inventory. */

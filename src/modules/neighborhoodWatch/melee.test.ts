@@ -4,11 +4,11 @@ import { restoreSession, selectAction, startSession, submitForm } from '../../en
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule as module } from './module';
 import type { NeighborhoodWatchState } from './state';
-import { beginAttack, defineAdversary, fists, hitTarget, macaronico, rollFight, scarecrow, startFight, type Fighter } from './melee';
+import { beginAttack, defineAdversary, fists, hitTarget, cheapKatana, rollFight, scarecrow, startFight, type Fighter } from './melee';
 
 const barry: Fighter = {
   name: 'Barry', health: 10, strength: 3, dexterity: 3, reaction: 3, toughness: 2,
-  skills: { swords: 4 }, weapon: macaronico, roomToEvade: true,
+  skills: { swords: 4 }, weapon: cheapKatana, roomToEvade: true,
 };
 
 test('Barry parries 11, and an attack of 12 meets his Parry TN', () => {
@@ -80,10 +80,10 @@ test.each(['player', 'enemy'] as const)('only round one skips the surprised %s',
 test('piercing resistance subtracts four and fire vulnerability skips Toughness', () => {
   expect(scarecrow).toMatchObject({ health: 15, skills: { blades: 2 },
     weapon: { skill: 'blades', damage: 1 } });
-  const piercing = { ...barry, weapon: { ...macaronico, type: 'piercing' as const } };
+  const piercing = { ...barry, weapon: { ...cheapKatana, type: 'piercing' as const } };
   const hit = rollFight({ ...startFight(piercing, scarecrow), phase: 'damage' }, 2);
   expect(hit.fight.remaining).toBe(3);
-  const fire = { ...barry, weapon: { ...macaronico, type: 'fire' as const } };
+  const fire = { ...barry, weapon: { ...cheapKatana, type: 'fire' as const } };
   const burned = rollFight({ ...startFight(fire, scarecrow), phase: 'damage' }, 2);
   expect(burned.fight.fighters.enemy.health).toBe(8);
   expect(burned.fight.phase).not.toBe('absorb');

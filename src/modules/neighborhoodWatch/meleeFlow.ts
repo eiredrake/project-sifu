@@ -18,7 +18,8 @@ function syncPlayerWeapon(session: NeighborhoodWatchState, fight: Fight): Fight 
   if (fight.phase !== 'turn' || fight.acting !== 'player') return fight;
   const weapon = equippedWeapon(session);
   const player = fight.fighters.player;
-  if (player.weapon.name === weapon.name && player.weapon.ammunitionId === weapon.ammunitionId &&
+  if (player.weapon.catalogId === weapon.catalogId && player.weapon.name === weapon.name &&
+      player.weapon.ammunitionId === weapon.ammunitionId &&
       player.weapon.ranged === weapon.ranged) return fight;
   return { ...fight, fighters: { ...fight.fighters, player: { ...player, weapon } } };
 }
@@ -29,6 +30,11 @@ export function migrateSavedMelee(session: NeighborhoodWatchState): Neighborhood
   for (const scene of Object.values(session.scenes ?? {})) {
     if (!scene?.melee) continue;
     let melee = syncPlayerWeapon(session, migrateFight(scene.melee));
+    const player = melee.fighters.player;
+    if (inMelee(scene) && player.weapon.name === 'Macaronico' && session.equippedWeaponStack?.itemId === 'cheap-katana') {
+      melee = { ...melee, fighters: { ...melee.fighters,
+        player: { ...player, weapon: equippedWeapon(session) } } };
+    }
     const enemy = melee.fighters.enemy;
     if (scene.encounter?.statBlockId === scarecrow.id && enemy.immunity?.includes('blunt')) {
       melee = { ...melee, fighters: { ...melee.fighters,
@@ -76,8 +82,9 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     const weapon = fight.fighters.player.weapon;
     const issue = firingIssue(session, weapon);
     return [{ type: 'offerAction', actionId: 'melee:attack', startsRoll: !issue,
-      label: !issue ? 'Roll to Attack'
-        : weapon.ammunitionId ? 'Pistol — Out of Ammo' : 'Firing Unavailable' }];
+      label: !issue ? weapon.catalogId ? 'Attack with ' + weapon.name : 'Roll to Attack'
+        : weapon.ammunitionId ? (session.equippedWeaponStack?.customName ?? 'Pistol') + ' — Out of Ammo'
+          : 'Firing Unavailable' }];
   }
   if (fight.phase === 'defend') {
     const cover = availableCover(scene.cover, 'player');

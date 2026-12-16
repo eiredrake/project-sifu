@@ -1,7 +1,8 @@
 import { isCoverList } from './cover';
-import { equippedWeapon, firingIssue, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices } from './weaponEquipment';
+import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices, weaponRenamePrefix } from './weaponEquipment';
 import { canUsePower } from './poolOutcomes';
 import { isStarterKitSelection } from './starterKits';
+import { isWeaponName, stackName } from './inventoryStack';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
 import { poolMaximum } from './creationOptions';
@@ -175,7 +176,9 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.capacityGear !== undefined && !isCapacityGear(session.capacityGear)) ||
       !Array.isArray(session.inventory) || !session.inventory.every((item: unknown) =>
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
-        typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0) ||
+        typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0 &&
+        (item.instanceId === undefined || typeof item.instanceId === 'string') &&
+        (item.customName === undefined || (isCarriedWeapon(item.itemId) && isWeaponName(item.customName)))) ||
       (session.scenes !== undefined && (!isRecord(session.scenes) ||
         Object.values(session.scenes).some((scene) => isRecord(scene) && scene.cover !== undefined &&
           !isCoverList(scene.cover)))) ||
@@ -289,6 +292,9 @@ export const gameViews: GameViews = {
           id: actionId, label: 'Equip ' + label,
         })),
         ...(session.equippedWeaponStack ? [{
+          id: weaponRenamePrefix + 'equipped:' + stackReference(session.equippedWeaponStack),
+          label: 'Rename ' + equippedWeapon(session).name + ' (equipped)',
+        }, {
           id: inventoryActionPrefix + 'discard-weapon:' + stackReference(session.equippedWeaponStack),
           label: 'Discard ' + equippedWeapon(session).name + ' ×1',
           confirmation: 'Discard the equipped weapon?',
@@ -298,10 +304,11 @@ export const gameViews: GameViews = {
           label: 'Unequip ' + (findGear(stack.itemId)?.name ?? stack.itemId),
         })),
         ...session.inventory.flatMap((stack, index) => {
-          const gear = findGear(stack.itemId);
-          const name = gear?.name ?? stack.itemId;
+          const name = stackName(stack);
           const ref = index + ':' + stackReference(stack);
           return [
+            ...(isCarriedWeapon(stack.itemId) ? [{ id: weaponRenamePrefix + ref,
+              label: 'Rename ' + name }] : []),
             ...(equipmentSlot(stack.itemId) ? [{ id: inventoryActionPrefix + 'equip:' + ref, label: 'Equip ' + name }] : []),
             { id: inventoryActionPrefix + 'discard:' + ref, label: 'Discard ' + name + ' ×' + stack.quantity,
               confirmation: 'Discard this stack of ' + name + '?' },

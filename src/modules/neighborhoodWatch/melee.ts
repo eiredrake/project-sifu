@@ -12,6 +12,7 @@ export type Side = 'player' | 'enemy';
 export type Phase = 'initiative' | 'turn' | 'defend' | 'attack' | 'damage' | 'absorb' | 'finished';
 
 export type Weapon = {
+  readonly catalogId?: string;
   readonly name: string;
   readonly skill: string;
   readonly damage: number;
@@ -72,7 +73,7 @@ export type Fight = {
 
 export const fists: Weapon = { name: 'fists', skill: brawlingSkill, damage: 0,
   type: 'blunt', canBeParried: true, unarmed: true };
-export const macaronico: Weapon = { name: 'Macaronico', skill: 'swords', damage: 2, type: 'slashing',
+export const cheapKatana: Weapon = { name: 'Cheap Katana', skill: 'swords', damage: 2, type: 'slashing',
   parry: true, block: true, canBeParried: true };
 export const kitchenKnife: Weapon = { name: 'kitchen knife', skill: 'knives', damage: 1, type: 'piercing',
   parry: true, canBeParried: true };

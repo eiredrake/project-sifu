@@ -69,7 +69,7 @@ test('a carried weapon can be equipped for free in combat and persists into the 
   expect(equipped.events.filter((event) => event.type === 'actionOffered' &&
     event.actionId === 'melee:attack')).toHaveLength(1);
   expect(equipped.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', label: 'Roll to Attack',
+    type: 'actionOffered', label: 'Attack with Baseball Bat',
   }));
   const attack = selectAction(equipped.state, 'melee:attack', module);
   expect(stateOf(attack).scenes?.AA?.melee?.fighters.player.weapon.damage).toBe(2);
@@ -91,7 +91,7 @@ test('older characters can equip carried weapons and fall back when the last cop
     inventory: [{ itemId: 'macaronico', quantity: 1 }],
   } };
   const equipped = selectAction(legacy, 'inventory:weapon:macaronico', module);
-  expect(stateOf(equipped).equippedWeaponId).toBe('macaronico');
+  expect(stateOf(equipped).equippedWeaponId).toBe('cheap-katana');
   const view = module.gameViews?.character(equipped.state);
   const action = view?.actions?.find(({ label }) => label === 'Discard Macaronico ×1');
   if (!action) throw new Error('Missing inventory action.');

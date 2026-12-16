@@ -19,7 +19,7 @@ export function TextPrompt({ form, disabled, onCancel, onSave, error }: {
       event.stopPropagation();
       onCancel();
     }}
-    onCancel={(event) => { event.preventDefault(); onCancel(); }}>
+    onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
     <form className="theme-settings" onSubmit={(event) => {
       event.preventDefault();
       if (!disabled) onSave(new FormData(event.currentTarget));
@@ -27,7 +27,7 @@ export function TextPrompt({ form, disabled, onCancel, onSave, error }: {
       <legend>{form.title}</legend>
       {form.fields.map((field) => field.kind === 'text' &&
         <label key={field.id}>{field.label}<input name={field.id} defaultValue={field.value}
-          required autoFocus={form.fields[0] === field} /></label>)}
+          required={!field.optional} autoFocus={form.fields[0] === field} /></label>)}
       {error && <p role="alert">{error}</p>}
       <div className="module-form-actions">
         <button type="button" onClick={onCancel}>Cancel</button>

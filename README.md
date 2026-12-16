@@ -315,3 +315,10 @@ attacks with their authored damage types. Martial Artist costs 3 points and
 adds eligible damage and unarmed defenses. Master Martial Artist costs 5
 points and adds Avoid, fixed Parry, and Block bonuses. Its immunity exception
 uses Resistance 5 for qualifying hits.
+
+## Neighborhood Watch weapon names
+
+Rename an individual weapon from Inventory and leave the custom name blank
+to restore the catalog name. Macaronico is a player-given name for a Cheap
+Katana. Older owned copies retain that name and their equipped status, while
+unclaimed copies become unnamed Cheap Katanas.

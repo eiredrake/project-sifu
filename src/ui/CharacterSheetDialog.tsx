@@ -3,6 +3,7 @@ import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
 import type { GameViews } from '../engine/gameViews';
 import type { ModuleForm } from '../engine/moduleForm';
 import { CharacterGallery } from './CharacterGallery';
+import { TextPrompt } from './TextPrompt';
 import { ModuleFormView } from './ModuleFormView';
 import { download } from './download';
 import type { SavedGame } from './gameSaves';
@@ -20,6 +21,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
 }): ReactElement {
   const [views, setViews] = useState<GameViews>();
   const [error, setError] = useState('');
+  const [prompt, setPrompt] = useState<ModuleForm>();
   const activeViews = library.opened?.gameId === game.id ? library.opened.gameModule.gameViews : undefined;
   const moduleViews = activeViews ?? views;
   const disabled = isRolling || library.isBusy;
@@ -57,7 +59,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
   const actions = character?.actions?.length ? <div className="module-list">
     {character.actions.map(({ id, label, confirmation }) => (
       <button type="button" disabled={disabled} key={id} onClick={() => {
-        if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id);
+        if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id, setPrompt);
       }}>{label}</button>
     ))}
   </div> : undefined;
@@ -106,5 +108,12 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
         </label>}
       </>}
     </div>
+    {prompt && <TextPrompt form={prompt} disabled={disabled} error={library.notice}
+      onCancel={() => setPrompt(undefined)} onSave={(data) => {
+        const values = Object.fromEntries([...data].map(([key, value]) => [key, String(value)]));
+        void library.submitViewPrompt(game, prompt.id, values).then((saved) => {
+          if (saved) setPrompt(undefined);
+        });
+      }} />}
   </ImageDialog>;
 }

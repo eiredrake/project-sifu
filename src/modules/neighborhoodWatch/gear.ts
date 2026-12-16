@@ -56,7 +56,7 @@ function weapon(id: string, name: string, description: string, baseDamage: numbe
   const weaponTags: Tag[] = [tags.weapon, `neighborhood-watch:${mode}`,
     ...labels.map((label): Tag => `neighborhood-watch:${label}`)];
   const size = ['bow', 'compound-bow', 'crossbow', 'shotgun', 'carbine', 'rifle', 'assault-rifle'].includes(id)
-    ? 'large' : id === 'macaronico' ? 'medium' : labels.includes('large') ? 'large'
+    ? 'large' : labels.includes('large') ? 'large'
       : labels.includes('medium') ? 'medium' : 'small';
   return item(id, name, 'weapon', description, { baseDamage, damageType, tags: weaponTags, notes, size });
 }
@@ -151,7 +151,7 @@ export const gearTable = {
   'bo-staff': weapon('bo-staff', 'Bo Staff', 'A long wooden staff.', 2, 'melee', ['blunt', 'large', 'sturdy', 'wood'], 'blunt'),
   'metal-pipe': weapon('metal-pipe', 'Metal Pipe', 'A sturdy length of metal pipe.', 2, 'melee', ['blunt', 'medium', 'sturdy'], 'blunt'),
   'screwdriver': weapon('screwdriver', 'Screwdriver', 'A screwdriver with a narrow tip.', 0, 'melee', ['stab', 'small', 'tool'], 'piercing'),
-  'macaronico': weapon('macaronico', 'Macaronico', 'A sword suitable for parrying and blocking.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'large', 'bladed'], 'slashing'),
+  'cheap-katana': weapon('cheap-katana', 'Cheap Katana', 'An inexpensive katana suitable for parrying and blocking.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'medium', 'bladed'], 'slashing'),
   'sickle': weapon('sickle', 'Sickle', 'A curved blade used by the Possessed Scarecrow.', 1, 'melee', ['blade', 'sharp', 'slash', 'tool', 'bladed'], 'slashing'),
   'bow': weapon('bow', 'Bow', 'A bow drawn by hand.', 1, 'ranged', ['manual', 'short-range']),
   'crossbow': weapon('crossbow', 'Crossbow', 'A stock-mounted bow that fires bolts.', 2, 'ranged', ['manual', 'long-range']),
