@@ -1,5 +1,6 @@
 import type { Tag } from '../../engine/tags';
 import type { AdversaryStatBlock, Weapon } from './melee';
+import { percentileValues } from './percentileTables';
 import { brawlingSkill } from './skillIds';
 
 type Loot = NonNullable<AdversaryStatBlock['drops']>;
@@ -123,10 +124,34 @@ const fieldAnimals = {
 export const animalTableIds = ['dog', 'cat', 'rat', 'raven', 'snake',
   'farm-animal', 'deer', 'bear', 'wolf', 'monkey'] as const;
 
-/** Rolls once for profiles with authored variants and returns the face to persist. */
+// Results use the existing saved variant codes so older scenes keep the same interpretation.
+const snakeVariants = percentileValues('snake-variant', [[40, 'venomous', 1], [60, 'nonvenomous', 5]]);
+const deerVariants = percentileValues('deer-variant', [[50, 'doe', 1], [50, 'buck', 6]]);
+const farmVariants = percentileValues('farm-variant', [
+  [20, 'donkey', 1], [20, 'cow', 3], [20, 'horse', 5], [20, 'goat', 7], [20, 'bull', 9],
+]);
+const petVariants = percentileValues('pet-variant', [[50, 'dog', 1], [50, 'cat', 6]]);
+const militaryVariants = percentileValues('military-role', militaryRoles.map(([id], index) =>
+  [10, id, index + 1]));
+export const militaryLoadoutTable = percentileValues('military-loadout', [
+  [30, 'pistol', 1], [30, 'carbine', 4], [40, 'long-gun', 7],
+]);
+export const groundedVariantTables = [
+  snakeVariants, deerVariants, farmVariants, petVariants, militaryVariants, militaryLoadoutTable,
+].map(({ table }) => table);
+
+/** Selects the encounter's variant once, returning its stable saved code. */
 export function rollGroundedVariant(id: string, random: () => number): number | undefined {
-  if (['snake', 'deer', 'farm-animal', 'stray-pets', 'feral-pets', 'military-checkpoint', 'militia-patrol'].includes(id) ||
-      militaryRoles.some(([role]) => role === id)) return 1 + Math.floor(random() * 10);
+  switch (id) {
+    case 'snake': return snakeVariants.roll(random);
+    case 'deer': return deerVariants.roll(random);
+    case 'farm-animal': return farmVariants.roll(random);
+    case 'stray-pets':
+    case 'feral-pets': return petVariants.roll(random);
+    case 'military-checkpoint':
+    case 'militia-patrol': return militaryVariants.roll(random);
+    default: return militaryRoles.some(([role]) => role === id) ? militaryLoadoutTable.roll(random) : undefined;
+  }
 }
 
 /** Resolves a grounded role or animal using only its persisted variant. */

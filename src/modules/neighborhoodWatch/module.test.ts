@@ -133,7 +133,10 @@ test('Road discovery creates a persisted scene, search reveals loot, and dodge r
 });
 
 test('linked discovery tables cover every type and yield distinct Road outcomes', () => {
-  const variants = [0, 0.35, 0.65, 0.95].map((roll) => generateScene('AA', 'Road', () => roll));
+  const variants = [0, 0.35, 0.65, 0.95].map((roll) => {
+    const draws = [roll, 0.35];
+    return generateScene('AA', 'Road', () => draws.shift() ?? 0);
+  });
   expect(new Set(variants.map(({ discoveryId }) => discoveryId)).size).toBe(4);
   expect(variants[2].encounter?.kind).toBe('monster');
   for (const [face, , type] of locationRanges) {

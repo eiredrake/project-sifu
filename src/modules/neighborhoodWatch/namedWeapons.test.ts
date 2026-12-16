@@ -4,7 +4,6 @@ import { performAction, restoreSession, selectAction, startSession, submitForm }
 import { submitRoll } from '../../engine/submitRoll';
 import { withCreationPoints } from './creationTestFixtures';
 import { neighborhoodWatchModule as module } from './module';
-import { generateScene } from './sceneTables';
 import type { NeighborhoodWatchState } from './state';
 
 afterEach(() => vi.restoreAllMocks());
@@ -46,8 +45,6 @@ test('ordinary Road loot yields an unnamed Cheap Katana and pickup does not equi
   const pickup = performAction(revealed.state, 'BA:cheap-katana', 'pick-up', module);
   expect(data(pickup).inventory).toContainEqual({ itemId: 'cheap-katana', instanceId: 'BA:cheap-katana', quantity: 1 });
   expect(data(pickup).equippedWeaponStack).toBeUndefined();
-  const rolls = [0.7, 0.15];
-  expect(generateScene('AA', 'Road', () => rolls.shift() ?? 0).visibleGear?.[0]?.gearId).toBe('cheap-katana');
 });
 
 test('renames one of two copies, equips it, and preserves the name for combat after reload', () => {

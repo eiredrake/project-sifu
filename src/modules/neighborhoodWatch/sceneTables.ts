@@ -1,4 +1,5 @@
-import { animalTableIds, rollGroundedVariant } from './groundedAdversaries';
+import { animalTableIds, rollGroundedVariant, militaryLoadoutTable } from './groundedAdversaries';
+import { percentileDice, percentileTable, rollPercentile } from './percentileTables';
 import { createSceneCover } from './cover';
 import { resolveRollTable, type RollTable, type RollTableOutcome } from '../../engine/linkedRollTables';
 import type { GearInstance } from './gear';
@@ -27,20 +28,18 @@ function link(tableId: string): RollTableOutcome {
   return { type: 'link', link: { type: 'table', tableId } };
 }
 
-/** Assigns one die face to each authored outcome. */
-function table(id: string, entries: readonly RollTableOutcome[]): RollTable {
-  return { id, diceExpression: `1d${entries.length}`, rows: entries.map((outcome, index) => ({
-    id: outcome.type === 'result' ? outcome.result.id : outcome.link.tableId,
-    min: index + 1, max: index + 1, outcome,
-  })) };
+/** Gives each listed regional outcome equal weight for the authored one- and ten-row tables. */
+function table(id: string, entries: readonly RollTableOutcome[],
+  weights = entries.map(() => 100 / entries.length)): RollTable {
+  return percentileTable(id, entries.map((outcome, index) => [weights[index], outcome]));
 }
 
 const contents = [
-  { id: 'nothing', min: 1, max: 1 },
-  { id: 'events', min: 2, max: 3 },
-  { id: 'npcs', min: 4, max: 6 },
-  { id: 'adversaries', min: 7, max: 9 },
-  { id: 'loot', min: 10, max: 10 },
+  { id: 'nothing', min: 1, max: 10 },
+  { id: 'events', min: 11, max: 30 },
+  { id: 'npcs', min: 31, max: 60 },
+  { id: 'adversaries', min: 61, max: 90 },
+  { id: 'loot', min: 91, max: 100 },
 ] as const;
 
 /** Authors an encounter opening without starting combat. */
@@ -67,14 +66,13 @@ const linked = [
     encounter('gunfight', 'A gunfight breaks out between two groups at the far crossing.', 'npc'),
   ]),
   table('road-monster', [
-    encounter('possessed-vehicle', 'An empty vehicle turns toward you on its own.', 'monster'),
-    result('seasonal-killer', 'The Scarecrow waits beneath a streetlight, holding a sickle.',
-      { event: 'The Scarecrow raises its sickle.', statBlockId: 'scarecrow', gear: 'cheap-katana' }, 'monster'),
+    result('quiet-road-vehicle', 'An empty vehicle sits beside the road.'),
+    result('quiet-road-streetlight', 'The streetlight illuminates a quiet stretch of road.'),
     encounter('escaped-lunatic', 'A frantic figure in a torn hospital gown steps into the lane.', 'monster'),
     link('serial-killer'),
     encounter('road-gator', 'A road gator crawls out of a drainage ditch.', 'monster'),
-    link('eldritch-horror'),
-    encounter('vengeful-spirit', 'A vengeful spirit takes shape in the crosswalk.', 'monster'),
+    result('quiet-road-drain', 'A breeze whistles across the road.'),
+    result('quiet-road-crosswalk', 'The crosswalk is empty.'),
     encounter('feral-pets', 'Feral pets circle an abandoned car, growling.', 'monster'),
     encounter('evil-clowns', 'Clowns with painted grins emerge from an alley.', 'monster'),
     encounter('giant-spiders', 'Giant spiders descend from webs strung across the road.', 'monster'),
@@ -83,18 +81,6 @@ const linked = [
     result('mile-marker-killer', 'A figure in a blank mask stands beside the mile marker.',
       { event: 'The masked figure slips away between the parked cars.',
         statBlockId: 'mile-marker-killer' }, 'monster'),
-  ]),
-  table('eldritch-horror', [
-    encounter('ghoul', 'A Ghoul claws its way out from underneath a van.', 'monster'),
-    encounter('mi-go', 'A Mi’go drops from the telephone wires on buzzing wings.', 'monster'),
-    encounter('great-unclean-one', 'A Great Unclean One squeezes between two wrecks.', 'monster'),
-    encounter('star-spawn', 'A Star Spawn unfolds above the intersection.', 'monster'),
-    encounter('formless-beast', 'A Formless Beast seeps out of a storm drain.', 'monster'),
-    encounter('corner-hound', 'A Corner Hound crouches where two walls meet.', 'monster'),
-    encounter('hunter-in-the-dark', 'A Hunter in the Dark stirs beneath a dead streetlight.', 'monster'),
-    encounter('tentacled-horror', 'A Tentacled Horror hauls itself over a barrier.', 'monster'),
-    encounter('shoggoth', 'A Shoggoth fills the roadway as it rolls into view.', 'monster'),
-    encounter('the-hungerer', 'The Hungerer waits beside the curb, watching you.', 'monster'),
   ]),
   table('road-loot', [
     result('dropped-food', 'Someone dropped a wrapped snack beside the curb.', { gear: 'food' }, 'loot'),
@@ -109,7 +95,21 @@ const linked = [
   ]),
 ] as const;
 
-const locations: Record<LocationType, { base: string;
+/** Authored Eldritch content is retained for a later pass and has no active links. */
+export const inactiveEldritchTable = table('eldritch-horror', [
+    encounter('ghoul', 'A Ghoul claws its way out from underneath a van.', 'monster'),
+    encounter('mi-go', 'A Mi’go drops from the telephone wires on buzzing wings.', 'monster'),
+    encounter('great-unclean-one', 'A Great Unclean One squeezes between two wrecks.', 'monster'),
+    encounter('star-spawn', 'A Star Spawn unfolds above the intersection.', 'monster'),
+    encounter('formless-beast', 'A Formless Beast seeps out of a storm drain.', 'monster'),
+    encounter('corner-hound', 'A Corner Hound crouches where two walls meet.', 'monster'),
+    encounter('hunter-in-the-dark', 'A Hunter in the Dark stirs beneath a dead streetlight.', 'monster'),
+    encounter('tentacled-horror', 'A Tentacled Horror hauls itself over a barrier.', 'monster'),
+    encounter('shoggoth', 'A Shoggoth fills the roadway as it rolls into view.', 'monster'),
+    encounter('the-hungerer', 'The Hungerer waits beside the curb, watching you.', 'monster'),
+  ]);
+
+export const locations: Record<LocationType, { base: string;
   destinations: Partial<Record<'events' | 'npcs' | 'adversaries' | 'loot', string>> }> = {
   Road: { base: 'Faded lane markings run past a leaning bus stop.',
     destinations: { events: 'road-event', npcs: 'road-npc', adversaries: 'road-monster', loot: 'road-loot' } },
@@ -128,7 +128,7 @@ const locations: Record<LocationType, { base: string;
     destinations: {} },
 };
 
-const regionalTables = [
+export const regionalTables = [
   ...linked, alleyEvents,
   table('alley-loot', [result('alley-loot', 'An overturned delivery crate rests near the drain.',
     { gear: 'work-gloves' }, 'loot')]),
@@ -145,9 +145,9 @@ const regionalTables = [
 const regionalIds = new Set(regionalTables.map(({ id }) => id));
 
 /** Routes the shared Contents ranges to the location's existing destination tables. */
-function contentsTable(type: LocationType): RollTable {
+export function contentsTable(type: LocationType): RollTable {
   const { base, destinations } = locations[type];
-  return { id: 'contents', diceExpression: '1d10', rows: contents.map((row) => {
+  return { id: 'contents', diceExpression: percentileDice, rows: contents.map((row) => {
     const destination = row.id === 'nothing' ? undefined : destinations[row.id];
     return { ...row, outcome: destination && regionalIds.has(destination) ? link(destination)
       : result(row.id === 'nothing' ? 'nothing' : `missing-${row.id}`, base) };
@@ -159,8 +159,7 @@ const indoorTypes: readonly LocationType[] = ['House', 'Store', 'Garage', 'Holy 
 export function generateScene(
   id: LocationId, type: LocationType, random = Math.random,
 ): NeighborhoodWatchScene {
-  const found = resolveRollTable([contentsTable(type), ...regionalTables], 'contents', (expression) =>
-    1 + Math.floor(random() * Number(expression.slice(2))));
+  const found = resolveRollTable([contentsTable(type), ...regionalTables], 'contents', () => rollPercentile(random));
   const alleyEvent = found.kind === 'alley-event' ? found.id as AlleyEventId : undefined;
   const roadEvent = found.kind === 'road-event' ? found.id as RoadEvent['id'] : undefined;
   const content: SceneContent = alleyEvent || roadEvent
@@ -169,7 +168,7 @@ export function generateScene(
   const statBlockId = content.statBlockId;
   const variant = statBlockId ? rollGroundedVariant(statBlockId, random) : undefined;
   const loadout = statBlockId === 'military-checkpoint' || statBlockId === 'militia-patrol'
-    ? 1 + Math.floor(random() * 10) : undefined;
+    ? militaryLoadoutTable.roll(random) : undefined;
   const cover = createSceneCover(type);
   return {
     locationId: id, locationType: type, discoveryId: found.id, description: content.description,

@@ -1,11 +1,12 @@
 import { resolveRollTable, type RollTable } from '../../engine/linkedRollTables';
+import { percentileDice } from './percentileTables';
 import { findGear, gearTable, type GearId } from './gear';
 
 type Row = readonly [min: number, max: number, id: GearId | null];
 
 /** Defines a weighted ordinary dice table with one concrete item or no-item result per row. */
-function itemTable(id: string, rows: readonly Row[], sides = 10): RollTable {
-  return { id, diceExpression: `1d${sides}`, rows: rows.map(([min, max, gearId]) => ({
+function itemTable(id: string, rows: readonly Row[]): RollTable {
+  return { id, diceExpression: percentileDice, rows: rows.map(([min, max, gearId]) => ({
     id: gearId ?? 'no-armor', min, max,
     outcome: { type: 'result', result: {
       id: gearId ?? 'no-armor', label: gearId ? gearTable[gearId].name : 'No Armor',
@@ -14,32 +15,32 @@ function itemTable(id: string, rows: readonly Row[], sides = 10): RollTable {
   })) };
 }
 
-/** Provides one row per face for tables with no repeated outcomes. */
-function singleFaces(ids: readonly GearId[]): Row[] {
-  return ids.map((id, index) => [index + 1, index + 1, id]);
+/** Provides ten equal percentile bands for catalogs that have ten outcomes. */
+function tenPercentBands(ids: readonly GearId[]): Row[] {
+  return ids.map((id, index) => [index * 10 + 1, (index + 1) * 10, id]);
 }
 
 export const equipmentRollId = 'discover-equipment';
 
 export const itemTables = {
-  consumables: itemTable('consumables', singleFaces(['food', 'water', 'ammunition', 'first-aid-supplies',
+  consumables: itemTable('consumables', tenPercentBands(['food', 'water', 'ammunition', 'first-aid-supplies',
     'medicine', 'antitoxin', 'fuel', 'batteries', 'repair-supplies', 'hygiene-supplies'])),
   equipment: itemTable('equipment', [
     [1, 7, 'lockpicks'], [8, 14, 'two-way-radio'], [15, 23, 'mobile-phone'], [24, 37, 'flashlight'],
     [38, 44, 'binoculars'], [45, 54, 'street-map'], [55, 66, 'rope'], [67, 70, 'gas-mask'],
     [71, 79, 'bedroll'], [80, 89, 'first-aid-kit'], [90, 93, 'shooters-earmuffs'],
     [94, 97, 'duty-belt'], [98, 100, 'handcuffs'],
-  ], 100),
-  armor: itemTable('armor', [[1, 1, null], [2, 3, 'civilian-vest'], [4, 4, 'civilian-helmet'],
-    [5, 6, 'knee-pads'], [7, 7, 'elbow-pads'], [8, 8, 'leather-jacket'],
-    [9, 9, 'military-vest'], [10, 10, 'military-helmet']]),
-  clothing: itemTable('clothing', [[1, 1, 'top'], [2, 3, 'pants'], [4, 4, 'footwear'],
-    [5, 6, 'jacket'], [7, 7, 'raincoat'], [8, 8, 'heavy-jacket'], [9, 9, 'warm-hat'], [10, 10, 'gloves']]),
-  tools: itemTable('tools', [[1, 2, 'homeowners-tools'], [3, 4, 'woodworkers-tools'],
-    [5, 6, 'electrical-tools'], [7, 8, 'electronics-tools'], [9, 9, 'vehicle-tools'], [10, 10, 'medical-tools']]),
-  vehicles: itemTable('vehicles', [[1, 2, 'motorcycle'], [3, 4, 'bicycle'], [5, 6, 'consumer-car'],
-    [7, 7, 'light-military-vehicle'], [8, 8, 'heavy-military-vehicle'], [9, 9, 'armored-car'],
-    [10, 10, 'construction-vehicle']]),
+  ]),
+  armor: itemTable('armor', [[1, 10, null], [11, 30, 'civilian-vest'], [31, 40, 'civilian-helmet'],
+    [41, 60, 'knee-pads'], [61, 70, 'elbow-pads'], [71, 80, 'leather-jacket'],
+    [81, 90, 'military-vest'], [91, 100, 'military-helmet']]),
+  clothing: itemTable('clothing', [[1, 10, 'top'], [11, 30, 'pants'], [31, 40, 'footwear'],
+    [41, 60, 'jacket'], [61, 70, 'raincoat'], [71, 80, 'heavy-jacket'], [81, 90, 'warm-hat'], [91, 100, 'gloves']]),
+  tools: itemTable('tools', [[1, 20, 'homeowners-tools'], [21, 40, 'woodworkers-tools'],
+    [41, 60, 'electrical-tools'], [61, 80, 'electronics-tools'], [81, 90, 'vehicle-tools'], [91, 100, 'medical-tools']]),
+  vehicles: itemTable('vehicles', [[1, 20, 'motorcycle'], [21, 40, 'bicycle'], [41, 60, 'consumer-car'],
+    [61, 70, 'light-military-vehicle'], [71, 80, 'heavy-military-vehicle'], [81, 90, 'armored-car'],
+    [91, 100, 'construction-vehicle']]),
 } as const;
 
 /** Resolves a catalog table using the shared resolver. No Armor returns no item. */

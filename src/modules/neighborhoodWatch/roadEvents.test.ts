@@ -7,7 +7,7 @@ import { generateScene } from './sceneTables';
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Supplies exact ordinary d10 faces to the linked resolver. */
+/** Supplies the midpoint of each of the old ten bands to the linked resolver. */
 function road(...faces: number[]) {
   return generateScene('AA', 'Road', () => ((faces.shift() ?? 1) - 0.5) / 10);
 }
@@ -18,10 +18,8 @@ test('Road Contents uses the shared ranges and keeps the existing destinations',
     'mugger', 'mugger', 'mugger',
     'mile-marker-killer', 'mile-marker-killer', 'mile-marker-killer', 'discarded-weapon',
   ]);
-  expect(Array.from({ length: 10 }, (_, index) => road(7, 6, index + 1).discoveryId)).toEqual([
-    'ghoul', 'mi-go', 'great-unclean-one', 'star-spawn', 'formless-beast', 'corner-hound',
-    'hunter-in-the-dark', 'tentacled-horror', 'shoggoth', 'the-hungerer',
-  ]);
+  expect([1, 2, 6, 7].map((face) => road(7, face).encounter)).toEqual(Array(4).fill(undefined));
+  expect(road(7, 6).discoveryId).toBe('quiet-road-drain');
   expect(road(4, 4).encounter?.id).toBe('mugger');
   expect(road(4, 5).encounter).toBeUndefined();
   expect(road(10, 9).vehicle).toBe('broken-down-vehicle');

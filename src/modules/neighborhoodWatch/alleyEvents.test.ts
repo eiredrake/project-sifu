@@ -7,7 +7,7 @@ import { generateScene } from './sceneTables';
 
 afterEach(() => vi.restoreAllMocks());
 
-test('each ordinary d10 face reaches its authored Alley event through Alley Discovery', () => {
+test('each percentile band reaches its authored Alley event through Alley Discovery', () => {
   const ids = ['falling-fire-escape', 'flooded-drain', 'fresh-trail', 'gate-slams-shut', 'no-event',
     'dumpster-fire', 'giveaway-noise', 'wrong-shadow', 'motion-light', 'something-in-the-drain'];
   expect(ids.map((_, index) => {

@@ -1,3 +1,4 @@
+import { percentileValues } from './percentileTables';
 import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
@@ -710,11 +711,13 @@ function locationHeading(session: NeighborhoodWatchState, id: LocationId): Modul
     actionableItems: [locationEdit(id)] };
 }
 
+export const obstructionTable = percentileValues('exit-obstruction', [[10, 'obstructed', true], [90, 'open', false]]);
+
 /** Generates a sparse door obstruction only when the full map remains connected. */
 function generateObstruction(session: NeighborhoodWatchState, key: string): TravelObstruction | undefined {
   const existingCount = Object.values(session.exits ?? {}).filter((exit) => exit && !exit.cleared).length;
   const limit = Math.floor(locationIds.length / 10);
-  if (existingCount >= limit || Math.random() >= 0.1) return undefined;
+  if (existingCount >= limit || !obstructionTable.roll(Math.random)) return undefined;
   const candidates: TravelObstruction[] = [
     { kind: 'locked-door', reason: 'Locked door', requiredTool: 'key', cleared: false },
     { kind: 'roadblock', reason: 'Blocked by a crash', requiredTool: 'extinguisher', cleared: false },

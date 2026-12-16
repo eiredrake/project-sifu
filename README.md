@@ -154,7 +154,7 @@ be dismissed by tapping anywhere over the game.
 
 ## Neighborhood Watch item catalog
 
-Neighborhood Watch defines ordinary d10 tables for consumables, equipment,
+Neighborhood Watch defines weighted d100 tables for consumables, equipment,
 armor, clothing, tools, and vehicles. Weapon stats and tags are also available
 as catalog data. The catalog tables are available for future loot and starting
 kit rules. Choose one Starting Gear kit during character creation. Scavenger is
@@ -166,7 +166,7 @@ During combat, you can switch weapons from the sheet or **Equip Weapon** when
 it is your turn to choose an action. **Attack** starts the roll immediately.
 Select **Enter attacks manually** to enter the dice result yourself. Automatic
 adversary rolls resolve in the background. Test spawns use the Mugger, whose hits deal
-4 blunt damage before mitigation. The Scarecrow remains a regular encounter
+4 blunt damage before mitigation. Existing Scarecrow encounters remain playable
 and its sickle hits for 6 slashing damage before mitigation. Gameplay notifications appear by the
 action controls, queue in order, and can be dismissed. Their messages remain in
 the Scene Log and Game Log. The Small Pistol uses Projectiles and
@@ -229,10 +229,10 @@ draft resumes the saved step and restores saved text inputs.
 
 ## Neighborhood Watch Contents gaps
 
-On first discovery, the location type feeds the shared Contents d10. Missing
+On first discovery, the location type feeds the shared Contents d100. Missing
 destinations leave the base scene playable and are recorded as `missing-*`
 discoveries, without another roll. Road has all four destinations. Outside
-Road, NPC and Adversary tables are still missing. Events are available for
+Road, the Park has an animal table. Other NPC and adversary destinations are pending. Events are available for
 Alley and Cemetery / Graveyard. Cemetery / Graveyard has no Loot destination.
 
 ## Module tags
@@ -286,16 +286,21 @@ target of 9. A successful escape leaves the living opponent in that scene.
 
 On the first visit to an undiscovered square, Reveal Location uses the module's
 weighted d100 table. Hospital occupies 99–100 and has a playable base scene
-while its regional tables are pending. Contents still uses a separate d10.
+while its regional tables are pending. Contents uses a separate d100.
 
-## Planned Neighborhood Watch work
+## Neighborhood Watch generation odds
 
-- Convert the remaining content and generation tables, including Contents,
-  regional events, NPCs, adversaries, loot, and weather, to weighted d100.
-  Keep linked subtables and preserve current odds in the initial conversion.
-  Tune the weights and add results in a separate playtest pass. Keep combat
-  rolls, fleeing, saves, and skill checks on their existing d10 rules, and
-  retain fixed defense targets.
+Contents, regional events, NPCs, adversaries, loot, linked subtables,
+encounter variants, item catalogs, season, weather, and exit obstruction
+generation use weighted d100. Location and Equipment keep their existing
+ranges. Each active link rolls separately. Combat, checks, Random Start,
+recovery, and loot quantity rolls keep their existing dice.
+
+The former Road adversary slots for Possessed Vehicle, Possessed Scarecrow,
+Eldritch Horror, and Vengeful Spirit now produce quiet scenes. This keeps
+the other Road odds intact and preserves those encounters in old saves.
+Winter weather rounds to 34% clear and icy, 33% snow, and 33% overcast.
+Other eligible results retain their previous odds.
 
 ## Neighborhood Watch recovery
 

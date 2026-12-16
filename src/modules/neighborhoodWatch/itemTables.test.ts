@@ -28,12 +28,12 @@ const expected = {
 
 test.each(Object.keys(expected) as (keyof typeof expected)[])(
   'every face of %s resolves exactly once', (table) => {
-    expect(Array.from({ length: 10 }, (_, index) => {
+    expect(Array.from({ length: 100 }, (_, index) => {
       const dice = vi.fn(() => index + 1);
       const result = rollCatalogItem(table, dice);
-      expect(dice).toHaveBeenCalledExactlyOnceWith('1d10');
+      expect(dice).toHaveBeenCalledExactlyOnceWith('1d100');
       return result?.id;
-    })).toEqual(expected[table]);
+    })).toEqual(expected[table].flatMap((id) => Array<string | undefined>(10).fill(id)));
   },
 );
 
@@ -59,7 +59,7 @@ test('a rolled portable item is picked up by instance ID while a vehicle stays i
   const location = { ...game.state, currentRoomId: 'AA', moduleState: { ...state,
     isCharacterCreated: true, discoveredLocations: { AA: 'Store' }, scenes: { AA: {
       ...scene, visibleGear: [{ id: 'kit', gearId: rollCatalogItem('equipment', () => 89)?.id },
-        { id: 'car', gearId: rollCatalogItem('vehicles', () => 5)?.id }],
+        { id: 'car', gearId: rollCatalogItem('vehicles', () => 45)?.id }],
     } },
   } };
   expect(() => performAction(location, 'car', 'pick-up', module)).toThrow('no longer available');
