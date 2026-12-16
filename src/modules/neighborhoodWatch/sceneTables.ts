@@ -120,6 +120,8 @@ const locations: Record<LocationType, { base: string;
   Garage: { base: 'A workbench and a silent lift fill the garage.', destinations: { loot: 'garage-loot' } },
   'Holy Place': { base: 'Rows of worn seats face a quiet alcove.', destinations: { loot: 'holy-place-loot' } },
   'Parking Lot': { base: 'Empty parking bays surround a faded payment kiosk.', destinations: { loot: 'lot-loot' } },
+  Hospital: { base: 'An empty reception desk faces a corridor lined with closed treatment rooms.',
+    destinations: {} },
 };
 
 const regionalTables = [
@@ -147,7 +149,7 @@ function contentsTable(type: LocationType): RollTable {
       : result(row.id === 'nothing' ? 'nothing' : `missing-${row.id}`, base) };
   }) };
 }
-const indoorTypes: readonly LocationType[] = ['House', 'Store', 'Garage', 'Holy Place', 'Sewer Entrance'];
+const indoorTypes: readonly LocationType[] = ['House', 'Store', 'Garage', 'Holy Place', 'Sewer Entrance', 'Hospital'];
 
 /** Resolves the discovery table once and returns the contents to persist. */
 export function generateScene(

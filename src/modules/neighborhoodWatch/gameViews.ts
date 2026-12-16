@@ -11,7 +11,7 @@ import { isCharacterGallery, isPortableCharacterImage } from '../../engine/chara
 import type { Character } from '../../engine/character';
 import { encounterAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
-import { locationTypeByRoll } from './locationTypes';
+import { locationRanges } from './locationTypes';
 import type { LocationType } from './locationTypes';
 import { locationIds, mapLabels } from './map';
 import type { LocationId } from './map';
@@ -21,7 +21,7 @@ import { saveLabels } from './savingThrows';
 
 const locationIcons: Record<LocationType, string> = {
   Road: '🛣', Alley: '🧱', House: '🏠', Store: '🛒', 'Cemetery / Graveyard': '🪦',
-  'Sewer Entrance': '🚧', Park: '🌳', Garage: '🔧', 'Holy Place': '⛪', 'Parking Lot': '🅿',
+  'Sewer Entrance': '🚧', Park: '🌳', Garage: '🔧', 'Holy Place': '⛪', 'Parking Lot': '🅿', Hospital: '🏥',
 };
 
 /**
@@ -87,7 +87,7 @@ function formatPlayerTraits(traits: readonly RatedTrait[]): string {
  */
 function readState(state: GameState): NeighborhoodWatchState {
   const session = state.moduleState;
-  const allowedTypes: readonly unknown[] = Object.values(locationTypeByRoll);
+  const allowedTypes: readonly unknown[] = locationRanges.map((range) => range[2]);
   const rooms: readonly unknown[] = locationIds;
 
   if (!isRecord(session) || !rooms.includes(session.currentLocationId) ||
@@ -183,9 +183,8 @@ function readState(state: GameState): NeighborhoodWatchState {
       (state.pendingRoll !== null && (state.currentRoomId === null
         ? state.pendingRoll.actionId !== 'random-start' || state.pendingRoll.diceExpression !== '2d10'
         :
-        state.pendingRoll.diceExpression !== '1d10' ||
         (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
-          ? (state.pendingRoll.actionId === 'melee:flee:roll'
+          ? (state.pendingRoll.diceExpression !== '1d10' || (state.pendingRoll.actionId === 'melee:flee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isFleeAttempt((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt, rooms)
             : state.pendingRoll.actionId === 'melee:roll'
@@ -196,8 +195,9 @@ function readState(state: GameState): NeighborhoodWatchState {
               'road:sinkhole', 'road:notice'].includes(state.pendingRoll.actionId)
             : session.discoveredLocations[state.currentRoomId] !== 'Alley' ||
               !['avoid', 'wade', 'notice', 'lockpick', 'push', 'sanity']
-                .some((check) => state.pendingRoll?.actionId === `alley:${check}`))
-          : state.pendingRoll.actionId !== 'discover-location')))) {
+                .some((check) => state.pendingRoll?.actionId === `alley:${check}`)))
+          : !((state.pendingRoll.actionId === 'discover-location' && state.pendingRoll.diceExpression === '1d10') ||
+            (state.pendingRoll.actionId === 'reveal-location' && state.pendingRoll.diceExpression === '1d100')))))) {
     throw new TypeError('Invalid Neighborhood Watch save data.');
   }
 

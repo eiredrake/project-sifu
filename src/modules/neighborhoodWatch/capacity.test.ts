@@ -53,7 +53,7 @@ test('ammo counts by type, and survival consumption from six rations frees a slo
   const entered = selectAction(selectAction(initial.state, 'AA', module).state, 'begin', module);
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
-    const start = submitRoll(entered.state, [4], module);
+    const start = submitRoll(entered.state, [53], module);
     const state = { ...stateOf(start), blocksTraveled: 4 };
     const next = selectAction({ ...start.state, moduleState: state }, 'travel:BA', module);
     expect(carryingCapacity(state).used).toBe(4);
@@ -114,7 +114,7 @@ test('Police Officer clothing and armor are worn, and equipping one pistol leave
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
     const entered = selectAction(selectAction(restored.state, 'AA', module).state, 'begin', module);
-    const scene = submitRoll(entered.state, [4], module);
+    const scene = submitRoll(entered.state, [53], module);
     const spawned = selectAction(scene.state, 'melee:spawn:AA:0:opponent', module);
     const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
     expect(turn.events).toContainEqual(expect.objectContaining({

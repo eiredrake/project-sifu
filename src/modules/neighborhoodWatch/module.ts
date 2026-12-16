@@ -18,6 +18,7 @@ import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
 import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
+import { locationRanges } from './locationTypes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
 import { resolveCheck, type Check } from './savingThrows';
 import { alleyChecks, type AlleyEvent } from './alleyEvents';
@@ -900,7 +901,7 @@ const moduleDefinition = {
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       const actionId = request.state.pendingRoll?.actionId;
       const [group, check] = actionId?.split(':') ?? [];
-      const rollLabel = actionId === 'discover-location' ? 'Discover'
+      const rollLabel = (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
         : actionId === 'dodge-car' ? 'Dodge' : actionId === 'search-scene' ? 'Search'
           : actionId === fleeRollId ? fleeRollLabel(scene?.fleeAttempt?.tn ?? legacyFleeTn)
             : group === 'road' && Object.hasOwn(roadRollLabels, check) ? roadRollLabels[check as RoadCheckId]
@@ -1037,7 +1038,8 @@ const moduleDefinition = {
       ];
     }
 
-    if (request.type === 'rollCompleted' && request.actionId === 'discover-location') {
+    if (request.type === 'rollCompleted' &&
+        (request.actionId === 'reveal-location' || request.actionId === 'discover-location')) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const locationId = locationIds.find((id) => id === request.state.currentRoomId);
       const [face] = request.faces;
@@ -1046,7 +1048,9 @@ const moduleDefinition = {
         throw new Error('Location discovery needs a session, a valid square, and a die result.');
       }
     
-      const nextSession = discoverLocation({ ...session, currentLocationId: locationId }, face);
+      // A legacy d10 prompt already in progress keeps its original location mapping.
+      const locationFace = request.actionId === 'discover-location' ? locationRanges[face - 1]?.[0] : face;
+      const nextSession = discoverLocation({ ...session, currentLocationId: locationId }, locationFace);
       const locationType = nextSession.discoveredLocations[locationId];
       if (!locationType || session.discoveredLocations[locationId]) return [];
       const scene = generateScene(locationId, locationType);
@@ -1175,9 +1179,9 @@ const moduleDefinition = {
         : [logText('', 'replace')]), {
       type: 'requestRoll',
       mode: 'required',
-      actionId: 'discover-location',
-      label: 'Discover',
-      diceExpression: '1d10',
+      actionId: 'reveal-location',
+      label: 'Reveal Location',
+      diceExpression: '1d100',
     }];
   },
 } satisfies GameModule;

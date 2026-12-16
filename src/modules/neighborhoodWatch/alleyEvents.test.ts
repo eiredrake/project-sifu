@@ -23,7 +23,7 @@ function discover(face: number) {
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   vi.spyOn(Math, 'random').mockReturnValue(0.99)
     .mockReturnValueOnce(0.15).mockReturnValueOnce((face - 0.5) / 10);
-  return submitRoll(entered.state, [2], module);
+  return submitRoll(entered.state, [21], module);
 }
 
 test.each([
@@ -56,9 +56,9 @@ test('a service gate leaves another route and can be reopened from the other sid
   expect(selectAction(failed.state, 'travel:BA', module).state.currentRoomId).toBe('AA');
   const south = selectAction(failed.state, 'travel:AB', module);
   expect(south.state.currentRoomId).toBe('AB');
-  const store = submitRoll(south.state, [4], module);
-  const east = submitRoll(selectAction(store.state, 'travel:BB', module).state, [4], module);
-  const otherSide = submitRoll(selectAction(east.state, 'travel:BA', module).state, [4], module);
+  const store = submitRoll(south.state, [53], module);
+  const east = submitRoll(selectAction(store.state, 'travel:BB', module).state, [53], module);
+  const otherSide = submitRoll(selectAction(east.state, 'travel:BA', module).state, [53], module);
   const opened = selectAction(otherSide.state, 'travel:AA', module);
   expect(opened.state.moduleState).toMatchObject({ exits: { 'AA:BA': { cleared: true } } });
   expect(selectAction(opened.state, 'travel:AA', module).state.currentRoomId).toBe('AA');

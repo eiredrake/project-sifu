@@ -46,7 +46,7 @@ test('a carried weapon can be equipped for free in combat and persists into the 
   vi.spyOn(Math, 'random').mockReturnValue(0);
   const created = create();
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-  const store = submitRoll(entered.state, [4], module);
+  const store = submitRoll(entered.state, [53], module);
   const spawned = selectAction(store.state, 'melee:spawn:AA:0:opponent', module);
   const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
   expect(stateOf(turn).scenes?.AA?.melee?.fighters.player.weapon.name).toBe('fists');
@@ -78,7 +78,7 @@ test('a carried weapon can be equipped for free in combat and persists into the 
 
   const fled = submitRoll(selectAction(equipped.state, 'melee:flee:random', module).state, [9], module);
   const restored = restoreSession(JSON.parse(JSON.stringify(fled)), module);
-  const next = submitRoll(restored.state, [4], module);
+  const next = submitRoll(restored.state, [53], module);
   const fight = selectAction(next.state, 'melee:spawn:BA:0:opponent', module);
   expect(stateOf(fight)).toMatchObject({ equippedWeaponId: 'baseball-bat',
     scenes: { BA: { melee: { fighters: { player: { weapon: { name: 'Baseball Bat' } } } } } },

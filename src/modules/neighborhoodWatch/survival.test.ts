@@ -16,7 +16,7 @@ function start(): EngineResult {
   const selected = selectAction(created.state, 'AA', module);
   const entered = selectAction(selected.state, 'begin', module);
   expect(entered.state.moduleState).toMatchObject({ blocksTraveled: 0 });
-  return submitRoll(entered.state, [4], module);
+  return submitRoll(entered.state, [53], module);
 }
 
 /** Returns persisted module state for assertions and fixture edits. */
@@ -39,7 +39,7 @@ test.each([true, false])('block five handles water on first discovery and reload
   });
   const reloaded = restoreSession(JSON.parse(JSON.stringify(arrived)), module);
   expect(reloaded).toEqual(arrived);
-  const discovered = submitRoll(reloaded.state, [4], module);
+  const discovered = submitRoll(reloaded.state, [53], module);
   expect(stateOf(discovered).scenes?.BA?.log).toContainEqual(expect.objectContaining({ emphasis }));
   expect(stateOf(discovered).blocksTraveled).toBe(5);
 });
@@ -53,7 +53,7 @@ test.each([[true, true], [false, true], [true, false], [false, false]])(
     let result: EngineResult = { ...initial, state: { ...initial.state, moduleState: { ...state, inventory } } };
     for (let block = 1; block <= 10; block++) {
       const next = selectAction(result.state, block % 2 ? 'travel:BA' : 'travel:AA', module);
-      result = next.state.pendingRoll ? submitRoll(next.state, [4], module) : next;
+      result = next.state.pendingRoll ? submitRoll(next.state, [53], module) : next;
     }
     const expectedHealth = 10 - Number(!water) - Number(!food);
     expect(result.state.currentRoomId).toBe('AA');
@@ -87,7 +87,7 @@ test('a blocked move consumes nothing, and zero Health prevents spawning a fight
   expect(blocked.state.currentRoomId).toBe('AA');
   expect(stateOf(blocked).blocksTraveled).toBe(4);
   const arrived = selectAction(vulnerable, 'travel:BA', module);
-  const discovered = submitRoll(arrived.state, [4], module);
+  const discovered = submitRoll(arrived.state, [53], module);
   expect(stateOf(discovered).character.fields.health).toBe(0);
   const spawned = selectAction(discovered.state, 'melee:spawn:BA:0:opponent', module);
   expect(stateOf(spawned).scenes?.BA?.melee).toBeUndefined();

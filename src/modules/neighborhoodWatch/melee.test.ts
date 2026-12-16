@@ -99,7 +99,7 @@ test('Spawn and session restore preserve Health and pending dice in a legacy fig
   const started = startSession(module);
   const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-  const discovered = submitRoll(entered.state, [4], module);
+  const discovered = submitRoll(entered.state, [53], module);
   const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
   const pending = submitRoll(spawned.state, [10], module);
   const state = pending.state.moduleState as NeighborhoodWatchState;
@@ -131,7 +131,7 @@ test('the Scarecrow owns its initiative and every exploding continuation', () =>
   const started = startSession(module);
   const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-  const discovered = submitRoll(entered.state, [4], module);
+  const discovered = submitRoll(entered.state, [53], module);
   const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
   expect(spawned.state.pendingRoll?.owner).toBeUndefined();
   const enemy = submitRoll(spawned.state, [3], module);
@@ -147,7 +147,7 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   const initial = startSession(module);
   const created = submitForm(withCreationPoints(initial.state), 'create-character', { name: 'Barry' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-  const discovered = submitRoll(entered.state, [4], module);
+  const discovered = submitRoll(entered.state, [53], module);
   const session = discovered.state.moduleState as NeighborhoodWatchState;
   const tuned: NeighborhoodWatchState = { ...session, defaultDefense: 'Parry',
     character: { ...session.character, fields: {
@@ -224,7 +224,7 @@ test('combat records one immunity notice and ordered rounds through restore and 
     const started = startSession(module);
     const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Barry' }, module);
     const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-    const discovered = submitRoll(entered.state, [4], module);
+    const discovered = submitRoll(entered.state, [53], module);
     const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
     const opening = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
     const session = opening.state.moduleState as NeighborhoodWatchState;
@@ -258,7 +258,7 @@ test('combat records one immunity notice and ordered rounds through restore and 
     expect(roundLog?.filter((entry) => entry === message)).toHaveLength(1);
     const flee = selectAction(roundTwo.state, 'melee:flee:BA', module);
     const escaped = submitRoll(submitRoll(flee.state, [10], module).state, [5], module);
-    const nextScene = submitRoll(escaped.state, [4], module);
+    const nextScene = submitRoll(escaped.state, [53], module);
     expect(nextScene.state.currentRoomId).toBe('BA');
     expect(nextScene.events.some((event) => event.type === 'textOutput' &&
       event.target === 'sceneLog' && event.text === message)).toBe(false);
@@ -279,7 +279,7 @@ test.each([['opponent', undefined], ['ambush-opponent', 'enemy'], ['ambush-chara
     const draft = startSession(module);
     const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Barry' }, module);
     const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
-    const place = submitRoll(entered.state, [4], module);
+    const place = submitRoll(entered.state, [53], module);
     const spawn = selectAction(place.state, 'melee:spawn:AA:0:' + option, module);
     const state = spawn.state.moduleState as NeighborhoodWatchState;
     const fight = state.scenes?.AA?.melee;

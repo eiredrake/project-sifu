@@ -40,7 +40,7 @@ function stateOf(result: EngineResult): NeighborhoodWatchState {
 test.each([['opponent', 7], ['ambush-character', 6]] as const)(
   'Quick Reaction adds to actual initiative and Slow Starter applies only in %s when unexpected',
   (option, total) => {
-    const location = submitRoll(enter('quick-reaction', 'slow-starter').state, [4], module);
+    const location = submitRoll(enter('quick-reaction', 'slow-starter').state, [53], module);
     const started = selectAction(location.state, 'melee:spawn:AA:0:' + option, module);
     const rolled = submitRoll(started.state, [5], module);
     expect(stateOf(rolled).scenes?.AA?.melee?.initiative.player).toBe(total);
@@ -50,7 +50,7 @@ test.each([['opponent', 7], ['ambush-character', 6]] as const)(
 
 test.each([['light-eater', 'food', 12], ['camelback', 'water', 7], ['always-thirsty', 'water', 4]] as const)(
   '%s applies its ration interval through the travel action', (trait, ration, due) => {
-    const arrived = submitRoll(enter(trait).state, [4], module);
+    const arrived = submitRoll(enter(trait).state, [53], module);
     const state = stateOf(arrived);
     for (const count of [due - 2, due - 1]) {
       const step = selectAction({ ...arrived.state, moduleState: { ...state, blocksTraveled: count } },
@@ -63,7 +63,7 @@ test.each([['light-eater', 'food', 12], ['camelback', 'water', 7], ['always-thir
 /** Forces a named Alley event at a location awaiting its discovery roll. */
 function alley(entry: EngineResult, face: number): EngineResult {
   vi.mocked(Math.random).mockReturnValueOnce(0.15).mockReturnValueOnce((face - 0.5) / 10);
-  return submitRoll(entry.state, [2], module);
+  return submitRoll(entry.state, [21], module);
 }
 
 test('Iron Stomach helps against dirty water without helping against fire', () => {

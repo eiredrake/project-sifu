@@ -36,11 +36,11 @@ function opensNeighborhoodWatch(): void {
   const entered = selectAction(selectAction(created.state, 'AA', neighborhoodWatchModule).state, 'begin', neighborhoodWatchModule);
   expect(entered.state.currentRoomId).toBe('AA');
   expect(entered.events).toContainEqual(expect.objectContaining({
-    type: 'rollRequested', diceExpression: '1d10',
+    type: 'rollRequested', label: 'Reveal Location', diceExpression: '1d100',
   }));
   expect(() => selectAction(entered.state, 'move', neighborhoodWatchModule))
     .toThrow('Finish the pending roll');
-  const completed = submitRoll(entered.state, [4], neighborhoodWatchModule);
+  const completed = submitRoll(entered.state, [53], neighborhoodWatchModule);
   expect(completed.state.moduleState).toMatchObject({ discoveredLocations: { AA: 'Store' } });
 }
 

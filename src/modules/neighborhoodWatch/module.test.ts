@@ -7,7 +7,7 @@ import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule } from './module';
 import { createNeighborhoodWatchSession } from './state';
 import { generateScene } from './sceneTables';
-import { locationTypeByRoll } from './locationTypes';
+import { locationRanges } from './locationTypes';
 import { resolveCheck } from './savingThrows';
 
 afterEach(() => vi.restoreAllMocks());
@@ -89,11 +89,11 @@ test('entering AA requests a d10 and a roll of 4 discovers a Store', () => {
   const entry = enterRoom(session, command, neighborhoodWatchModule);
 
   expect(entry.state.pendingRoll).toEqual({
-    actionId: 'discover-location',
-    diceExpression: '1d10',
+    actionId: 'reveal-location',
+    diceExpression: '1d100',
   });
 
-  const result = submitRoll(entry.state, [4], neighborhoodWatchModule);
+  const result = submitRoll(entry.state, [53], neighborhoodWatchModule);
 
   expect(result.state.pendingRoll).toBeNull();
   expect(result.state.moduleState).toMatchObject({ discoveredLocations: { AA: 'Store' } });
@@ -136,7 +136,7 @@ test('linked discovery tables cover every type and yield distinct Road outcomes'
   const variants = [0, 0.35, 0.65, 0.95].map((roll) => generateScene('AA', 'Road', () => roll));
   expect(new Set(variants.map(({ discoveryId }) => discoveryId)).size).toBe(4);
   expect(variants[2].encounter?.kind).toBe('monster');
-  for (const [face, type] of Object.entries(locationTypeByRoll)) {
+  for (const [face, , type] of locationRanges) {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);
     const discovered = submitRoll(entry.state, [Number(face)], neighborhoodWatchModule);
@@ -239,7 +239,7 @@ test('renames a character during play without changing stats, inventory, or disc
   const opened = startSession(neighborhoodWatchModule);
   const created = submitForm(withCreationPoints(opened.state), 'create-character', { name: 'Riley' }, neighborhoodWatchModule);
   const entered = selectAction(selectAction(created.state, 'AA', neighborhoodWatchModule).state, 'begin', neighborhoodWatchModule);
-  const played = submitRoll(entered.state, [4], neighborhoodWatchModule);
+  const played = submitRoll(entered.state, [53], neighborhoodWatchModule);
   expect(played.events).not.toContainEqual(expect.objectContaining({
     type: 'actionOffered', actionId: 'rename-character',
   }));
@@ -295,15 +295,41 @@ test('keeps starting selections provisional and enters the confirmed room exactl
   ]);
   expect(entered.state).toMatchObject({
     currentRoomId: 'BJ',
-    pendingRoll: { actionId: 'discover-location', diceExpression: '1d10' },
+    pendingRoll: { actionId: 'reveal-location', diceExpression: '1d100' },
     moduleState: { currentLocationId: 'BJ', discoveredLocations: {} },
   });
   expect(() => selectAction(entered.state, 'begin', module)).toThrow('Finish the pending roll');
-  const played = submitRoll(entered.state, [4], module);
+  const played = submitRoll(entered.state, [53], module);
   expect(selectAction(played.state, 'begin', module).events).toEqual([]);
   const resumed = restoreSession(played, module);
   expect(resumed.state).toEqual(played.state);
   expect(resumed.events).toContainEqual({
     type: 'actionOffered', actionId: 'travel:BI', label: 'North',
   });
+});
+
+test('a Hospital uses separate Contents odds and survives a reload and revisit', () => {
+  const module = neighborhoodWatchModule;
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  const draft = startSession(module);
+  const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Riley' }, module);
+  const picked = selectAction(created.state, 'AA', module);
+  const entry = selectAction(picked.state, 'begin', module);
+  module.gameViews?.validate(entry.state);
+  for (const invalid of [0, 101, 99.5]) {
+    expect(() => submitRoll(entry.state, [invalid], module)).toThrow(RangeError);
+  }
+  const hospital = submitRoll(entry.state, [100], module);
+  expect(hospital.state.moduleState).toMatchObject({ scenes: {
+    AA: { locationType: 'Hospital', discoveryId: 'missing-loot', indoors: true },
+  } });
+  const restored = restoreSession(JSON.parse(JSON.stringify(hospital)), module);
+  module.gameViews?.validate(restored.state);
+  const next = selectAction(restored.state, 'travel:BA', module);
+  const store = submitRoll(next.state, [53], module);
+  const revisit = selectAction(store.state, 'travel:AA', module);
+  expect(revisit.state.pendingRoll).toBeNull();
+  expect(revisit.state.moduleState).toMatchObject({ scenes: {
+    AA: { locationType: 'Hospital', discoveryId: 'missing-loot' },
+  } });
 });

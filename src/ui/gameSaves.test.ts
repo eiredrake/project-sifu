@@ -112,7 +112,7 @@ test('resolves the exact selected save and retains its pending roll', () => {
   const library = { games: [first, second], active: { [second.moduleId]: second.id } };
   expect(resumeTarget(library, second.moduleId)).toBe(second);
   expect(resumeTarget(library, second.moduleId)?.snapshot.state.pendingRoll)
-    .toEqual({ actionId: 'discover-location', diceExpression: '1d10' });
+    .toEqual({ actionId: 'reveal-location', diceExpression: '1d100' });
   expect(resumeTarget(library, 'other-module')).toBeUndefined();
 });
 

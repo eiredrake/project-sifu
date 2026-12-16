@@ -14,7 +14,7 @@ function start(): EngineResult {
   const draft = startSession(module);
   const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Barry' }, module);
   const picked = selectAction(created.state, 'AA', module);
-  return submitRoll(selectAction(picked.state, 'begin', module).state, [4], module);
+  return submitRoll(selectAction(picked.state, 'begin', module).state, [53], module);
 }
 
 /** Opens a fight and rolls initiative to reach the player turn. */
@@ -53,7 +53,7 @@ test.each([[0, 'BA'], [0.99, 'AB']] as const)('AA chooses an open exit with RNG 
 
 test('a reload preserves the arrival exit, and fleeing revisits it with ordinary travel restored', () => {
   const arrived = selectAction(start().state, 'travel:BA', module);
-  const atTurn = fight(submitRoll(arrived.state, [4], module));
+  const atTurn = fight(submitRoll(arrived.state, [53], module));
   const resumed = restoreSession(JSON.parse(JSON.stringify(atTurn)), module);
   expect(menu(resumed)).toMatchObject({ choices: [{ actionId: 'melee:flee:return', label: 'West' }] });
   const fled = submitRoll(selectAction(resumed.state, 'melee:flee:return', module).state, [9], module);
@@ -123,7 +123,7 @@ test('Avoid and Dodge stack, and returning after a saved exploding roll reaches 
   expect(stateOf(resumed).scenes?.AA?.fleeAttempt).toEqual({ target: 'BA', tn: 8, dice: [10] });
   const escaped = submitRoll(resumed.state, [1], module);
   expect(stateOf(escaped).blocksTraveled).toBe(1);
-  const discovered = submitRoll(escaped.state, [4], module);
+  const discovered = submitRoll(escaped.state, [53], module);
   const returned = selectAction(discovered.state, 'travel:AA', module);
   expect(returned.events).toContainEqual(expect.objectContaining({
     type: 'actionOffered', actionId: 'melee:start', label: 'Attack Possessed Scarecrow',

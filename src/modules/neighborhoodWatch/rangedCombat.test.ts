@@ -37,7 +37,7 @@ function start(cover = false, rounds = 6, projectiles = 0): EngineResult {
       } },
     } };
     const entered = selectAction(selectAction(player, 'AA', module).state, 'begin', module);
-    const discovered = submitRoll(entered.state, [cover ? 10 : 4], module);
+    const discovered = submitRoll(entered.state, [cover ? 92 : 53], module);
     const spawned = selectAction(withScarecrowEncounter(discovered.state), 'melee:start', module);
     return submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
   } finally {

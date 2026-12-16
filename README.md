@@ -281,3 +281,9 @@ Escape checks use Avoid + Dodge + exploding 1d10 against 5 + the adversary’s
 Dexterity + Chase. A pending attempt keeps its chosen exit, target, and dice
 across reloads. Attempts already underway in older saves keep their original
 target of 9. A successful escape leaves the living opponent in that scene.
+
+## Neighborhood Watch location discovery
+
+On the first visit to an undiscovered square, Reveal Location uses the module's
+weighted d100 table. Hospital occupies 99–100 and has a playable base scene
+while its regional tables are pending. Contents still uses a separate d10.
