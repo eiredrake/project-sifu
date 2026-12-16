@@ -39,13 +39,6 @@ type Direction = 'North' | 'East' | 'South' | 'West';
 
 const carSave: Check = { ability: { kind: 'save', id: 'avoid' }, tn: 9 };
 
-/** Formats the car's saving throw prompt from the character's current rating. */
-function dodgeLabel(session: NeighborhoodWatchState, dice: readonly number[] = []): string {
-  const avoid = characterFields(session.character.fields).avoid;
-  const roll = dice.length ? 'Roll another d10 to Dodge' : 'Roll 1d10 to Dodge';
-  return `${roll} (Avoid +${avoid}, TN ${carSave.tn})`;
-}
-
 /** Returns the canonical key shared by both sides of a connection. */
 function connectionKey(first: LocationId, second: LocationId): string {
   return [first, second].sort().join(':');
@@ -234,7 +227,7 @@ function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatch
     ...(scene.searched || (!scene.hiddenLoot && !scene.hiddenThreat) ? [] :
       [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
-      label: dodgeLabel(session), diceExpression: '1d10', mode: 'required' as const }]),
+      label: 'Dodge', diceExpression: '1d10', mode: 'required' as const }]),
   ];
 }
 
@@ -280,8 +273,7 @@ const fleeRollId = 'melee:flee:roll';
 /** Requests the next die for a saved escape check. */
 function fleeRoll(continuation = false): ModuleRequest {
   return { type: 'requestRoll', actionId: fleeRollId, mode: 'required', continuation,
-    diceExpression: '1d10', label: continuation ? 'Roll another d10 to Flee (Avoid + Dodge, TN 9)'
-      : 'Roll 1d10 to Flee (Avoid + Dodge, TN 9)' };
+    diceExpression: '1d10', label: 'Flee' };
 }
 
 /** Locks in the escape route before requesting the first die. */
@@ -368,11 +360,13 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
 
 type RoadCheckId = keyof typeof roadChecks;
 
+const roadRollLabels = { dash: 'Avoid', wade: 'Wade', push: 'Push Through', sinkhole: 'Avoid', notice: 'Listen' };
+
 /** Requests an exploding check for a Road event using the shared dice UI. */
 function roadRoll(id: RoadCheckId, continuation = false): ModuleRequest {
-  const { label, tn } = roadChecks[id];
+  const label = roadRollLabels[id];
   return { type: 'requestRoll', actionId: `road:${id}`, mode: 'required', continuation,
-    diceExpression: '1d10', label: `Roll ${continuation ? 'another d10' : '1d10'}: ${label} TN ${tn}` };
+    diceExpression: '1d10', label };
 }
 
 /** Lists the choices available in the current Road scene. */
@@ -507,11 +501,14 @@ function alleyChoice(id: string, label: string): ModuleRequest {
   return { type: 'offerAction', actionId: `alley:${id}`, label };
 }
 
+const alleyRollLabels = { avoid: 'Avoid', wade: 'Wade', notice: 'Notice', lockpick: 'Lockpick',
+  push: 'Push Through', sanity: 'Sanity Save' };
+
 /** Requests one die for an Alley check, including an exploding continuation. */
 function alleyRoll(id: AlleyCheckId, continuation = false): ModuleRequest {
-  const { label, tn } = alleyChecks[id];
+  const label = alleyRollLabels[id];
   return { type: 'requestRoll', actionId: `alley:${id}`, mode: 'required', continuation,
-    diceExpression: '1d10', label: `Roll ${continuation ? 'another d10' : '1d10'}: ${label} TN ${tn}` };
+    diceExpression: '1d10', label };
 }
 
 /** Lists the active event choices without replacing normal exploration. */
@@ -860,13 +857,22 @@ const moduleDefinition = {
       const session = request.state?.moduleState as NeighborhoodWatchState | undefined;
       const locationId = request.state?.currentRoomId as LocationId | null | undefined;
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
+      const actionId = request.state.pendingRoll?.actionId;
+      const [group, check] = actionId?.split(':') ?? [];
+      const rollLabel = actionId === 'discover-location' ? 'Discover'
+        : actionId === 'dodge-car' ? 'Dodge' : actionId === 'search-scene' ? 'Search'
+          : actionId === fleeRollId ? 'Flee'
+            : group === 'road' && Object.hasOwn(roadRollLabels, check) ? roadRollLabels[check as RoadCheckId]
+              : group === 'alley' && Object.hasOwn(alleyRollLabels, check) ? alleyRollLabels[check as AlleyCheckId]
+                : actionId === 'melee:roll' && session && scene
+                  ? meleeControls(session, scene).find((control) => control.type === 'requestRoll')?.label
+                  : undefined;
+      const prompt: ModuleRequest[] = rollLabel ? [{ type: 'showText', target: 'dicePrompt',
+        format: 'plain', display: 'replace', text: rollLabel }] : [];
       return scene && session ? [sceneText(scene, request.preferences, locationName(session, scene.locationId), session.time),
-        ...(request.state.pendingRoll?.actionId === 'dodge-car' ? [{
-          type: 'showText' as const, target: 'dicePrompt' as const, format: 'plain' as const,
-          display: 'replace' as const, text: dodgeLabel(session, scene.dodgeDice),
-        }] : []),
+        ...prompt,
         ...(scene.log ? [] : showSceneLog(scene))] : session && locationId && session.discoveredLocations[locationId]
-          ? [locationHeading(session, locationId)] : [];
+          ? [locationHeading(session, locationId), ...prompt] : prompt;
     }
 
     if (request.type === 'sessionStarted') {
@@ -907,7 +913,7 @@ const moduleDefinition = {
       const locationId = locationIds.find((id) => id === request.state.currentRoomId);
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       if (!session || !scene || scene.searched) return [];
-      return [{ type: 'requestRoll', actionId: 'search-scene', label: 'Roll 1d10 to Search',
+      return [{ type: 'requestRoll', actionId: 'search-scene', label: 'Search',
         diceExpression: '1d10', mode: 'required' }];
     }
 
@@ -1051,7 +1057,7 @@ const moduleDefinition = {
           { type: 'replaceModuleState', moduleState: { ...session,
             scenes: { ...session.scenes, [locationId]: { ...scene, dodgeDice: dice } } } },
           { type: 'requestRoll', actionId: 'dodge-car', mode: 'required', continuation: true,
-            diceExpression: '1d10', label: dodgeLabel(session, dice) },
+            diceExpression: '1d10', label: 'Dodge' },
         ];
         const wounds = check.success ? 0 : carSave.tn - check.total >= 4 ? 2 : 1;
         const flaw = wounds === 2 ? 'Broken limb' : undefined;
@@ -1124,7 +1130,7 @@ const moduleDefinition = {
       type: 'requestRoll',
       mode: 'required',
       actionId: 'discover-location',
-      label: 'Roll 1d10 to discover this location',
+      label: 'Discover',
       diceExpression: '1d10',
     }];
   },

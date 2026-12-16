@@ -354,8 +354,10 @@ export function ModuleGame({
     event.type === 'textOutput' && event.target === 'dicePrompt') : undefined;
   const rollLabel = rollsInBackground ? undefined : pending
     ? (promptText?.type === 'textOutput' ? promptText.text : undefined) ??
-      rollPrompt?.label ?? `Roll ${pending.diceExpression}`
+      rollPrompt?.label ?? 'Roll'
     : rollOffer?.label;
+  const rollButtonStyle = { borderColor: (pending ? owner : rollOffer?.owner) === 'adversary'
+    ? dicePreferences.adversaryColor : dicePreferences.playerColor };
   const areControlsDisabled = disabled || isRolling || settledRoll !== null;
   const encounter = useMemo(() => {
     try {
@@ -456,10 +458,11 @@ export function ModuleGame({
               <button
                 type="button"
                 disabled={areControlsDisabled}
+                style={rollButtonStyle}
                 onClick={() => void handleAnimatedRoll()}
               >{rollLabel}</button>
               {rollOffer?.allowManual !== false && (
-                <button type="button" disabled={areControlsDisabled} onClick={() => {
+                <button type="button" style={rollButtonStyle} disabled={areControlsDisabled} onClick={() => {
                   if (!pending && rollOffer) {
                     try {
                       onSave({ ...initial, state: startRoll(state, rollOffer) });
@@ -479,7 +482,7 @@ export function ModuleGame({
               onChange={(event) => setManualAttacks(event.currentTarget.checked)} />
             Enter attacks manually
           </label>}
-          {!pending && actions.map(({ actionId, label, icon, description, choices, items }) => choices ? (
+          {!pending && actions.map(({ actionId, label, icon, description, choices, items, startsRoll }) => choices ? (
             <ActionMenu key={actionId} label={label} description={description} items={items} disabled={areControlsDisabled}
               choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
               onSelect={handleAction} />
@@ -489,6 +492,7 @@ export function ModuleGame({
               type="button"
               aria-label={description}
               title={description}
+              style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
               disabled={areControlsDisabled}
               onClick={() => handleAction(actionId)}
             >{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</button>
@@ -510,7 +514,7 @@ export function ModuleGame({
               onChange={(event) => setRollInput(event.target.value)}
             />
           </label>
-          <button type="submit" disabled={areControlsDisabled}>Submit roll</button>
+          <button type="submit" style={rollButtonStyle} disabled={areControlsDisabled}>Submit roll</button>
         </form>
       )}
       </LiveMapLayout>

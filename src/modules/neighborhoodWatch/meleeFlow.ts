@@ -5,7 +5,7 @@ import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, defenses, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
-  migrateFight, rollBonus, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
+  migrateFight, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
 
 /** Determines whether the current scene is in a melee fight. */
@@ -75,8 +75,8 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     const weapon = fight.fighters.player.weapon;
     const issue = firingIssue(session, weapon);
     return [{ type: 'offerAction', actionId: 'melee:attack', startsRoll: !issue,
-      label: !issue ? 'Attack with ' + weapon.name
-        : weapon.ammunitionId ? 'Pistol — Out of Ammo' : 'Firing unavailable: ' + weapon.name }];
+      label: !issue ? 'Roll to Attack'
+        : weapon.ammunitionId ? 'Pistol — Out of Ammo' : 'Firing Unavailable' }];
   }
   if (fight.phase === 'defend') {
     const cover = availableCover(scene.cover, 'player');
@@ -88,10 +88,12 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     });
   }
   const side = fight.phase === 'absorb' ? opponent(fight.acting) : fight.acting;
-  const stage = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Block' : 'Toughness' : fight.phase;
+  const label = fight.phase === 'absorb' ? fight.defense === 'Block' ? 'Roll Block' : 'Roll Toughness'
+    : fight.phase === 'initiative' ? 'Roll Initiative'
+      : fight.phase === 'damage' ? 'Roll Damage' : 'Roll to Attack';
   return [{ type: 'requestRoll', actionId: 'melee:roll', diceExpression: '1d10', mode: 'required',
     ...(side === 'enemy' ? { owner: 'adversary' as const } : {}),
-    continuation, label: `Roll ${continuation ? 'another d10' : '1d10'}: ${fight.fighters[side].name} ${stage} (${rollBonus(fight) >= 0 ? '+' : ''}${rollBonus(fight)})` }];
+    continuation, label }];
 }
 
 /** Builds the player combatant using the character sheet and carried melee gear. */

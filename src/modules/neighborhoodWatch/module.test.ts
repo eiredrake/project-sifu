@@ -113,7 +113,7 @@ test('Road discovery creates a persisted scene, search reveals loot, and dodge r
     AA: { locationType: 'Road', searched: false, dodgeResolved: false },
   } });
   expect(discovered.events).toContainEqual(expect.objectContaining({
-    type: 'rollRequested', label: 'Roll 1d10 to Dodge (Avoid +1, TN 9)',
+    type: 'rollRequested', label: 'Dodge',
   }));
 
   const dodgeFirst = submitRoll(discovered.state, [8], neighborhoodWatchModule);

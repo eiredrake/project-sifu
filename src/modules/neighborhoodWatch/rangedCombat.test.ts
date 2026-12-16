@@ -53,7 +53,7 @@ function shoot(turn: EngineResult): EngineResult {
 test('a pistol miss still uses exactly one round and reload does not charge again', () => {
   const turn = start();
   expect(state(turn).inventory).toContainEqual({ itemId: 'pistol-ammunition', quantity: 6 });
-  expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', label: 'Attack with Small Pistol' }));
+  expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', label: 'Roll to Attack' }));
   const committed = shoot(turn);
   const announcement = 'Barry fires Small Pistol at Possessed Scarecrow.';
   expect(committed.events.findIndex((event) => event.type === 'textOutput' && event.text === announcement))
