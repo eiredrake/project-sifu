@@ -200,8 +200,11 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   expect(fight(fullyAbsorbed)?.fighters.player.health).toBe(10);
   expect(fullyAbsorbed.events.flatMap((event) =>
     event.type === 'textOutput' && event.target === 'sceneLog' ? [event.text] : []))
-    .toEqual(['You took no damage.']);
+    .toEqual(['You took no damage.', 'Your turn!']);
 
+  expect(fullyAbsorbed.events.flatMap((event) => event.type === 'toastRequested' &&
+    event.toast.presentation === 'gameplay' ? [event.toast.message] : []))
+    .toEqual(['You took no damage.', 'Your turn!']);
   const preferred = submitRoll({ ...incoming.state, moduleState: {
     ...(incoming.state.moduleState as NeighborhoodWatchState), defaultDefense: 'Dodge',
   } }, [6], module);
@@ -239,7 +242,8 @@ test('combat records one immunity notice and ordered rounds through restore and 
     const hit = submitRoll(submitRoll(attack.state, [10], module).state, [5], module);
     const negated = submitRoll(hit.state, [4], module);
     const message = 'Immune fixture is immune to blunt.';
-    expect(negated.events.filter(({ type }) => type === 'toastRequested')).toEqual([
+    expect(negated.events.filter((event) => event.type === 'toastRequested' &&
+      event.toast.presentation !== 'gameplay')).toEqual([
       { type: 'toastRequested', toast: { kind: 'error', message } },
     ]);
     const snapshot = { ...negated, events: negated.events.filter(({ type }) => type !== 'toastRequested') };

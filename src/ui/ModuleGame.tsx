@@ -198,7 +198,11 @@ export function ModuleGame({
     // Deliver only live events and exclude notifications from the saved snapshot.
     const notices = result.events.flatMap((event) => event.type === 'toastRequested'
       ? [{ ...event.toast, id: ++toastSequence.current }] : []);
-    if (notices.length) setToasts((current) => [...current, ...notices].slice(-5));
+    if (notices.length) setToasts((current) => {
+      const next = [...current, ...notices];
+      const ordinary = next.filter((toast) => toast.presentation !== 'gameplay').slice(-5);
+      return [...ordinary, ...next.filter((toast) => toast.presentation === 'gameplay')];
+    });
     const events = result.events.filter((event) => event.type !== 'toastRequested').map((event) => {
       if (event.type !== 'formRequested' || form?.id !== event.form.id) return event;
       return { ...event, form: { ...event.form, fields: event.form.fields.map((field) => {
@@ -451,6 +455,7 @@ export function ModuleGame({
             canEditGallery={Boolean(views?.updateCharacterGallery)} onSave={onSaveCharacterImage} />}
           onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} gameplay style={contentStyle} />
       {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (
         <div className={map ? 'roll-controls map-action-controls' : 'roll-controls'}>
           {rollLabel && !isManual && (

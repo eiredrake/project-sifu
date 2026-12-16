@@ -26,6 +26,7 @@ import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
 import { changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
+import { incomingAttackAnnouncement, scarecrow, type Fight } from './melee';
 import { inMelee, meleeControls, meleeStep, migrateSavedMelee } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
@@ -166,6 +167,27 @@ function selectStart(
     { type: 'replaceModuleState', moduleState: { ...session, selectedStartId } },
     ...startingPicker(selectedStartId),
   ];
+}
+
+/** Delivers a gameplay message through the shared timed notification queue. */
+function gameplayNotice(message: string, kind: 'info' | 'success' | 'error'): ModuleRequest {
+  const portrait = message.includes(scarecrow.name) && scarecrow.image
+    ? { name: scarecrow.name, source: scarecrow.image } : undefined;
+  return { type: 'showToast', toast: { presentation: 'gameplay', message, kind,
+    ...(portrait ? { portrait } : {}) } };
+}
+
+/** Selects authored combat messages to surface from this transition's saved log. */
+function combatNotices(lines: readonly string[], fight?: Fight): readonly ModuleRequest[] {
+  const incoming = fight && incomingAttackAnnouncement(fight);
+  return lines.flatMap((line) => {
+    if (line === incoming || line.startsWith('You take ')) return [gameplayNotice(line, 'error')];
+    if (line === 'Your turn!' || line === 'You took no damage.' ||
+        line === 'You dodge the attack.' || line === 'You parry the attack.') {
+      return [gameplayNotice(line, 'success')];
+    }
+    return line.endsWith('Roll initiative.') ? [gameplayNotice(line, 'info')] : [];
+  });
 }
 
 /** Sends a module message to the Scene Log. */
@@ -318,7 +340,8 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
       log: [...sceneHistory(scene), ...step.lines] };
     const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: failed } };
     return [{ type: 'replaceModuleState', moduleState: updated },
-      ...step.lines.map((line) => logText(line)), ...combatControls(updated, failed)];
+      ...step.lines.map((line) => logText(line)), ...combatNotices(step.lines, step.fight),
+      ...combatControls(updated, failed)];
   }
   const escaped: NeighborhoodWatchScene = {
     ...scene, fleeAttempt: undefined, melee: { ...fight, phase: 'finished', dice: [], escaped: true },
@@ -745,6 +768,7 @@ const moduleDefinition = {
       const current = step.session.scenes?.[scene.locationId];
       return [{ type: 'replaceModuleState', moduleState: step.session },
         ...step.lines.map((line) => logText(line)),
+        ...combatNotices(step.lines, current?.melee),
         ...(step.highlight ? [logText(step.highlight)] : []),
         ...(step.feedback ? [{ type: 'showToast' as const,
           toast: { kind: 'warning' as const, message: step.feedback } }] : []),
@@ -1027,6 +1051,8 @@ const moduleDefinition = {
           display: 'append',
         },
         ...locationRequests(updated),
+        ...(preparedScene && !preparedScene.dodgeResolved
+          ? [gameplayNotice(carWarning, 'error')] : []),
       ];
     }
         
@@ -1075,6 +1101,7 @@ const moduleDefinition = {
           { type: 'replaceModuleState', moduleState: updated },
           ...locationRequests(updated, false),
           ...(scene.log ? [logText(outcome)] : showSceneLog(nextScene)),
+          gameplayNotice(outcome, check.success ? 'success' : 'error'),
         ];
       }
       return [];

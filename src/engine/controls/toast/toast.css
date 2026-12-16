@@ -32,3 +32,54 @@
   --toast-kind-accent: #d45148;
   background: var(--toast-surface, color-mix(in srgb, var(--surface-raised), #d45148 20%));
 }
+
+.sifu-gameplay-toast-viewport {
+  display: grid;
+  justify-items: center;
+  margin-block: 0.75rem;
+}
+
+.sifu-gameplay-toast-viewport:empty {
+  margin: 0;
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast {
+  box-sizing: border-box;
+  width: min(100%, 34rem);
+  border: 1px solid var(--toast-accent, var(--toast-kind-accent));
+  background: var(--toast-surface, rgb(17 24 22 / 97%));
+  color: var(--toast-text, #f8f3e7);
+  font-size: clamp(1.1rem, 3vw, 1.4rem);
+  line-height: 1.35;
+  text-align: center;
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast[data-kind='info'] {
+  --toast-kind-accent: var(--module-accent, var(--accent));
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast[data-kind='error'] {
+  --toast-kind-accent: #e68178;
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast[data-kind='success'] {
+  --toast-kind-accent: #82c697;
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast button {
+  color: inherit;
+}
+
+.sifu-gameplay-toast-viewport .sifu-toast-portrait {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}

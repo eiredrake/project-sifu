@@ -162,7 +162,9 @@ slots. Open **Menu → View Character Sheet → Inventory** to change equipment.
 During combat, you can switch weapons from the sheet or **Equip Weapon** when
 it is your turn to choose an action. **Attack** starts the roll immediately.
 Select **Enter attacks manually** to enter the dice result yourself. Automatic
-adversary rolls resolve in the background. The Small Pistol uses Projectiles and
+adversary rolls resolve in the background. Gameplay notifications appear by the
+action controls, queue in order, and can be dismissed. Their messages remain in
+the Scene Log and Game Log. The Small Pistol uses Projectiles and
 consumes one round of Pistol Ammunition per shot. Police Officer and Gang Member
 kits include six rounds. A concrete barrier in a newly discovered parking lot
 can provide cover against shots, and its resistance wears down when a shot

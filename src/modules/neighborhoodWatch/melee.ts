@@ -225,7 +225,7 @@ function enterTurn(fight: Fight, index: number, round: number, lines: readonly s
       [...roundLines, message]);
   }
   const next = turn({ ...fight, round }, acting);
-  if (acting === 'player') return { fight: next, lines: roundLines };
+  if (acting === 'player') return { fight: next, lines: [...roundLines, 'Your turn!'] };
   const enemy = next.fighters.enemy;
   const announcement = [...roundLines, incomingAttackAnnouncement(next)];
   if (!enemy.weapon.ranged) return { fight: next, lines: announcement };
@@ -286,7 +286,10 @@ function resolveHit(fight: Fight, total: number, math: string): Step {
   const lines = [attacker.name + (attacker.weapon.ranged ? ' fires ' : ' attacks with ') +
     attacker.weapon.name + ': ' + math +
     ' vs ' + (fight.defense === 'Cover' ? 'Take Cover' : fight.defense ?? 'base defense') + ' TN ' + tn + '. ' + (hit ? 'Hit.' : 'Miss.')];
-  return hit ? { fight: { ...fight, phase: 'damage' }, lines } : advanceTurn(fight, lines);
+  if (hit) return { fight: { ...fight, phase: 'damage' }, lines };
+  if (fight.acting === 'enemy' && fight.defense === 'Dodge') lines.push('You dodge the attack.');
+  if (fight.acting === 'enemy' && fight.defense === 'Parry') lines.push('You parry the attack.');
+  return advanceTurn(fight, lines);
 }
 
 /** Resolves an incoming attack using its saved roll and a currently valid defense. */

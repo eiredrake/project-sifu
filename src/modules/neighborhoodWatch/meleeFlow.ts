@@ -133,13 +133,13 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     nextScene = { ...scene, spawnSequence: sequence + 1, encounter: {
       id: scarecrow.id, statBlockId: scarecrow.id, kind: scarecrow.kind,
     } };
-    lines = ['The Scarecrow appears. Roll initiative.'];
+    lines = [scarecrow.name + ' appears. Roll initiative.'];
   } else if (!fight || fight.phase === 'finished') {
     const enemy = fight ? fight.escaped && fight.fighters.enemy.health > 0 ? fight.fighters.enemy : undefined
       : scene.encounter?.statBlockId === 'scarecrow' ? scarecrow : undefined;
     if (action !== 'melee:start' || !enemy || session.character.fields.health <= 0) return;
     fight = startFight(playerFighter(session), enemy);
-    lines = ['Melee begins. Roll initiative.'];
+    lines = [enemy.name + ' is ready to fight. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
     const result = rollFight(fight, face, scene.cover);
