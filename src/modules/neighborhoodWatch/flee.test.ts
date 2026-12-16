@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import type { EngineResult } from '../../engine/applyModuleRequests';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
-import { withCreationPoints } from './creationTestFixtures';
+import { withCreationPoints, withScarecrowEncounter } from './creationTestFixtures';
 import { neighborhoodWatchModule as module } from './module';
 import type { NeighborhoodWatchState } from './state';
 
@@ -99,7 +99,10 @@ test('failure spends the player turn and leaves the character in the square', ()
 });
 
 test('Avoid and Dodge stack, and returning after a saved exploding roll reaches the wounded opponent', () => {
-  const turn = fight(start());
+  const started = start();
+  const engaged = selectAction(withScarecrowEncounter(started.state), 'melee:start', module);
+  const initiative = submitRoll(engaged.state, [8], module);
+  const turn = submitRoll(initiative.state, [1], module);
   const state = stateOf(turn);
   const scene = state.scenes?.AA;
   const combat = scene?.melee;
@@ -110,21 +113,47 @@ test('Avoid and Dodge stack, and returning after a saved exploding roll reaches 
     scenes: { AA: { ...scene, melee: { ...combat, fighters: { ...combat.fighters, enemy: injury } } } },
   } };
   const attempt = selectAction(wounded, 'melee:flee:random', module);
-  expect(submitRoll(attempt.state, [6], module).state.currentRoomId).toBe('BA');
+  expect(attempt.events).toContainEqual(expect.objectContaining({
+    type: 'rollRequested', label: 'Flee (TN 8)',
+  }));
+  expect(submitRoll(attempt.state, [5], module).state.currentRoomId).toBe('BA');
   const exploding = submitRoll(attempt.state, [10], module);
   const resumed = restoreSession(JSON.parse(JSON.stringify(exploding)), module);
   module.gameViews?.validate(resumed.state);
-  expect(stateOf(resumed).scenes?.AA?.fleeAttempt).toEqual({ target: 'BA', dice: [10] });
+  expect(stateOf(resumed).scenes?.AA?.fleeAttempt).toEqual({ target: 'BA', tn: 8, dice: [10] });
   const escaped = submitRoll(resumed.state, [1], module);
   expect(stateOf(escaped).blocksTraveled).toBe(1);
   const discovered = submitRoll(escaped.state, [4], module);
   const returned = selectAction(discovered.state, 'travel:AA', module);
   expect(returned.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', actionId: 'melee:start', label: 'Attack Mugger',
+    type: 'actionOffered', actionId: 'melee:start', label: 'Attack Possessed Scarecrow',
   }));
   const restarted = selectAction(returned.state, 'melee:start', module);
   expect(stateOf(restarted).scenes?.AA?.encounter).toEqual(stateOf(turn).scenes?.AA?.encounter);
   expect(stateOf(restarted).scenes?.AA?.melee).toMatchObject({
     phase: 'initiative', fighters: { enemy: { health: 6, conditions: ['Wounded'] } },
   });
+});
+
+test('Dexterity and Chase set TN 11, which remains fixed after committing the escape', () => {
+  const turn = fight(start());
+  const state = stateOf(turn);
+  const scene = state.scenes?.AA;
+  const combat = scene?.melee;
+  if (!combat) throw new Error('Expected an active fight.');
+  const enemy = { ...combat.fighters.enemy, dexterity: 4, skills: { chase: 2 } };
+  const setup = { ...turn.state, moduleState: { ...state,
+    character: { ...state.character, fields: { ...state.character.fields,
+      skills: [{ id: 'dodge', rating: 2 }] } },
+    scenes: { AA: { ...scene, melee: { ...combat, fighters: { ...combat.fighters, enemy } } } },
+  } };
+  const attempt = selectAction(setup, 'melee:flee:random', module);
+  expect(attempt.events).toContainEqual(expect.objectContaining({
+    type: 'rollRequested', label: 'Flee (TN 11)',
+  }));
+  const restored = restoreSession(JSON.parse(JSON.stringify(attempt)), module);
+  expect(stateOf(restored).scenes?.AA?.fleeAttempt).toEqual({ target: 'BA', tn: 11, dice: [] });
+  const failed = submitRoll(restored.state, [7], module);
+  expect(stateOf(failed).scenes?.AA?.melee).toMatchObject({ phase: 'attack', acting: 'enemy' });
+  expect(submitRoll(restored.state, [8], module).state.currentRoomId).toBe('BA');
 });

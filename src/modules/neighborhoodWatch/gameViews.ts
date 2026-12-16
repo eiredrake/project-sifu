@@ -45,6 +45,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Validates the saved exit, optional legacy target number, and unresolved dice sequence. */
+function isFleeAttempt(value: unknown, rooms: readonly unknown[]): boolean {
+  return isRecord(value) && typeof value.target === 'string' && rooms.includes(value.target) &&
+    (value.tn === undefined || (typeof value.tn === 'number' &&
+      Number.isSafeInteger(value.tn) && value.tn > 0)) &&
+    Array.isArray(value.dice) && value.dice.every((face: unknown) => face === 10);
+}
+
 /** Validates plain and emphasized Scene Log entries from saves. */
 function isSceneLogEntry(value: unknown): boolean {
   return typeof value === 'string' || (isRecord(value) && typeof value.text === 'string' &&
@@ -179,7 +187,7 @@ function readState(state: GameState): NeighborhoodWatchState {
         (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
           ? (state.pendingRoll.actionId === 'melee:flee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
-              !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt)
+              !isFleeAttempt((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt, rooms)
             : state.pendingRoll.actionId === 'melee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).melee)

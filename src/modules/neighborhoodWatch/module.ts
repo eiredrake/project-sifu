@@ -290,13 +290,18 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   }];
 }
 
-const fleeCheck: Check = { ability: { kind: 'save', id: 'avoid' }, tn: 9 };
+const legacyFleeTn = 9;
 const fleeRollId = 'melee:flee:roll';
 
+/** Formats the target for a new or restored flee prompt. */
+function fleeRollLabel(tn: number): string {
+  return 'Flee (TN ' + tn + ')';
+}
+
 /** Requests the next die for a saved escape check. */
-function fleeRoll(continuation = false): ModuleRequest {
+function fleeRoll(tn: number, continuation = false): ModuleRequest {
   return { type: 'requestRoll', actionId: fleeRollId, mode: 'required', continuation,
-    diceExpression: '1d10', label: 'Flee' };
+    diceExpression: '1d10', label: fleeRollLabel(tn) };
 }
 
 /** Locks in the escape route before requesting the first die. */
@@ -312,10 +317,12 @@ function flee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
     : actionId === 'melee:flee:random' && open.length ? open[Math.floor(Math.random() * open.length)]
       : open.find(({ target }) => actionId === 'melee:flee:' + target);
   if (!exit) throw new Error('That escape route is no longer available.');
+  const enemy = fight.fighters.enemy;
+  const tn = 5 + enemy.dexterity + (enemy.skills.chase ?? 0);
   const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
-    ...scene, fleeAttempt: { target: exit.target, dice: [] },
+    ...scene, fleeAttempt: { target: exit.target, tn, dice: [] },
   } } };
-  return [{ type: 'replaceModuleState', moduleState: updated }, fleeRoll()];
+  return [{ type: 'replaceModuleState', moduleState: updated }, fleeRoll(tn)];
 }
 
 /** Resolves one die of the persisted flee check and spends the turn on failure. */
@@ -327,14 +334,16 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
   const dice = [...attempt.dice, face];
   const fields = characterFields(session.character.fields);
   const dodge = fields.skills.find((skill) => typeof skill !== 'string' && skill.id === 'dodge');
-  const result = resolveCheck(dice, fields, fleeCheck, typeof dodge === 'object' ? dodge.rating : 0);
+  const tn = attempt.tn ?? legacyFleeTn;
+  const result = resolveCheck(dice, fields, { ability: { kind: 'save', id: 'avoid' }, tn },
+    typeof dodge === 'object' ? dodge.rating : 0);
   if (!result) {
     return [{ type: 'replaceModuleState', moduleState: { ...session, scenes: {
-      ...session.scenes, [scene.locationId]: { ...scene, fleeAttempt: { ...attempt, dice } },
-    } } }, fleeRoll(true)];
+      ...session.scenes, [scene.locationId]: { ...scene, fleeAttempt: { ...attempt, tn, dice } },
+    } } }, fleeRoll(tn, true)];
   }
   const exit = escapeRoutes(session).open.find(({ target }) => target === attempt.target);
-  if (!result.success || !exit) {
+  if (result.total < tn || !exit) {
     const message = 'You fail to escape and lose your turn.';
     const step = advanceTurn(fight, [message]);
     const failed = { ...scene, fleeAttempt: undefined, melee: step.fight,
@@ -893,7 +902,7 @@ const moduleDefinition = {
       const [group, check] = actionId?.split(':') ?? [];
       const rollLabel = actionId === 'discover-location' ? 'Discover'
         : actionId === 'dodge-car' ? 'Dodge' : actionId === 'search-scene' ? 'Search'
-          : actionId === fleeRollId ? 'Flee'
+          : actionId === fleeRollId ? fleeRollLabel(scene?.fleeAttempt?.tn ?? legacyFleeTn)
             : group === 'road' && Object.hasOwn(roadRollLabels, check) ? roadRollLabels[check as RoadCheckId]
               : group === 'alley' && Object.hasOwn(alleyRollLabels, check) ? alleyRollLabels[check as AlleyCheckId]
                 : actionId === 'melee:roll' && session && scene

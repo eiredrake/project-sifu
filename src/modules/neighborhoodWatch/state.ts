@@ -63,7 +63,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly roadEvent?: RoadEvent;
   readonly melee?: Fight;
   readonly cover?: readonly CoverObject[];
-  readonly fleeAttempt?: { readonly target: LocationId; readonly dice: readonly number[] };
+  readonly fleeAttempt?: { readonly target: LocationId; readonly tn?: number; readonly dice: readonly number[] };
   readonly spawnSequence?: number;
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;

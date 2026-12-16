@@ -274,3 +274,10 @@ Release PROD and Deploy PROD are deferred.
 
 - [AI collaborator instructions](AGENTS.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
+
+## Neighborhood Watch fleeing
+
+Escape checks use Avoid + Dodge + exploding 1d10 against 5 + the adversary’s
+Dexterity + Chase. A pending attempt keeps its chosen exit, target, and dice
+across reloads. Attempts already underway in older saves keep their original
+target of 9. A successful escape leaves the living opponent in that scene.
