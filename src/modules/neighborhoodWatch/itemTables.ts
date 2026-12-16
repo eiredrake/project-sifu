@@ -3,9 +3,9 @@ import { findGear, gearTable, type GearId } from './gear';
 
 type Row = readonly [min: number, max: number, id: GearId | null];
 
-/** Defines a weighted ordinary d10 table with one concrete item or no-item result per row. */
-function itemTable(id: string, rows: readonly Row[]): RollTable {
-  return { id, diceExpression: '1d10', rows: rows.map(([min, max, gearId]) => ({
+/** Defines a weighted ordinary dice table with one concrete item or no-item result per row. */
+function itemTable(id: string, rows: readonly Row[], sides = 10): RollTable {
+  return { id, diceExpression: `1d${sides}`, rows: rows.map(([min, max, gearId]) => ({
     id: gearId ?? 'no-armor', min, max,
     outcome: { type: 'result', result: {
       id: gearId ?? 'no-armor', label: gearId ? gearTable[gearId].name : 'No Armor',
@@ -19,11 +19,17 @@ function singleFaces(ids: readonly GearId[]): Row[] {
   return ids.map((id, index) => [index + 1, index + 1, id]);
 }
 
+export const equipmentRollId = 'discover-equipment';
+
 export const itemTables = {
   consumables: itemTable('consumables', singleFaces(['food', 'water', 'ammunition', 'first-aid-supplies',
     'medicine', 'antitoxin', 'fuel', 'batteries', 'repair-supplies', 'hygiene-supplies'])),
-  equipment: itemTable('equipment', singleFaces(['lockpicks', 'two-way-radio', 'mobile-phone', 'flashlight',
-    'binoculars', 'street-map', 'rope', 'gas-mask', 'bedroll', 'first-aid-kit'])),
+  equipment: itemTable('equipment', [
+    [1, 7, 'lockpicks'], [8, 14, 'two-way-radio'], [15, 23, 'mobile-phone'], [24, 37, 'flashlight'],
+    [38, 44, 'binoculars'], [45, 54, 'street-map'], [55, 66, 'rope'], [67, 70, 'gas-mask'],
+    [71, 79, 'bedroll'], [80, 89, 'first-aid-kit'], [90, 93, 'shooters-earmuffs'],
+    [94, 97, 'duty-belt'], [98, 100, 'handcuffs'],
+  ], 100),
   armor: itemTable('armor', [[1, 1, null], [2, 3, 'civilian-vest'], [4, 4, 'civilian-helmet'],
     [5, 6, 'knee-pads'], [7, 7, 'elbow-pads'], [8, 8, 'leather-jacket'],
     [9, 9, 'military-vest'], [10, 10, 'military-helmet']]),

@@ -7,31 +7,44 @@ import type { CarriedStack, NeighborhoodWatchState } from './state';
 const baseSlots = 10;
 const rationsPerSlot = 5;
 const slotsBySize = { small: 1, medium: 2, large: 3 };
-const storageSlots = ['bag', 'outerLayer'] as const;
+const storageSlots = ['bag', 'outerLayer', 'belt'] as const;
 export const inventoryActionPrefix = 'inventory:';
 
 /** Counts capacity and aggregates ration and ammunition stacks across instance boundaries. */
 export function carryingCapacity(session: Pick<NeighborhoodWatchState, 'inventory' | 'capacityGear'>) {
-  const total = storageSlots.reduce((sum, slot) =>
-    sum + (findGear(session.capacityGear?.[slot]?.itemId ?? '')?.capacity?.bonus ?? 0), baseSlots);
+  const bonuses = storageSlots.flatMap((slot) => findGear(session.capacityGear?.[slot]?.itemId ?? '')?.capacity ?? []);
+  const unrestricted = baseSlots + bonuses.reduce((sum, bonus) => sum + (bonus.smallOnly ? 0 : bonus.bonus), 0);
+  const restricted = bonuses.reduce((sum, bonus) => sum + (bonus.smallOnly ? bonus.bonus : 0), 0);
+  const total = unrestricted + restricted;
   const grouped = new Map<string, number>();
   let used = 0;
+  let nonSmall = 0;
   for (const { itemId, quantity } of session.inventory) {
     if (quantity <= 0) continue;
     const gear = findGear(itemId);
     if (gear?.stackRule) grouped.set(itemId, (grouped.get(itemId) ?? 0) + quantity);
-    else used += slotsBySize[gear?.size ?? 'small'] * quantity;
+    else {
+      const size = gear?.size ?? 'small';
+      const slots = slotsBySize[size] * quantity;
+      used += slots;
+      if (size !== 'small') nonSmall += slots;
+    }
   }
   for (const [itemId, quantity] of grouped) {
-    used += findGear(itemId)?.stackRule === 'ration' ? Math.ceil(quantity / rationsPerSlot) : 1;
+    const gear = findGear(itemId);
+    const slots = gear?.stackRule === 'ration' ? Math.ceil(quantity / rationsPerSlot) : 1;
+    used += slots;
+    if (gear?.size && gear.size !== 'small') nonSmall += slots;
   }
-  return { total, used, available: Math.max(0, total - used), excess: Math.max(0, used - total) };
+  return { total, used, restricted, available: Math.max(0, total - used),
+    excess: Math.max(0, used - total, nonSmall - unrestricted) };
 }
 
 /** Presents capacity and individual carried or equipped stacks. */
 export function inventoryDisplay(session: NeighborhoodWatchState) {
-  const { used, total, excess } = carryingCapacity(session);
-  const value = used + ' / ' + total + ' slots used' + (excess ? ' (' + excess + ' over capacity)' : '');
+  const { used, total, excess, restricted } = carryingCapacity(session);
+  const value = used + ' / ' + total + ' slots used' +
+    (restricted ? ' (' + restricted + ' small-item slots)' : '') + (excess ? ' (' + excess + ' over capacity)' : '');
   const items = [
     ...session.inventory.map((stack) => stackName(stack) + ' ×' + stack.quantity),
     ...[session.equippedWeaponStack, ...Object.values(session.capacityGear ?? {})].flatMap((stack) =>

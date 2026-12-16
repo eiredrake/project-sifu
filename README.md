@@ -339,3 +339,15 @@ attacks are authored data for now and combat uses the designated weapon.
 Dog breed is flavor text in the export, with no breed table. Military loadout
 odds use a 3/3/4 split, and firearms without an authored damage number use the
 matching catalog damage.
+
+## Neighborhood Watch Equipment loot
+
+New Store loot offers Discover Equipment through the existing roll controls.
+App rolls and manual results share the module’s weighted d100 table. The
+result stays in the scene until picked up. Existing Store loot and carried
+gear retain their original items.
+
+Shooter’s Earmuffs grant sound immunity while worn. No shipped encounter or
+event currently deals sound damage. The Duty Belt adds five small-item slots.
+Handcuffs retain their humanoid, non-spectral restraint rule in the catalog.
+Applying restraints in play is deferred.

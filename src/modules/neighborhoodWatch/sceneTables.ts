@@ -133,7 +133,7 @@ const regionalTables = [
   table('alley-loot', [result('alley-loot', 'An overturned delivery crate rests near the drain.',
     { gear: 'work-gloves' }, 'loot')]),
   table('house-loot', [result('house-loot', 'A first-aid box sits on the kitchen counter.', { gear: 'bandages' }, 'loot')]),
-  table('store-loot', [result('store-loot', 'A display has collapsed beside the checkout.', { gear: 'flashlight' }, 'loot')]),
+  table('store-loot', [result('store-equipment', 'A display has collapsed beside the checkout.')]),
   table('cemetery-events', [result('cemetery-chime', 'A small bell hangs from an iron gate.',
     { event: 'The bell gives a single faint chime.' }, 'event')]),
   table('sewer-loot', [result('sewer-loot', 'A maintenance shelf hangs above the first rung.', { gear: 'work-gloves' }, 'loot')]),

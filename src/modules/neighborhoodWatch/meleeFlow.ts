@@ -1,3 +1,4 @@
+import { wornImmunities } from './wornProtection';
 import { availableCover } from './cover';
 import { changeInventory } from './capacity';
 import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
@@ -119,6 +120,7 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
     masterMartialArtist: hasCreationTrait(session, 'boons', 'master-martial-artist') || undefined,
     skills: Object.fromEntries(fields.skills.flatMap((entry) => typeof entry === 'string'
       ? [] : [[entry.id.toLowerCase(), entry.rating]])),
+    wornImmunities: session.capacityGear?.ears ? wornImmunities(session) : undefined,
     roomToEvade: true };
 }
 

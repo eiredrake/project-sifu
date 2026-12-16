@@ -2,6 +2,7 @@ import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionP
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
 import { changeInventory, inventoryDisplay, inventoryActionPrefix, requireSpace } from './capacity';
+import { equipmentRollId, itemTables, rollCatalogItem } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
@@ -376,6 +377,9 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
+    ...(scene?.discoveryId === 'store-equipment' ? [{ type: 'requestRoll' as const,
+      actionId: equipmentRollId, label: 'Discover Equipment', diceExpression: itemTables.equipment.diceExpression,
+      mode: 'optional' as const }] : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
     ...combatControls(session, scene),
@@ -927,7 +931,7 @@ const moduleDefinition = {
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       const actionId = request.state.pendingRoll?.actionId;
       const [group, check] = actionId?.split(':') ?? [];
-      const rollLabel = (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
+      const rollLabel = actionId === equipmentRollId ? 'Discover Equipment' : (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
         : actionId === 'dodge-car' ? 'Dodge' : actionId === 'search-scene' ? 'Search'
           : actionId === fleeRollId ? fleeRollLabel(scene?.fleeAttempt?.tn ?? legacyFleeTn)
             : group === 'road' && Object.hasOwn(roadRollLabels, check) ? roadRollLabels[check as RoadCheckId]
@@ -1062,6 +1066,19 @@ const moduleDefinition = {
         },
         ...(isCreating ? startingPicker() : []),
       ];
+    }
+
+    if (request.type === 'rollCompleted' && request.actionId === equipmentRollId) {
+      const session = combatSession;
+      if (!session || !activeScene || activeScene.discoveryId !== 'store-equipment' ||
+          request.state.currentRoomId !== activeScene.locationId) return [];
+      const item = rollCatalogItem('equipment', () => request.faces[0]);
+      const scene = { ...activeScene, discoveryId: 'store-equipment-resolved',
+        visibleGear: [...(activeScene.visibleGear ?? []), ...(item ? [{
+          id: activeScene.locationId + ':equipment:' + item.id, gearId: item.id as GearInstance['gearId'],
+        }] : [])] };
+      const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: scene } };
+      return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false)];
     }
 
     if (request.type === 'rollCompleted' &&

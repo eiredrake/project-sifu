@@ -3,9 +3,9 @@ import type { Tag, Taggable } from '../../engine/tags';
 import type { DamageType } from './melee';
 import { neighborhoodTags as tags } from './tags';
 
-export type CapacitySlot = 'bag' | 'outerLayer';
+export type CapacitySlot = 'bag' | 'outerLayer' | 'belt';
 export type EquipmentSlot = CapacitySlot | 'top' | 'pants' | 'footwear' | 'head' |
-  'hands' | 'knees' | 'elbows' | 'bodyArmor';
+  'hands' | 'knees' | 'elbows' | 'bodyArmor' | 'ears';
 
 /** Resolves the worn slot for an item, including clothing that grants no storage. */
 export function equipmentSlot(id: string): EquipmentSlot | undefined {
@@ -14,7 +14,7 @@ export function equipmentSlot(id: string): EquipmentSlot | undefined {
   const slots: Partial<Record<string, EquipmentSlot>> = {
     top: 'top', clothing: 'top', pants: 'pants', footwear: 'footwear',
     'warm-hat': 'head', 'civilian-helmet': 'head', 'military-helmet': 'head',
-    gloves: 'hands', 'work-gloves': 'hands', 'knee-pads': 'knees', 'elbow-pads': 'elbows',
+    'shooters-earmuffs': 'ears', gloves: 'hands', 'work-gloves': 'hands', 'knee-pads': 'knees', 'elbow-pads': 'elbows',
     'military-vest': 'bodyArmor', 'leather-jacket': 'outerLayer', raincoat: 'outerLayer',
     'heavy-jacket': 'outerLayer',
   };
@@ -32,7 +32,9 @@ export type GearDefinition = Taggable & {
   readonly isPortable: boolean;
   readonly size?: ItemSize;
   readonly stackRule?: 'ration' | 'ammunition' | 'currency';
-  readonly capacity?: { readonly slot: CapacitySlot; readonly bonus: number };
+  readonly capacity?: { readonly slot: CapacitySlot; readonly bonus: number; readonly smallOnly?: boolean };
+  readonly wornImmunities?: readonly DamageType[];
+  readonly restraint?: { readonly requiresHumanoid: true; readonly excludesSpectral: true };
   readonly armorBonus?: number;
   readonly clothingNote?: number | null;
   readonly baseDamage?: number;
@@ -44,7 +46,7 @@ export type GearDefinition = Taggable & {
 /** Defines one item, keeping the existing examination and pickup conventions. */
 function item(id: string, name: string, category: Category, description: string,
   data: Partial<Pick<GearDefinition, 'tags' | 'armorBonus' | 'clothingNote' |
-    'baseDamage' | 'damageType' | 'notes' | 'size' | 'stackRule' | 'capacity'>> = {}): GearDefinition {
+    'baseDamage' | 'damageType' | 'notes' | 'size' | 'stackRule' | 'capacity' | 'wornImmunities' | 'restraint'>> = {}): GearDefinition {
   return { id, name, category, description, examination: description,
     isPortable: category !== 'vehicle' && id !== 'hand-to-hand', ...data };
 }
@@ -109,7 +111,12 @@ export const gearTable = {
   'gas-mask': item('gas-mask', 'Gas Mask', 'equipment', 'A face mask with a filter housing.'),
   'bedroll': item('bedroll', 'Bedroll', 'equipment', 'A rolled sleeping mat and bedding.'),
   'first-aid-kit': item('first-aid-kit', 'First Aid Kit', 'equipment', 'A case containing basic first aid equipment.', { size: 'medium' }),
-  'handcuffs': item('handcuffs', 'Handcuffs', 'equipment', 'A pair of metal restraints.'),
+  'shooters-earmuffs': item('shooters-earmuffs', 'Shooter’s Earmuffs', 'equipment',
+    'While worn, they protect against sound-based attacks and events.', { wornImmunities: ['sound'] }),
+  'duty-belt': item('duty-belt', 'Duty Belt', 'equipment', 'Adds five slots for small items when worn.',
+    { capacity: { slot: 'belt', bonus: 5, smallOnly: true } }),
+  handcuffs: item('handcuffs', 'Handcuffs', 'equipment', 'Can restrain a humanoid that is not spectral.',
+    { restraint: { requiresHumanoid: true, excludesSpectral: true } }),
   'fire-resistant-jacket': item('fire-resistant-jacket', 'Fire-Resistant Jacket', 'clothing',
     'A firefighter’s protective outer jacket.', { size: 'medium', capacity: { slot: 'outerLayer', bonus: 0 } }),
   'civilian-vest': item('civilian-vest', 'Civilian Vest', 'armor', 'A civilian protective vest.',

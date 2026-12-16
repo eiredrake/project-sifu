@@ -8,7 +8,7 @@ import type { Adversary, NPC } from '../../engine/character';
 import { neighborhoodTags as tags } from './tags';
 
 export const defenseBaseline = 5;
-export type DamageType = 'slashing' | 'piercing' | 'blunt' | 'fire';
+export type DamageType = 'slashing' | 'piercing' | 'blunt' | 'fire' | 'sound';
 export type Defense = 'Dodge' | 'Parry' | 'Block' | 'Cover';
 export type Side = 'player' | 'enemy';
 export type Phase = 'initiative' | 'turn' | 'defend' | 'attack' | 'damage' | 'absorb' | 'finished';
@@ -45,6 +45,7 @@ export type Fighter = Pick<Adversary, 'tags'> & {
   readonly ammunition?: number;
   readonly resistances?: Readonly<Partial<Record<DamageType, number>>>;
   readonly immunity?: readonly DamageType[];
+  readonly wornImmunities?: readonly DamageType[];
   readonly vulnerability?: readonly DamageType[];
   readonly modifier?: number;
 };
@@ -91,7 +92,7 @@ const sickle: Weapon = {
   name: 'Sickle', skill: 'blades', damage: 1, fixedDamage: 6, type: 'slashing', parry: true, canBeParried: true,
 };
 
-const damageTypes = ['slashing', 'piercing', 'blunt', 'fire'] as const;
+const damageTypes = ['slashing', 'piercing', 'blunt', 'fire', 'sound'] as const;
 
 /** Rejects damage traits that conflict with vulnerability or have invalid reduction values. */
 function validateDamageTraits(fighter: Fighter): void {
@@ -357,7 +358,7 @@ function resolveDamage(fight: Fight, total: number, lines: string[],
     if (coverWear) lines.push(cover.name + ' loses 1 resistance (' + (cover.resistance - 1) + ' left).');
     if (incoming === 0) return finishAttack(fight, 0, lines);
   }
-  const immune = defender.immunity?.includes(type);
+  const immune = defender.immunity?.includes(type) || defender.wornImmunities?.includes(type);
   const bypass = immune && fight.acting === 'player' && attacker.masterMartialArtist &&
     (type === 'blunt' || (!attacker.weapon.ranged && (type === 'slashing' || type === 'piercing')));
   if (immune && !bypass) {

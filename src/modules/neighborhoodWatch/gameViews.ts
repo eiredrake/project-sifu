@@ -5,6 +5,7 @@ import { isStarterKitSelection } from './starterKits';
 import { isWeaponName, stackName } from './inventoryStack';
 import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
 import { traitCatalog } from './traitCatalog';
+import { equipmentRollId, itemTables } from './itemTables';
 import { poolMaximum } from './creationOptions';
 import { customizationRatings } from './customization';
 import type { GameView, GameViews } from '../../engine/gameViews';
@@ -212,7 +213,11 @@ function readState(state: GameState): NeighborhoodWatchState {
         ? state.pendingRoll.actionId !== 'random-start' || state.pendingRoll.diceExpression !== '2d10'
         :
         (Object.hasOwn(session.discoveredLocations, state.currentRoomId)
-          ? (state.pendingRoll.diceExpression !== '1d10' || (state.pendingRoll.actionId === 'melee:flee:roll'
+          ? (state.pendingRoll.actionId === equipmentRollId
+            ? state.pendingRoll.diceExpression !== itemTables.equipment.diceExpression ||
+              !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
+              (session.scenes[state.currentRoomId] as Record<string, unknown>).discoveryId !== 'store-equipment'
+            : state.pendingRoll.diceExpression !== '1d10' || (state.pendingRoll.actionId === 'melee:flee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isFleeAttempt((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt, rooms)
             : state.pendingRoll.actionId === 'melee:roll'
