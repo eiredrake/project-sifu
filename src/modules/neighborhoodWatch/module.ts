@@ -31,8 +31,8 @@ import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
 import { changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
-import { scarecrow } from './melee';
-import { inMelee, meleeControls, meleeScenePrompt, meleeStep, migrateSavedMelee } from './meleeFlow';
+import { scarecrow, sceneAdversary } from './melee';
+import { inMelee, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -258,8 +258,13 @@ function escapeRoutes(session: NeighborhoodWatchState) {
 function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene,
   continuation = false): readonly ModuleRequest[] {
   const controls = meleeControls(session, scene, continuation);
+  if (openingAnnouncement(scene)) return [
+    { type: 'offerAction', actionId: 'melee:start', label: 'Roll Initiative', startsRoll: true },
+    fleeAction(session),
+    { type: 'offerAction', actionId: 'melee:opening-stealth', label: 'Stealth', startsRoll: true },
+  ];
+  if (scene?.hiddenFromEncounter) return [];
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
-  const { open, arrival } = escapeRoutes(session);
   const inventory = inventoryDisplay(session);
   return [...controls, {
     type: 'offerAction', actionId: 'melee:equip', label: 'Equip Weapon',
@@ -268,7 +273,13 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   }, {
     type: 'offerAction', actionId: 'melee:inventory', label: 'Inventory',
     description: inventory.value, items: inventory.items, choices: [],
-  }, {
+  }, fleeAction(session)];
+}
+
+/** Offers the same escape routes before and during combat. */
+function fleeAction(session: NeighborhoodWatchState): ModuleRequest {
+  const { open, arrival } = escapeRoutes(session);
+  return {
     type: 'offerAction', actionId: 'melee:flee', label: 'Flee',
     description: arrival ? 'Return the way you came.'
       : open.length ? 'Open exits: ' + open.map(({ direction }) => direction).join(', ') + '.'
@@ -278,11 +289,52 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
         ...open.map(({ direction, target }) => ({ actionId: 'melee:flee:' + target, label: direction })),
         { actionId: 'melee:flee:random', label: 'Random Direction' },
       ] : [],
-  }];
+  };
 }
 
 const legacyFleeTn = 9;
 const fleeRollId = 'melee:flee:roll';
+const openingStealthRollId = 'melee:opening-stealth:roll';
+
+/** Starts initiative after logging the failed attempt to avoid the encounter. */
+function failedOpening(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
+  message: string): readonly ModuleRequest[] {
+  const updatedScene = { ...scene, fleeAttempt: undefined, openingStealth: undefined,
+    log: [...sceneHistory(scene), message] };
+  const step = meleeStep(session, updatedScene, 'melee:start');
+  if (!step) return [];
+  return [{ type: 'replaceModuleState', moduleState: step.session },
+    ...[message, ...step.lines].map((line) => logText(line)),
+    ...combatControls(step.session, step.session.scenes?.[scene.locationId])];
+}
+
+/** Requests or continues the opening Stealth check with its persisted target. */
+function openingStealthRoll(tn: number, continuation = false): ModuleRequest {
+  return { type: 'requestRoll', actionId: openingStealthRollId, mode: 'required', continuation,
+    diceExpression: '1d10', label: 'Stealth (TN ' + tn + ')' };
+}
+
+/** Resolves Stealth against the adversary's Notice for this visit only. */
+function openingStealth(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
+  face?: number): readonly ModuleRequest[] {
+  if (!openingAnnouncement(scene)) return [];
+  const enemy = scene.melee?.fighters.enemy ?? sceneAdversary(scene.encounter);
+  if (!enemy) return [];
+  const saved = scene.openingStealth;
+  const tn = saved?.tn ?? 5 + (enemy.skills.notice ?? 0);
+  const dice = face === undefined ? [] : [...(saved?.dice ?? []), face];
+  if (face !== undefined && !saved) return [];
+  const fields = characterFields(session.character.fields);
+  const check = { ability: { kind: 'skill', id: 'stealth' }, tn } as const;
+  const result = face === undefined ? null : resolveCheck(dice, fields, check);
+  if (result && result.total < tn) return failedOpening(session, scene, 'You fail to hide. Roll initiative.');
+  const message = 'You slip out of sight and can explore without interference this visit.';
+  const updatedScene = result ? { ...scene, openingStealth: undefined, hiddenFromEncounter: true,
+    log: [...sceneHistory(scene), message] } : { ...scene, openingStealth: { tn, dice } };
+  const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: updatedScene } };
+  return [{ type: 'replaceModuleState', moduleState: updated }, ...(result
+    ? [logText(message), ...locationRequests(updated, false)] : [openingStealthRoll(tn, face !== undefined)])];
+}
 
 /** Formats the target for a new or restored flee prompt. */
 function fleeRollLabel(tn: number): string {
@@ -299,8 +351,9 @@ function fleeRoll(tn: number, continuation = false): ModuleRequest {
 function flee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   actionId: string): readonly ModuleRequest[] {
   const fight = scene.melee;
-  if (fight?.phase !== 'turn' || fight.acting !== 'player') {
-    throw new Error('You can only flee on your combat turn.');
+  const opening = Boolean(openingAnnouncement(scene));
+  if (!opening && (fight?.phase !== 'turn' || fight.acting !== 'player')) {
+    throw new Error('You can only flee when you can act.');
   }
   const { open, arrival } = escapeRoutes(session);
   const exit = arrival
@@ -308,7 +361,8 @@ function flee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
     : actionId === 'melee:flee:random' && open.length ? open[Math.floor(Math.random() * open.length)]
       : open.find(({ target }) => actionId === 'melee:flee:' + target);
   if (!exit) throw new Error('That escape route is no longer available.');
-  const enemy = fight.fighters.enemy;
+  const enemy = fight?.fighters.enemy ?? sceneAdversary(scene.encounter);
+  if (!enemy) return [];
   const tn = 5 + enemy.dexterity + (enemy.skills.chase ?? 0);
   const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: {
     ...scene, fleeAttempt: { target: exit.target, tn, dice: [] },
@@ -321,7 +375,8 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
   face: number): readonly ModuleRequest[] {
   const fight = scene.melee;
   const attempt = scene.fleeAttempt;
-  if (!attempt || fight?.phase !== 'turn' || fight.acting !== 'player') return [];
+  const opening = Boolean(openingAnnouncement(scene));
+  if (!attempt || (!opening && (fight?.phase !== 'turn' || fight.acting !== 'player'))) return [];
   const dice = [...attempt.dice, face];
   const fields = characterFields(session.character.fields);
   const dodge = fields.skills.find((skill) => typeof skill !== 'string' && skill.id === 'dodge');
@@ -336,6 +391,8 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
   }
   const exit = escapeRoutes(session).open.find(({ target }) => target === attempt.target);
   if (result.total < tn || !exit) {
+    if (opening) return failedOpening(session, scene, 'You fail to escape. Roll initiative.');
+    if (!fight) return [];
     const message = 'You fail to escape and lose your turn.';
     const step = advanceTurn(fight, [message]);
     const failed = { ...scene, fleeAttempt: undefined, melee: step.fight,
@@ -346,8 +403,10 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
       ...combatControls(updated, failed)];
   }
   const escaped: NeighborhoodWatchScene = {
-    ...scene, fleeAttempt: undefined, melee: { ...fight, phase: 'finished', dice: [], escaped: true },
-    log: [...sceneHistory(scene), 'You flee ' + exit.direction.toLowerCase() + ' from combat.'],
+    ...scene, fleeAttempt: undefined,
+    melee: fight ? { ...fight, phase: 'finished', dice: [], escaped: true } : undefined,
+    log: [...sceneHistory(scene), 'You flee ' + exit.direction.toLowerCase() +
+      (opening ? ' before combat.' : ' from combat.')],
   };
   return travelTo({ ...session, scenes: { ...session.scenes, [scene.locationId]: escaped } }, exit.target);
 }
@@ -359,6 +418,11 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   const scene = session.scenes?.[location];
   if (inMelee(scene)) return [
     ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session.time)] : []),
+    ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
+    ...combatControls(session, scene),
+  ];
+  if (scene && openingAnnouncement(scene)) return [
+    sceneText(scene, defaultUnits, locationName(session, location), session.time),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...combatControls(session, scene),
   ];
@@ -759,7 +823,10 @@ const moduleDefinition = {
 
   scenePrompt(state) {
     const session = state.moduleState as NeighborhoodWatchState | undefined;
-    return session && !session.gameOver ? meleeScenePrompt(session.scenes?.[session.currentLocationId]) : undefined;
+    if (!session || session.gameOver) return undefined;
+    const scene = session.scenes?.[session.currentLocationId];
+    const opening = openingAnnouncement(scene);
+    return opening ? { title: opening } : meleeScenePrompt(scene);
   },
 
   gameOver(state) {
@@ -774,12 +841,20 @@ const moduleDefinition = {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
       : undefined;
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
+    if (request.type === 'actionSelected' && openingAnnouncement(activeScene) &&
+        !['melee:start', 'melee:opening-stealth'].includes(request.actionId) &&
+        !request.actionId.startsWith('melee:flee:')) return [];
     if ((request.type === 'actionSelected' || request.type === 'rollCompleted') &&
         (request.actionId.startsWith('melee:') ||
           (request.type === 'actionSelected' && request.actionId.startsWith(weaponEquipPrefix) &&
             inMelee(activeScene)))) {
       const scene = activeScene;
       if (!combatSession || !scene || request.state.currentRoomId !== scene.locationId) return [];
+      if ((request.type === 'actionSelected' && request.actionId === 'melee:opening-stealth') ||
+          (request.type === 'rollCompleted' && request.actionId === openingStealthRollId)) {
+        return openingStealth(combatSession, scene,
+          request.type === 'rollCompleted' ? request.faces[0] : undefined);
+      }
       if (request.type === 'rollCompleted' && request.actionId === fleeRollId) {
         return resolveFlee(combatSession, scene, request.faces[0]);
       }
@@ -928,7 +1003,9 @@ const moduleDefinition = {
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       const actionId = request.state.pendingRoll?.actionId;
       const [group, check] = actionId?.split(':') ?? [];
-      const rollLabel = actionId === equipmentRollId ? 'Discover Equipment' : (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
+      const rollLabel = actionId === openingStealthRollId && scene?.openingStealth
+        ? 'Stealth (TN ' + scene.openingStealth.tn + ')'
+        : actionId === equipmentRollId ? 'Discover Equipment' : (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
         : actionId === 'dodge-car' ? 'Dodge' : actionId === 'search-scene' ? 'Search'
           : actionId === fleeRollId ? fleeRollLabel(scene?.fleeAttempt?.tn ?? legacyFleeTn)
             : group === 'road' && Object.hasOwn(roadRollLabels, check) ? roadRollLabels[check as RoadCheckId]
@@ -1176,12 +1253,14 @@ const moduleDefinition = {
       const id = session.currentLocationId;
       if (session.discoveredLocations[id]) {
         const scene = session.scenes?.[id];
+        const fresh = scene ? { ...scene, hiddenFromEncounter: undefined } : undefined;
+        const opening = openingAnnouncement(fresh);
         const updated = { ...session,
           earlierVisits: { ...session.earlierVisits, [id]: [
             ...(session.earlierVisits?.[id] ?? []), scene ? sceneHistory(scene) : [],
           ] },
-          ...(scene ? { arrivalLog: undefined, scenes: { ...session.scenes,
-            [id]: { ...scene, log: session.arrivalLog ?? [] } } } : {}),
+          ...(fresh ? { arrivalLog: undefined, scenes: { ...session.scenes,
+            [id]: { ...fresh, log: [...(session.arrivalLog ?? []), ...(opening ? [opening] : [])] } } } : {}),
         };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
       }

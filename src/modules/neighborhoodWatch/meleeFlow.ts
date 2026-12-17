@@ -107,12 +107,21 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     continuation, label }];
 }
 
+/** Reads the announcement for a hostile opponent the player can still avoid. */
+export function openingAnnouncement(scene?: NeighborhoodWatchScene): string | undefined {
+  if (!scene?.encounter?.opening || scene.hiddenFromEncounter) return undefined;
+  const fight = scene.melee;
+  if (fight && (fight.phase !== 'finished' || !fight.escaped || fight.fighters.enemy.health <= 0)) return undefined;
+  return scene.encounter.opening;
+}
+
 /** Supplies stage text without introducing a second set of combat actions. */
 export function meleeScenePrompt(scene?: NeighborhoodWatchScene) {
   const fight = scene?.melee;
   if (!fight || fight.phase === 'finished') return undefined;
   if (fight.phase === 'turn') return { title: 'It’s your turn!', unavailableActions: ['Stealth'] };
-  if (fight.phase === 'initiative') return { title: 'Roll for Initiative' };
+  if (fight.phase === 'initiative') return { title: fight.surprised === 'player'
+    ? 'You are ambushed by ' + fight.fighters.enemy.name + '!' : 'Roll for Initiative' };
   if (fight.acting === 'player') {
     const attack = playerAttackPhrase(fight.fighters.player.weapon);
     return { title: fight.phase === 'attack' ? attack + '…' : attack + '… hit!' };
@@ -167,7 +176,8 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     nextScene = { ...scene, spawnSequence: sequence + 1, encounter: {
       id: mugger.id, statBlockId: 'test-mugger', kind: mugger.kind,
     } };
-    lines = [mugger.name + ' appears. Roll initiative.'];
+    lines = [choice.surprised === 'player' ? 'You are ambushed by ' + mugger.name + '!'
+      : mugger.name + ' appears. Roll initiative.'];
   } else if (!fight || fight.phase === 'finished') {
     const enemy = fight ? fight.escaped && fight.fighters.enemy.health > 0 ? fight.fighters.enemy : undefined
       : sceneAdversary(scene.encounter);

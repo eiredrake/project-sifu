@@ -364,3 +364,11 @@ defenses and follow-up rolls. Message-only outcomes use Dice Result Duration
 and can be dismissed by tapping outside. Block resolves with hidden dice and
 reports the actual Health loss. Stealth is visible as unavailable because
 combat does not yet offer a Stealth action.
+
+New naturally discovered looters and muggers open with Roll Initiative,
+Flee, and Stealth. Opening Flee uses the existing escape rules. Stealth
+uses its rating plus exploding d10 against 5 plus the enemy's Notice.
+Success allows exploration for the rest of the visit. Returning opens
+the encounter again with its saved Health. A failed escape or Stealth
+check starts initiative. Forced ambushes keep their existing surprise
+sequence.

@@ -220,6 +220,9 @@ function readState(state: GameState): NeighborhoodWatchState {
             : state.pendingRoll.diceExpression !== '1d10' || (state.pendingRoll.actionId === 'melee:flee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isFleeAttempt((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt, rooms)
+            : state.pendingRoll.actionId === 'melee:opening-stealth:roll'
+            ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
+              !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).openingStealth)
             : state.pendingRoll.actionId === 'melee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isRecord((session.scenes[state.currentRoomId] as Record<string, unknown>).melee)

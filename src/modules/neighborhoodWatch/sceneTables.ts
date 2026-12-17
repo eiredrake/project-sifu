@@ -60,7 +60,7 @@ const linked = [
     encounter('mugger', 'A mugger steps out from a bus shelter and demands your bag.', 'npc'),
     result('no-encounter', 'The road is empty. Nothing moves at the crossing.'),
     encounter('policeman', 'A policeman looks up from the door of a parked cruiser.', 'npc'),
-    encounter('looters', 'Looters hurry across the road with armfuls of supplies.', 'npc'),
+    encounter('looters', 'A looter steps out of an alley.', 'npc'),
     encounter('stray-pets', 'A group of stray pets noses through an overturned bin.', 'npc'),
     encounter('rioters', 'A crowd of rioters spills into the intersection.', 'npc'),
     encounter('gunfight', 'A gunfight breaks out between two groups at the far crossing.', 'npc'),
@@ -180,6 +180,7 @@ export function generateScene(
     visibleGear: content.gear ? [{ id: `${id}:${content.gear}`, gearId: content.gear }] : [],
     ...(statBlockId && (found.kind === 'npc' || found.kind === 'monster')
       ? { encounter: { kind: found.kind, id: found.id, statBlockId,
+        ...(['looters', 'mugger'].includes(found.id) && content.event ? { opening: content.event } : {}),
         ...(variant !== undefined ? { variant } : {}), ...(loadout !== undefined ? { loadout } : {}) } } : {}),
     searched: false, revealed: false, dodgeResolved: true,
     log: content.event ? [content.event] : [],
