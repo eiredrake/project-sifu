@@ -18,6 +18,7 @@ export type ModuleTraitChoice = {
   readonly selected: boolean;
   readonly unavailable?: string;
   readonly actionId: string;
+  readonly actionLabel?: string;
 };
 
 export type ModuleFormControls = {
@@ -31,6 +32,7 @@ export type ModuleFormControls = {
 /** A form authored by the module and rendered by the host. */
 export type ModuleForm = {
   readonly layout?: 'columns';
+  readonly primaryPlacement?: 'tabs';
   /** Presents a draft title and a numeric counter above tabbed panels. */
   readonly header?: { readonly titleField: string; readonly counterField: string };
   /** Ordered panels. Fields omitted from panel rows stay visible above every panel. */
@@ -48,6 +50,10 @@ export type ModuleForm = {
     | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
     | { readonly id: string; readonly label: string; readonly kind: 'trait-list';
         readonly items: readonly ModuleTraitChoice[] }
+    | { readonly id: string; readonly label: string; readonly kind: 'choice-select';
+        readonly selected: string; readonly options: readonly {
+          readonly label: string; readonly description: string; readonly preview: string; readonly actionId: string;
+        }[] }
     | { readonly id: string; readonly label: string; readonly kind: 'choice';
         readonly description: string; readonly preview: string; readonly action: ModuleFormAction }
     | { readonly id: string; readonly label: string; readonly kind: 'display'; readonly value: string | number; readonly items?: readonly string[]; readonly rating?: RatingModel }

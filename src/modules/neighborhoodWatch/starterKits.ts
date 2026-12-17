@@ -16,14 +16,10 @@ type StarterKit = {
 const kits = {
   scavenger: { name: 'Scavenger', cost: 0, items: ['small-bag', 'flashlight', 'batteries'] },
   'street-fighter': { name: 'Street Fighter', cost: 0, items: ['baseball-bat', 'leather-jacket'] },
-  firefighter: { name: 'Firefighter', cost: 2, worn: 'fire-resistant-jacket',
-    items: ['ax', 'civilian-helmet', 'two-way-radio'] },
-  'gang-member': { name: 'Gang Member', cost: 1, pistolRounds: 6,
-    items: ['leather-jacket', 'kitchen-knife', 'small-pistol'] },
-  'police-officer': { name: 'Police Officer', cost: 3, pistolRounds: 6, worn: 'civilian-vest',
-    items: ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'] },
-  emt: { name: 'Emergency Medical Technician (EMT)', cost: 3,
-    items: ['first-aid-kit', 'medicine', 'antitoxin'] },
+  firefighter: { name: 'Firefighter', cost: 2, worn: 'fire-resistant-jacket', items: ['ax', 'civilian-helmet', 'two-way-radio'] },
+  'gang-member': { name: 'Gang Member', cost: 1, pistolRounds: 6, items: ['leather-jacket', 'kitchen-knife', 'small-pistol'] },
+  'police-officer': { name: 'Police Officer', cost: 3, pistolRounds: 6, worn: 'civilian-vest', items: ['small-pistol', 'two-way-radio', 'handcuffs', 'first-aid-kit'] },
+  emt: { name: 'Emergency Medical Technician (EMT)', cost: 3, items: ['first-aid-kit', 'medicine', 'antitoxin'] },
 } as const satisfies Record<string, StarterKit>;
 
 export type StarterKitId = keyof typeof kits;
@@ -58,7 +54,8 @@ export function previewStarterKit(session: NeighborhoodWatchState): Neighborhood
 }
 
 /** Lists kit contents, prices, and the resulting carried inventory. */
-export function starterKitFields(session: NeighborhoodWatchState): ModuleForm['fields'] {
+export function starterKitFields(session: NeighborhoodWatchState):
+  readonly Extract<ModuleForm['fields'][number], { kind: 'choice' }>[] {
   return (Object.keys(kits) as StarterKitId[]).map((id) => {
     const kit: StarterKit = kits[id];
     const selected = (session.starterKitId ?? 'scavenger') === id;
@@ -70,7 +67,7 @@ export function starterKitFields(session: NeighborhoodWatchState): ModuleForm['f
         return gearTable[item as GearId].name + (slot && slot !== 'bag' && !session.capacityGear?.[slot] ? ' (worn)' : '');
       });
     return { id, label: kit.name, kind: 'choice',
-      description: [...names, '1 Food', '1 Water',
+      description: [...names, '3 Food', '3 Water',
         ...(kit.pistolRounds ? [kit.pistolRounds + ' rounds of Pistol Ammunition'] : [])].join(', '),
       preview: used + ' / ' + total + ' slots used · ' + price,
       action: { id: starterKitActionPrefix + id, label: selected ? 'Selected' : 'Select', disabled: selected },

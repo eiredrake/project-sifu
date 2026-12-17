@@ -151,6 +151,7 @@ function validEvent(event: unknown): boolean {
     case 'formRequested':
       return isRecord(event.form) && typeof event.form.id === 'string' &&
         typeof event.form.title === 'string' && typeof event.form.submitLabel === 'string' &&
+        (event.form.primaryPlacement === undefined || event.form.primaryPlacement === 'tabs') &&
         (event.form.header === undefined || (isRecord(event.form.header) &&
           typeof event.form.header.titleField === 'string' &&
           typeof event.form.header.counterField === 'string')) &&
@@ -168,7 +169,14 @@ function validEvent(event: unknown): boolean {
               typeof item.label === 'string' && typeof item.description === 'string' &&
               typeof item.points === 'string' && typeof item.selected === 'boolean' &&
               typeof item.actionId === 'string' &&
+              (item.actionLabel === undefined || typeof item.actionLabel === 'string') &&
               (item.unavailable === undefined || typeof item.unavailable === 'string'))) ||
+          (field.kind === 'choice-select' && typeof field.selected === 'string' &&
+            Array.isArray(field.options) &&
+            field.options.every((option: unknown) => isRecord(option) &&
+              typeof option.actionId === 'string' && typeof option.label === 'string' &&
+              typeof option.description === 'string' && typeof option.preview === 'string') &&
+            field.options.some((option: { actionId: string }) => option.actionId === field.selected)) ||
           (field.kind === 'choice' && typeof field.description === 'string' &&
             typeof field.preview === 'string' && isRecord(field.action) &&
             typeof field.action.id === 'string' && typeof field.action.label === 'string' &&

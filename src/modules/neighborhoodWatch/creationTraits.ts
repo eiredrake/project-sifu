@@ -48,6 +48,9 @@ export function traitLists(session: NeighborhoodWatchState, catalog: readonly Cr
       return { id: trait.id, label: trait.name, description: trait.description, selected,
         unavailable: selected ? undefined : trait.unavailable,
         points: (kind === 'boons' ? 'Cost: ' : 'Award: ') + trait.points + ' points',
+        actionLabel: (kind === 'boons' ? selected ? 'Sell Back' : 'Buy' : selected ? 'Remove' : 'Take') +
+          ' (' + ((kind === 'boons') === selected ? '+' : '−') + trait.points +
+          (trait.points === 1 ? ' point)' : ' points)'),
         actionId: traitActionPrefix + (selected ? 'remove:' : 'add:') + trait.id };
     }),
   }));

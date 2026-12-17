@@ -53,6 +53,12 @@ export function ModuleFormView({
   const { back, next } = controls;
   const primary = next ? { ...next, label: 'Next' } : controls.primary;
   const blocked = disabled || isSubmitting;
+  const primaryInTabs = !sheet && hasHeader && form.primaryPlacement === 'tabs';
+  const confirmation = primary?.confirmation;
+
+  const counter = hasHeader && <output className="module-form-counter" aria-label={counterField.label}>
+    <strong>{counterField.value}</strong><span>{counterField.label}</span>
+  </output>;
 
   /** Checks the same navigation constraints for the tabs and the step buttons. */
   function canNavigate(index: number): boolean {
@@ -95,6 +101,17 @@ export function ModuleFormView({
         ))}</ul> : <p>None</p>}
       </div>;
     }
+    if (field.kind === 'choice-select') {
+      const selected = field.options.find(({ actionId }) => actionId === field.selected);
+      return <div key={field.id} className="module-form-choice">
+        <label>{field.label}
+          <select value={field.selected} onChange={(event) => onAction(event.currentTarget.value)}>
+            {field.options.map(({ actionId, label }) => <option key={actionId} value={actionId}>{label}</option>)}
+          </select>
+        </label>
+        {selected && <><span>{selected.description}</span><span>{selected.preview}</span></>}
+      </div>;
+    }
     if (field.kind === 'choice') {
       return <div key={field.id} className="module-form-choice">
         <strong>{field.label}</strong>
@@ -133,7 +150,7 @@ export function ModuleFormView({
   return (
     <form ref={formElement} onSubmit={(event) => {
       event.preventDefault();
-      if (hasNextPanel || primary?.disabled || sheet) return;
+      if (hasNextPanel || primary?.disabled || sheet || primaryInTabs) return;
       if (primary?.confirmation) setConfirming(true);
       else void submit(event.currentTarget, primary);
     }} onChange={(event) => {
@@ -145,18 +162,16 @@ export function ModuleFormView({
         disabled={blocked}>
         <legend>{form.title}</legend>
         {panels.length ? <>
-          {hasHeader && <div className="module-form-header">
+          {hasHeader && (primaryInTabs ? renderField(titleField) : <div className="module-form-header">
             {renderField(titleField)}
-            <output className="module-form-counter" aria-label={counterField.label}>
-              <strong>{counterField.value}</strong>
-              <span>{counterField.label}</span>
-            </output>
-          </div>}
+            {counter}
+          </div>)}
           <div className="module-form-shared">
             {form.fields.filter(({ id }) => !panelFields.has(id) &&
               (!hasHeader || (id !== titleField.id && id !== counterField.id))).map(renderField)}
           </div>
-          {hasTabs && <div className="module-form-tabs" role="tablist"
+          {hasTabs && <div className={primaryInTabs ? 'module-creation-toolbar' : undefined}>
+            <div className="module-form-tabs" role="tablist"
             aria-label={sheet ? 'Character Sheet sections' : 'Character creation sections'}>
             {panels.map(({ title }, index) => (
               <button key={index} id={tabId + '-tab-' + index} type="button" role="tab"
@@ -173,6 +188,16 @@ export function ModuleFormView({
                   tabButtons.current[target]?.focus();
                 }}>{title}</button>
             ))}
+            </div>
+            {primaryInTabs && <div className="module-creation-finish">
+              {primary && <button type="button" disabled={primary.disabled} onClick={() => {
+                if (confirmation) setConfirming(true);
+                else void submit(formElement.current, primary);
+              }}>{primary.label}
+                {primary.icon === 'gold-exclamation' && <MenuIcon definition={faExclamation} />}
+              </button>}
+              {counter}
+            </div>}
           </div>}
           {panels.map(({ title, rows, layout }, index) => (
             <section key={index} className={'module-form-panel' + (layout ? ' module-form-' + layout : '')}
@@ -195,7 +220,7 @@ export function ModuleFormView({
             </section>
           ))}
         </> : form.fields.map(renderField)}
-        {!sheet && !hasNextPanel && controls.message && <p role="status">{controls.message}</p>}
+        {!sheet && (!hasNextPanel || primaryInTabs) && controls.message && <p role="status">{controls.message}</p>}
         {!sheet && (back || primary || activePanel >= 0) && (
           <div className="module-form-actions">
             {controls.auxiliary && <button type="button" disabled={controls.auxiliary.disabled}
@@ -214,7 +239,7 @@ export function ModuleFormView({
               onClick={(event) => {
                 event.preventDefault();
                 navigate(activePanel + 1);
-              }}>Next</button> : primary && (
+              }}>Next</button> : !primaryInTabs && primary && (
               <button type="submit" disabled={primary.disabled}>
                 {primary.label}
                 {primary.icon === 'gold-exclamation' && <MenuIcon definition={faExclamation} />}

@@ -97,16 +97,15 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
       id: isRename ? 'rename-character' : 'create-character',
       title: isRename ? 'Rename Character' : 'Neighborhood Watch - Character Generation',
       submitLabel: isRename ? 'Save name' : 'Create Character',
-      ...(isRename ? {} : { header: { titleField: 'name', counterField: 'points' }, panels: [
+      ...(isRename ? {} : { header: { titleField: 'name', counterField: 'points' }, primaryPlacement: 'tabs' as const, panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
           ['strength', 'dexterity', 'reaction'],
         ] },
         { title: 'Skills', layout: 'rating-list' as const, rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
         { title: 'Boons and Banes', layout: 'split' as const, rows: [['boons', 'banes']] },
-        { title: 'Inventory', rows: [['inventory']] },
+        { title: 'Inventory', rows: [['starter-kit'], ['inventory']] },
         { title: 'Images', layout: 'character-images' as const, rows: [] },
-        { title: 'Starting Gear', layout: 'split' as const, rows: [kits.map(({ id }) => id)] },
       ] }),
       fields: [
         ...(isRename ? [] : [{ id: 'points', label: 'Points Left',
@@ -122,7 +121,10 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
                 : { ...field, kind: 'display' as const, rating: ratings.find((rating) => rating.id === id)?.rating };
             }),
           ...traitLists(session, catalog),
-          ...kits,
+          { id: 'starter-kit', label: 'Starter Kit', kind: 'choice-select' as const,
+            selected: starterKitActionPrefix + (session.starterKitId ?? 'scavenger'),
+            options: kits.map(({ label, description, preview, action }) =>
+              ({ label, description, preview, actionId: action.id })) },
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
         ]),
       ],
@@ -807,7 +809,7 @@ const moduleDefinition = {
         auxiliary: { id: randomizeCharacterAction, label: 'Randomize Character' },
         primary: {
           id: points > 0 ? 'create-anyway' : 'create-character', label: 'Create Character',
-          disabled: !hasName || points < 0, icon: 'gold-exclamation',
+          disabled: points < 0, icon: 'gold-exclamation',
           ...(points > 0 ? { confirmation: {
             message: 'You still have ' + points + ' customization points. Create anyway?',
             accept: 'Create Anyway', cancel: 'Keep Editing',
@@ -924,9 +926,10 @@ const moduleDefinition = {
       } catch (error) {
         const isRating = request.actionId.startsWith(ratingActionPrefix) ||
           request.actionId.startsWith(creationActionPrefix + 'pool:');
-        if (!isRating || !(error instanceof InsufficientCustomizationPoints)) {
-          throw error;
-        }
+        const isCreationChoice = !session.isCharacterCreated &&
+          (request.actionId.startsWith(traitActionPrefix) || request.actionId.startsWith(starterKitActionPrefix));
+        if (!(isRating && error instanceof InsufficientCustomizationPoints) &&
+            !(isCreationChoice && error instanceof RangeError)) throw error;
         return [...(session.isCharacterCreated ? [] : [characterForm(session, false, catalog)]),
           { type: 'showToast', toast: { kind: 'error', message: error.message } }];
       }

@@ -52,7 +52,7 @@ test('Neighborhood Watch offers only Create Character and enables it for valid d
   const formControls = neighborhoodWatchModule.formControls!;
   const blank = formControls('create-character', { name: '   ' }, opened.state);
   expect(blank.primary).toMatchObject({
-    label: 'Create Character', icon: 'gold-exclamation', disabled: true,
+    label: 'Create Character', icon: 'gold-exclamation', disabled: false,
   });
   expect(blank.back).toBeUndefined();
   expect(() => submitForm(opened.state, 'create-character', { name: ' ' },

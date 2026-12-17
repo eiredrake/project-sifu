@@ -189,6 +189,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     expect(formEvent?.form).toMatchObject({
       title: 'Neighborhood Watch - Character Generation',
       header: { titleField: 'name', counterField: 'points' },
+      primaryPlacement: 'tabs',
       panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
@@ -196,11 +197,8 @@ test('creates one default name and keeps the draft when the name is rejected', (
         ] },
         { title: 'Skills', rows: expect.arrayContaining([['skill:notice']]) },
         { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
-        { title: 'Inventory', rows: [['inventory']] },
+        { title: 'Inventory', rows: [['starter-kit'], ['inventory']] },
         { title: 'Images', layout: 'character-images', rows: [] },
-        { title: 'Starting Gear', layout: 'split', rows: [[
-          'scavenger', 'street-fighter', 'firefighter', 'gang-member', 'police-officer', 'emt',
-        ]] },
       ],
       fields: [
         { id: 'points', label: 'Points Left', value: 50 },

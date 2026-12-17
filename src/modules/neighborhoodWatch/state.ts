@@ -169,8 +169,8 @@ export function createInitialState(name = generateName()): NeighborhoodWatchStat
     },
     isCharacterCreated: false,
     inventory: [
-      { itemId: 'food', quantity: 1 },
-      { itemId: 'water', quantity: 1 },
+      { itemId: 'food', quantity: 3 },
+      { itemId: 'water', quantity: 3 },
     ],
     discoveredLocations: {},
     scenes: {},

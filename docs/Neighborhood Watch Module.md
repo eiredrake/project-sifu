@@ -73,7 +73,7 @@ Power Pool | integer | 10
 Sanity Pool | integer | 10
 Strength | integer | 1-5
 Dexterity | integer | 1-5
-Inventory | array | { food: 1, water: 1} etc
+Inventory | array | { food: 3, water: 3} etc
 Skills | array | { blades: 2, guns: 1} etc
 Boons | array | { increased toughness: 1}
 Banes | array | { bad eyesite: 1}
@@ -197,7 +197,7 @@ Police Officer | 3 | Civillian Vest, Light Pistol, Radio, Handcuffs, First Aid K
 Emergency Medical Technition | 3 | First Aid Kit, Medicine, Antitoxin
 Mechanic | 1 | Vehicle Tools, Club,
 
-## All kits include: Top, Pants, Footwear, 1x food and 1x water.
+## All kits include: Top, Pants, Footwear, 3x food and 3x water.
 
 ## 1-2 | Homeowners Tools
 3-4 | Woodworkers Tools

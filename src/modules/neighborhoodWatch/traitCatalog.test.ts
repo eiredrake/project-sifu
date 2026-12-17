@@ -20,7 +20,9 @@ test('the exported catalog has the Boons and Banes at their listed prices', () =
   ]);
   expect(traitCatalog.filter(({ kind }) => kind === 'boons')).toHaveLength(12);
   const initial = startSession(module);
-  expect(() => selectAction(initial.state, 'creation:trait:add:likable', module)).toThrow('NPC reaction');
+  expect(selectAction(initial.state, 'creation:trait:add:likable', module).events)
+    .toContainEqual(expect.objectContaining({ type: 'toastRequested',
+      toast: expect.objectContaining({ message: expect.stringContaining('NPC reaction') }) }));
   expect(initial.state.moduleState).toMatchObject({ character: { fields: { unspentPoints: 50 } } });
 });
 
@@ -49,17 +51,42 @@ test.each([['opponent', 7], ['ambush-character', 6]] as const)(
   },
 );
 
-test.each([['light-eater', 'food', 12], ['camelback', 'water', 7], ['always-thirsty', 'water', 4]] as const)(
-  '%s applies its ration interval through the travel action', (trait, ration, due) => {
+test.each([
+  ['light-eater', 'food', 12],
+  ['camelback', 'water', 7],
+  ['always-thirsty', 'water', 4],
+] as const)(
+  '%s applies its ration interval through the travel action',
+  (trait, ration, due) => {
     const arrived = submitRoll(enter(trait).state, [53], module);
     const state = stateOf(arrived);
+
+    // Helper to get the current quantity (assuming a quantity/count property)
+    const getAmount = (s: typeof state) =>
+      s.inventory.find(({ itemId }) => itemId === ration)?.quantity ?? 0;
+
+    const startingAmount = getAmount(state); // Now 3
+
     for (const count of [due - 2, due - 1]) {
-      const step = selectAction({ ...arrived.state, moduleState: { ...state, blocksTraveled: count } },
-        'travel:BA', module);
-      expect(stateOf(step).inventory.some(({ itemId }) => itemId === ration)).toBe(count === due - 2);
+      const step = selectAction(
+        { ...arrived.state, moduleState: { ...state, blocksTraveled: count } },
+        'travel:BA',
+        module
+      );
+
+      const newAmount = getAmount(stateOf(step));
+
+      if (count === due - 2) {
+        // Not due yet: quantity should stay at 3
+        expect(newAmount).toBe(startingAmount);
+      } else {
+        // Due on this step: quantity should change (e.g., startingAmount - 1 if consumed, or + 1 if gained)
+        expect(newAmount).toBe(startingAmount - 1);
+      }
     }
-  },
+  }
 );
+
 
 /** Forces a named Alley event at a location awaiting its discovery roll. */
 function alley(entry: EngineResult, face: number): EngineResult {

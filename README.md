@@ -374,3 +374,9 @@ Success allows exploration for the rest of the visit. Returning opens
 the encounter again with its saved Health. A failed escape or Stealth
 check starts initiative. Forced ambushes keep their existing surprise
 sequence.
+
+In character creation, the Points Left counter and Create Character stay
+with the section tabs while scrolling. Tap a Boon or Bane to read its details
+and see the signed point change before selecting or removing it. Choose the
+Starter Kit under Inventory. Create Character is always an explicit action,
+with a confirmation when points remain.

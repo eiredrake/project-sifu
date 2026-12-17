@@ -1,3 +1,4 @@
+import { validateSnapshot } from '../../ui/gameSaves';
 import { afterEach, expect, test, vi } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
@@ -19,7 +20,7 @@ function create(): EngineResult {
   const picked = selectAction(draft.state, 'creation:kit:street-fighter', module);
   expect(stateOf(picked)).toMatchObject({ starterKitId: 'street-fighter',
     character: { fields: { unspentPoints: 50 } },
-    inventory: [{ itemId: 'food', quantity: 1 }, { itemId: 'water', quantity: 1 }],
+    inventory: [{ itemId: 'food', quantity: 3 }, { itemId: 'water', quantity: 3 }],
   });
   const resumed = restoreSession(JSON.parse(JSON.stringify(picked)), module);
   expect(resumed.events.find((event) => event.type === 'formRequested')?.form.fields).toContainEqual(
@@ -112,21 +113,28 @@ test.each([
 ] as const)('%s previews and grants the correct gear for %i points', (id, cost, slots, items, worn) => {
   const draft = startSession(module);
   expect(draft.events.find((event) => event.type === 'formRequested')?.form.fields)
-    .toContainEqual(expect.objectContaining({ id: 'scavenger',
-      action: expect.objectContaining({ label: 'Selected', disabled: true }) }));
+    .toContainEqual(expect.objectContaining({ id: 'starter-kit', kind: 'choice-select',
+      selected: 'creation:kit:scavenger' }));
   const picked = selectAction(withCreationPoints(draft.state, cost), 'creation:kit:' + id, module);
-  const saved = restoreSession(JSON.parse(JSON.stringify(picked)), module);
+  const snapshot = JSON.parse(JSON.stringify(picked));
+  validateSnapshot(snapshot, module);
+  const saved = restoreSession(snapshot, module);
   expect(stateOf(saved)).toMatchObject({ starterKitId: id, starterKitCost: cost,
     character: { fields: { unspentPoints: 0 } } });
   const fields = saved.events.find((event) => event.type === 'formRequested')?.form.fields;
-  expect(fields).toContainEqual(expect.objectContaining({ id, preview:
-    slots + ' / 10 slots used · ' + (cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points')) }));
+  expect(fields).toContainEqual(expect.objectContaining({ id: 'starter-kit', selected: 'creation:kit:' + id,
+    options: expect.arrayContaining([expect.objectContaining({ actionId: 'creation:kit:' + id, preview:
+      slots + ' / 10 slots used · ' + (cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points')) })]),
+  }));
   const finished = submitForm(saved.state, 'create-character', { name: 'Barry' }, module);
   const character = stateOf(restoreSession(JSON.parse(JSON.stringify(finished)), module));
   const ammo = id === 'gang-member' || id === 'police-officer'
     ? [{ itemId: 'pistol-ammunition', quantity: 6 }] : [];
   expect(character.inventory).toEqual([
-    ...['food', 'water', ...items].map((itemId) => ({ itemId, quantity: 1 })), ...ammo,
+    { itemId: 'food', quantity: 3 },
+    { itemId: 'water', quantity: 3 },
+    ...items.map((itemId) => ({ itemId, quantity: 1 })),
+    ...ammo,
   ]);
   expect(character.capacityGear).toMatchObject({
     top: { itemId: 'top' }, pants: { itemId: 'pants' }, footwear: { itemId: 'footwear' },
@@ -141,8 +149,10 @@ test('kit switches debit only the difference and reject an unaffordable switch a
   const budget = withCreationPoints(draft.state, 2);
   const firefighter = selectAction(budget, 'creation:kit:firefighter', module);
   const snapshot = JSON.stringify(firefighter.state);
-  expect(() => selectAction(firefighter.state, 'creation:kit:police-officer', module))
-    .toThrow('Not enough customization points');
+  const rejected = selectAction(firefighter.state, 'creation:kit:police-officer', module);
+  expect(rejected.state).toEqual(firefighter.state);
+  expect(rejected.events).toContainEqual({ type: 'toastRequested',
+    toast: { kind: 'error', message: 'Not enough customization points.' } });
   expect(JSON.stringify(firefighter.state)).toBe(snapshot);
   const gang = selectAction(firefighter.state, 'creation:kit:gang-member', module);
   expect(stateOf(gang)).toMatchObject({ starterKitCost: 1, character: { fields: { unspentPoints: 1 } } });
@@ -157,7 +167,9 @@ test('an overloaded draft cannot select a kit that exceeds its carrying capacity
   const state = { ...draft.state, moduleState: { ...stateOf(draft),
     inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 2 }],
   } };
-  expect(() => selectAction(state, 'creation:kit:police-officer', module)).toThrow('Free up 2 slots.');
+  const rejected = selectAction(state, 'creation:kit:police-officer', module);
+  expect(rejected.state).toEqual(state);
+  expect(rejected.events).toContainEqual({ type: 'toastRequested', toast: { kind: 'error', message: 'Free up 2 slots.' } });
   expect(state.moduleState.starterKitId).toBeUndefined();
   expect(state.moduleState.character.fields.unspentPoints).toBe(50);
-});
+  });

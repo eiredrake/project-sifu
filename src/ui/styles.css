@@ -895,13 +895,13 @@ main:has([data-dice-visible="true"]) #dice-tray {
   margin-inline-start: auto;
 }
 
-.module-form-actions svg {
+:is(.module-form-actions, .module-creation-finish) svg {
   width: 0.8em;
   height: 0.9em;
   fill: #debd77;
 }
 
-:root:is([data-palette="parchment"], [data-palette="mist"]) .module-form-actions svg {
+:root:is([data-palette="parchment"], [data-palette="mist"]) :is(.module-form-actions, .module-creation-finish) svg {
   fill: #8c6017;
 }
 
@@ -1079,4 +1079,49 @@ main:has([data-dice-visible="true"]) #dice-tray {
 @keyframes scene-log-highlight {
   0%, 100% { text-shadow: none; }
   40% { text-shadow: 0 0 0.65rem var(--accent); }
+}
+
+.module-creation-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  align-self: start;
+  block-size: max-content;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding-block: 0.35rem;
+  background: var(--surface);
+}
+
+.module-creation-toolbar .module-form-tabs {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.module-creation-finish {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-inline-start: auto;
+}
+
+.module-creation-finish .module-form-counter {
+  inline-size: 3.75rem;
+  block-size: 3.75rem;
+  flex-shrink: 0;
+}
+
+.module-creation-finish .module-form-counter strong {
+  font-size: 1.25rem;
+}
+
+.module-creation-finish .module-form-counter span {
+  font-size: 0.7rem;
+}
+
+.module-form-choice select {
+  max-inline-size: 100%;
 }

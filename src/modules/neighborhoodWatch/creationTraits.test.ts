@@ -20,15 +20,26 @@ test('fixture traits charge and refund fixed values, reject duplicates, and cap 
     character: { fields: { boons: ['test-boon'], unspentPoints: 46 } },
   });
   expect(() => selectAction(bought.state, 'creation:trait:add:test-boon', module)).toThrow('already changed');
+  const traitLabels = (result: typeof initial) => result.events.flatMap((event) =>
+    event.type === 'formRequested' ? event.form.fields.flatMap((field) =>
+      field.kind === 'trait-list' ? field.items.map(({ actionLabel }) => actionLabel) : []) : []);
+  expect(traitLabels(initial)).toContain('Buy (−4 points)');
+  expect(traitLabels(bought)).toContain('Sell Back (+4 points)');
+  expect(traitLabels(initial)).toContain('Take (+6 points)');
   const refunded = selectAction(bought.state, 'creation:trait:remove:test-boon', module);
   const capped = ['test-bane-six', 'test-bane-four'].reduce((result, id) =>
     selectAction(result.state, 'creation:trait:add:' + id, module), refunded);
   expect(capped.state.moduleState).toMatchObject({
     character: { fields: { boons: [], banes: ['test-bane-six', 'test-bane-four'], unspentPoints: 60 } },
   });
-  expect(() => selectAction(capped.state, 'creation:trait:add:test-bane-one', module)).toThrow('at most 10');
+  const rejected = selectAction(capped.state, 'creation:trait:add:test-bane-one', module);
+  expect(rejected.events).toContainEqual({ type: 'toastRequested',
+    toast: { kind: 'error', message: 'Banes can award at most 10 points.' } });
   const withShortfall = withCreationPoints(capped.state, 2);
-  expect(() => selectAction(withShortfall, 'creation:trait:remove:test-bane-six', module)).toThrow('Free up 4 points');
+  const shortfall = selectAction(withShortfall, 'creation:trait:remove:test-bane-six', module);
+  expect(shortfall.state).toEqual(withShortfall);
+  expect(shortfall.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ message: expect.stringContaining('Free up 4 points') }) }));
   expect(withShortfall.moduleState).toMatchObject({
     character: { fields: { banes: ['test-bane-six', 'test-bane-four'], unspentPoints: 2 } },
   });

@@ -69,7 +69,7 @@ export function TraitChoice({ item, onAction }: {
       {item.unavailable ? <p>{item.unavailable}</p> : <button type="button" onClick={() => {
         close();
         onAction(item.actionId);
-      }}>{item.selected ? 'Remove' : 'Select'}</button>}
+      }}>{item.actionLabel ?? (item.selected ? 'Remove' : 'Select')}</button>}
     </ImageDialog>}
   </li>;
 }
