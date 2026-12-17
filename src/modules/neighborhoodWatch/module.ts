@@ -31,8 +31,8 @@ import { locationEdit, locationName } from './locationNames';
 import { generateScene } from './sceneTables';
 import { changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
-import { incomingAttackAnnouncement, scarecrow, type Fight } from './melee';
-import { inMelee, meleeControls, meleeStep, migrateSavedMelee } from './meleeFlow';
+import { scarecrow } from './melee';
+import { inMelee, meleeControls, meleeScenePrompt, meleeStep, migrateSavedMelee } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -180,19 +180,6 @@ function gameplayNotice(message: string, kind: 'info' | 'success' | 'error'): Mo
     ? { name: scarecrow.name, source: scarecrow.image } : undefined;
   return { type: 'showToast', toast: { presentation: 'gameplay', message, kind,
     ...(portrait ? { portrait } : {}) } };
-}
-
-/** Selects authored combat messages to surface from this transition's saved log. */
-function combatNotices(lines: readonly string[], fight?: Fight): readonly ModuleRequest[] {
-  const incoming = fight && incomingAttackAnnouncement(fight);
-  return lines.flatMap((line) => {
-    if (line === incoming || line.startsWith('You take ')) return [gameplayNotice(line, 'error')];
-    if (line === 'Your turn!' || line === 'You took no damage.' ||
-        line === 'You dodge the attack.' || line === 'You parry the attack.') {
-      return [gameplayNotice(line, 'success')];
-    }
-    return line.endsWith('Roll initiative.') ? [gameplayNotice(line, 'info')] : [];
-  });
 }
 
 /** Sends a module message to the Scene Log. */
@@ -355,7 +342,7 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
       log: [...sceneHistory(scene), ...step.lines] };
     const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: failed } };
     return [{ type: 'replaceModuleState', moduleState: updated },
-      ...step.lines.map((line) => logText(line)), ...combatNotices(step.lines, step.fight),
+      ...step.lines.map((line) => logText(line)),
       ...combatControls(updated, failed)];
   }
   const escaped: NeighborhoodWatchScene = {
@@ -770,6 +757,11 @@ const moduleDefinition = {
     return {};
   },
 
+  scenePrompt(state) {
+    const session = state.moduleState as NeighborhoodWatchState | undefined;
+    return session && !session.gameOver ? meleeScenePrompt(session.scenes?.[session.currentLocationId]) : undefined;
+  },
+
   gameOver(state) {
     const session = state.moduleState as NeighborhoodWatchState | undefined;
     if (!session?.gameOver) return undefined;
@@ -800,7 +792,9 @@ const moduleDefinition = {
       const current = step.session.scenes?.[scene.locationId];
       return [{ type: 'replaceModuleState', moduleState: step.session },
         ...step.lines.map((line) => logText(line)),
-        ...combatNotices(step.lines, current?.melee),
+        ...(step.result ? [{ type: 'showToast' as const,
+          toast: { kind: 'info' as const, presentation: 'scene-result' as const,
+            message: step.result.title, detail: step.result.detail } }] : []),
         ...(step.highlight ? [logText(step.highlight)] : []),
         ...(step.feedback ? [{ type: 'showToast' as const,
           toast: { kind: 'warning' as const, message: step.feedback } }] : []),
@@ -1271,6 +1265,8 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
       if (moduleState.gameOver) {
         const entry = responses.find((instruction) => instruction.type === 'enterRoom');
         return entry ? [...output, entry] : [...output,
+          ...responses.filter((instruction) => instruction.type === 'showToast' &&
+            instruction.toast.presentation === 'scene-result'),
           ...showSceneLog(moduleState.scenes?.[moduleState.currentLocationId],
             moduleState.earlierVisits?.[moduleState.currentLocationId], moduleState.arrivalLog)];
       }

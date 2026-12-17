@@ -48,7 +48,7 @@ export function ToastViewport({ toasts, onDismiss, gameplay, style }: {
   readonly style?: CSSProperties;
   readonly onDismiss: (id: number) => void;
 }): ReactElement {
-  const visible = toasts.filter((toast) => (toast.presentation === 'gameplay') === Boolean(gameplay));
+  const visible = toasts.filter((toast) => gameplay ? toast.presentation === 'gameplay' : toast.presentation === undefined);
   const messages = gameplay ? visible.slice(0, 1) : visible.slice(-5);
   return <div className={gameplay ? 'sifu-gameplay-toast-viewport' : 'sifu-toast-viewport'}
     style={style} role="status" aria-relevant="additions">

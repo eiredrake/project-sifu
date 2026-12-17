@@ -356,3 +356,11 @@ Shooter’s Earmuffs grant sound immunity while worn. No shipped encounter or
 event currently deals sound damage. The Duty Belt adds five small-item slots.
 Handcuffs retain their humanoid, non-spectral restraint rule in the catalog.
 Applying restraints in play is deferred.
+
+## Neighborhood Watch combat prompts
+
+A centered scene prompt holds the current combat actions, including incoming
+defenses and follow-up rolls. Message-only outcomes use Dice Result Duration
+and can be dismissed by tapping outside. Block resolves with hidden dice and
+reports the actual Health loss. Stealth is visible as unavailable because
+combat does not yet offer a Stealth action.

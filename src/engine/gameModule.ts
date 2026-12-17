@@ -33,6 +33,13 @@ export type GameModule = {
     readonly recoveryAction: string;
     readonly unavailable?: string;
   } | undefined;
+  /** Supplies a persistent, module-authored prompt around the current action controls. */
+  readonly scenePrompt?: (state: GameState) => {
+    readonly title: string;
+    readonly detail?: string;
+    readonly backgroundRoll?: boolean;
+    readonly unavailableActions?: readonly string[];
+  } | undefined;
   readonly roomIds: readonly string[];
   /** Handles an engine request and returns the instructions to carry out in order. */
   readonly handleRequest?: (request: EngineRequest) => readonly ModuleRequest[];

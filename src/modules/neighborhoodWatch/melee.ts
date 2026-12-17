@@ -318,8 +318,15 @@ export function npcDefense(fight: Fight, cover?: CoverObject): Defense | undefin
     .sort((first, second) => hitTarget(enemy, second) - hitTarget(enemy, first))[0];
 }
 
+export type CombatResult = { readonly title: string; readonly detail?: string };
+
+/** Describes an attack using the equipped weapon's display name. */
+export function playerAttackPhrase(weapon: Weapon): string {
+  return (weapon.ranged ? 'You fire your ' : 'You swing with your ') + weapon.name;
+}
+
 export type Step = { readonly fight: Fight; readonly lines: readonly string[]; readonly continuation?: boolean;
-  readonly immunityMessage?: string; readonly coverWear?: string };
+  readonly immunityMessage?: string; readonly coverWear?: string; readonly result?: CombatResult };
 
 /** Applies a single completed attack's damage and advances the saved turn. */
 function finishAttack(fight: Fight, damage: number, lines: readonly string[], reduced = false): Step {
@@ -332,8 +339,18 @@ function finishAttack(fight: Fight, damage: number, lines: readonly string[], re
   const verb = side === 'player' ? ' take ' : ' takes ';
   const outcome = [...lines, loss === 0 ? subject + ' took no damage.'
     : subject + verb + loss + ' damage' + (reduced ? ' (reduced).' : '.')];
-  return health === 0 ? { fight: { ...updated, phase: 'finished', dice: [] },
-    lines: [...outcome, `${target.name} can no longer fight.`] } : advanceTurn(updated, outcome);
+  const result = side === 'player'
+    ? fight.defense === 'Block'
+      ? { title: 'Blocked!', detail: loss === 0 ? 'You successfully block the damage.'
+        : 'You reduce the damage to ' + loss + '.' }
+      : { title: loss === 0 ? 'You took no damage.' : 'You take ' + loss + ' damage.' }
+    : { title: 'Hit!', detail: loss === 0 ? target.name + ' takes no damage.'
+      : target.name + ' takes ' + loss + ' damage.' };
+  const logged = fight.defense === 'Block' && side === 'player'
+    ? [...outcome, result.title + ' ' + result.detail] : outcome;
+  const next = health === 0 ? { fight: { ...updated, phase: 'finished' as const, dice: [] },
+    lines: [...logged, `${target.name} can no longer fight.`] } : advanceTurn(updated, logged);
+  return { ...next, result };
 }
 
 /** Applies cover and damage traits to either rolled or authored damage. */
@@ -395,7 +412,9 @@ function resolveHit(fight: Fight, total: number, math: string, objects?: readonl
   }
   if (fight.acting === 'enemy' && fight.defense === 'Dodge') lines.push('You dodge the attack.');
   if (fight.acting === 'enemy' && fight.defense === 'Parry') lines.push('You parry the attack.');
-  return advanceTurn(fight, lines);
+  const result = fight.acting === 'player' ? { title: playerAttackPhrase(attacker.weapon) + '… miss!' }
+    : { title: fight.defense === 'Parry' ? 'Parried!' : 'Miss!' };
+  return { ...advanceTurn(fight, lines), result };
 }
 
 /** Resolves an incoming attack using its saved roll and a currently valid defense. */

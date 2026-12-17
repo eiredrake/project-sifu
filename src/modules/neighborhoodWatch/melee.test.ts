@@ -190,7 +190,10 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   expect(restored.events).toContainEqual(expect.objectContaining({
     type: 'actionOffered', actionId: 'melee:Dodge', label: 'Dodge (TN 11)',
   }));
+  expect(module.scenePrompt?.(restored.state)?.title).toBe(warning);
   const miss = selectAction(restored.state, 'melee:Dodge', module);
+  expect(miss.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ presentation: 'scene-result', message: 'Miss!' }) }));
   expect(fight(miss)?.phase).toBe('turn');
   expect(miss.state.pendingRoll).toBeNull();
   expect(fight(miss)?.incomingAttack).toBeUndefined();
@@ -199,6 +202,8 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   const exact = submitRoll(incoming.state, [6], module);
   const hit = selectAction(exact.state, 'melee:Dodge', module);
   const damage = hit;
+  expect(module.scenePrompt?.(damage.state)).toMatchObject({ title: 'Hit!' });
+  expect(damage.events).toContainEqual(expect.objectContaining({ type: 'rollRequested', label: 'Roll Toughness' }));
   expect(fight(damage)).toMatchObject({ phase: 'absorb', remaining: 6 });
   expect(damage.state.pendingRoll?.owner).toBeUndefined();
   const absorbed = submitRoll(damage.state, [3], module);
@@ -211,8 +216,9 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
     .toEqual(['You took no damage.', 'Your turn!']);
 
   expect(fullyAbsorbed.events.flatMap((event) => event.type === 'toastRequested' &&
-    event.toast.presentation === 'gameplay' ? [event.toast.message] : []))
-    .toEqual(['You took no damage.', 'Your turn!']);
+    event.toast.presentation === 'scene-result' ? [event.toast.message] : []))
+    .toEqual(['You took no damage.']);
+  expect(module.scenePrompt?.(fullyAbsorbed.state)?.title).toBe('It’s your turn!');
   const preferred = submitRoll({ ...incoming.state, moduleState: {
     ...(incoming.state.moduleState as NeighborhoodWatchState), defaultDefense: 'Dodge',
   } }, [6], module);
@@ -251,7 +257,7 @@ test('combat records one immunity notice and ordered rounds through restore and 
     const negated = submitRoll(hit.state, [4], module);
     const message = 'Immune fixture is immune to blunt.';
     expect(negated.events.filter((event) => event.type === 'toastRequested' &&
-      event.toast.presentation !== 'gameplay')).toEqual([
+      event.toast.presentation === undefined)).toEqual([
       { type: 'toastRequested', toast: { kind: 'error', message } },
     ]);
     const snapshot = { ...negated, events: negated.events.filter(({ type }) => type !== 'toastRequested') };
@@ -310,3 +316,43 @@ test.each([['opponent', undefined], ['ambush-opponent', 'enemy'], ['ambush-chara
     }
   },
 );
+
+test('combat results distinguish a parry and full and partial blocks using actual Health lost', () => {
+  const parry = beginAttack({ ...startFight(barry, scarecrow), acting: 'enemy' }, 'Parry');
+  expect(rollFight(parry, 6).result?.title).toBe('Parried!');
+
+  const defender = { ...barry, strength: 1, skills: {} };
+  const block = beginAttack({ ...startFight(defender, scarecrow), acting: 'enemy' }, 'Block');
+  const landed = rollFight(block, 8).fight;
+  expect(landed).toMatchObject({ phase: 'absorb', remaining: 6 });
+  for (const [roll, lost, detail] of [
+    [5, 0, 'You successfully block the damage.'], [2, 3, 'You reduce the damage to 3.'],
+  ] as const) {
+    const outcome = rollFight(landed, roll);
+    expect(outcome.result).toEqual({ title: 'Blocked!', detail });
+    expect(landed.fighters.player.health - outcome.fight.fighters.player.health).toBe(lost);
+    expect(outcome.lines).toContain('Blocked! ' + detail);
+  }
+});
+
+test('a player attack updates the same stage prompt to hit or miss', () => {
+  const initial = startSession(module);
+  const kit = selectAction(initial.state, 'creation:kit:street-fighter', module);
+  const created = submitForm(withCreationPoints(kit.state), 'create-character', { name: 'Barry' }, module);
+  const equipped = selectAction(created.state, 'inventory:weapon:baseball-bat', module);
+  const entered = selectAction(selectAction(equipped.state, 'AA', module).state, 'begin', module);
+  const discovered = submitRoll(entered.state, [53], module);
+  const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
+  const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
+  expect(module.scenePrompt?.(turn.state)?.title).toBe('It’s your turn!');
+  expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', startsRoll: true }));
+  const attack = selectAction(turn.state, 'melee:attack', module);
+  expect(module.scenePrompt?.(attack.state)?.title).toBe('You swing with your Baseball Bat…');
+  const hit = submitRoll(attack.state, [9], module);
+  expect(module.scenePrompt?.(hit.state)?.title).toBe('You swing with your Baseball Bat… hit!');
+  expect(hit.events).toContainEqual(expect.objectContaining({ type: 'rollRequested', label: 'Roll Damage' }));
+  const miss = submitRoll(attack.state, [1], module);
+  expect(miss.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ presentation: 'scene-result',
+      message: 'You swing with your Baseball Bat… miss!' }) }));
+});

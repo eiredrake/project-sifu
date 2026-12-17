@@ -16,6 +16,7 @@ import type { ModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { ModuleForm } from '../engine/moduleForm';
 import { performAction, selectAction, submitForm } from '../engine/session';
 import { ActionMenu, NarrationItem } from './NarrationItem';
+import { ScenePrompt } from './ScenePrompt';
 import { EditButton } from './EditButton';
 import { GameOverDialog } from './GameOverDialog';
 import { TextPrompt } from './TextPrompt';
@@ -125,7 +126,9 @@ export function ModuleGame({
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
   [initial, gameModule, preferences]);
   const play = useMemo(() => present(preferenceResult), [preferenceResult]);
+  const scenePrompt = gameModule.scenePrompt?.(play.state);
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
+  const sceneResult = toasts.find(({ presentation }) => presentation === 'scene-result');
   const toastSequence = useRef(0);
   const dismissToast = useCallback((id: number): void => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -202,8 +205,8 @@ export function ModuleGame({
       ? [{ ...event.toast, id: ++toastSequence.current }] : []);
     if (notices.length) setToasts((current) => {
       const next = [...current, ...notices];
-      const ordinary = next.filter((toast) => toast.presentation !== 'gameplay').slice(-5);
-      return [...ordinary, ...next.filter((toast) => toast.presentation === 'gameplay')];
+      const ordinary = next.filter((toast) => toast.presentation === undefined).slice(-5);
+      return [...ordinary, ...next.filter((toast) => toast.presentation !== undefined)];
     });
     const events = result.events.filter((event) => event.type !== 'toastRequested').map((event) => {
       if (event.type !== 'formRequested' || form?.id !== event.form.id) return event;
@@ -287,7 +290,7 @@ export function ModuleGame({
       applyResult(result);
       const continuation = result.events.some((event) => event.type === 'rollRequested' && event.continuation);
       if (continuation) setIsManual(true);
-      setSettledRoll({ faces, hasCanvas: false,
+      if (!scenePrompt) setSettledRoll({ faces, hasCanvas: false,
         color: owner === 'adversary' ? dicePreferences.adversaryColor : dicePreferences.playerColor,
         durationSeconds: dicePreferences.durationSeconds });
     } catch (error) {
@@ -320,7 +323,8 @@ export function ModuleGame({
         nextState = result.state;
         if (!result.events.some((event) => event.type === 'rollRequested' && event.continuation)) break;
       }
-      setSettledRoll({ faces, hasCanvas, color, durationSeconds: dicePreferences.durationSeconds });
+      if (scenePrompt) clearOnScreenDice();
+      else setSettledRoll({ faces, hasCanvas, color, durationSeconds: dicePreferences.durationSeconds });
     } catch (error) {
       setFailedAutoRoll(nextState.pendingRoll);
       setPlayError(error instanceof Error ? error.message : 'Could not roll on screen.');
@@ -344,16 +348,16 @@ export function ModuleGame({
     }
   });
   const animateAttack = useEffectEvent(() => { void handleAnimatedRoll(); });
-  const rollsInBackground = Boolean(pending && pending !== failedAutoRoll && owner === 'adversary' &&
-    dicePreferences.autoRollAdversary);
+  const rollsInBackground = Boolean(pending && pending !== failedAutoRoll &&
+    (scenePrompt?.backgroundRoll || (owner === 'adversary' && dicePreferences.autoRollAdversary)));
   useEffect(() => {
-    if (!pending || disabled || isRolling) return;
+    if (!pending || disabled || isRolling || sceneResult) return;
     if (rollsInBackground) autoRoll();
     else if (startAttackRoll.current === pending) {
       startAttackRoll.current = null;
       animateAttack();
     }
-  }, [pending, rollsInBackground, isRolling, disabled]);
+  }, [pending, rollsInBackground, isRolling, disabled, sceneResult]);
 
   const { formControls } = gameModule;
   const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>
@@ -394,6 +398,77 @@ export function ModuleGame({
       setPlayError(error instanceof Error ? error.message : 'Could not open the editor.');
     }
   }
+  const actionControls = <>
+      {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (
+        <div className={map ? 'roll-controls map-action-controls' : 'roll-controls'}>
+          {rollLabel && !isManual && (
+            <>
+              <button
+                type="button"
+                disabled={areControlsDisabled}
+                style={rollButtonStyle}
+                onClick={() => void handleAnimatedRoll()}
+              >{rollLabel}</button>
+              {rollOffer?.allowManual !== false && (
+                <button type="button" style={rollButtonStyle} disabled={areControlsDisabled} onClick={() => {
+                  if (!pending && rollOffer) {
+                    try {
+                      onSave({ ...initial, state: startRoll(state, rollOffer) });
+                    } catch (error) {
+                      setPlayError(error instanceof Error ? error.message : 'Could not save the roll.');
+                      return;
+                    }
+                  }
+                  setPlayError('');
+                  setIsManual(true);
+                }}>Enter manual result</button>
+              )}
+            </>
+          )}
+          {!pending && actions.some(({ startsRoll }) => startsRoll) && <label>
+            <input type="checkbox" checked={manualAttacks} disabled={areControlsDisabled}
+              onChange={(event) => setManualAttacks(event.currentTarget.checked)} />
+            Enter attacks manually
+          </label>}
+          {!pending && actions.map(({ actionId, label, icon, description, choices, items, startsRoll }) => choices ? (
+            <ActionMenu key={actionId} label={label} description={description} items={items} disabled={areControlsDisabled}
+              choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
+              onSelect={handleAction} />
+          ) : (
+            <button
+              key={actionId}
+              type="button"
+              aria-label={description}
+              title={description}
+              style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
+              disabled={areControlsDisabled}
+              onClick={() => handleAction(actionId)}
+            >{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</button>
+          ))}
+          {!pending && scenePrompt?.unavailableActions?.map((label) => (
+            <button type="button" disabled key={label}>{label}</button>
+          ))}
+        </div>
+      )}
+      {playError && <p role="alert">{playError}</p>}
+      {!form && pending && isManual && (
+        <form className="roll-controls" onSubmit={(event) => {
+          event.preventDefault();
+          handleManualRoll();
+        }}>
+          <label>
+            {rollPrompt?.continuation ? 'Enter another' : 'Enter your'} {pending.diceExpression} result
+            <input
+              placeholder="e.g. 4"
+              value={rollInput}
+              disabled={areControlsDisabled}
+              onChange={(event) => setRollInput(event.target.value)}
+            />
+          </label>
+          <button type="submit" style={rollButtonStyle} disabled={areControlsDisabled}>Submit roll</button>
+        </form>
+      )}
+  </>;
   return (
     <div data-dice-visible={isRolling || settledRoll?.hasCanvas === true}>
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
@@ -458,75 +533,16 @@ export function ModuleGame({
             canEditGallery={Boolean(views?.updateCharacterGallery)} onSave={onSaveCharacterImage} />}
           onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
-      <ToastViewport toasts={toasts} onDismiss={dismissToast} gameplay style={contentStyle} />
-      {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (
-        <div className={map ? 'roll-controls map-action-controls' : 'roll-controls'}>
-          {rollLabel && !isManual && (
-            <>
-              <button
-                type="button"
-                disabled={areControlsDisabled}
-                style={rollButtonStyle}
-                onClick={() => void handleAnimatedRoll()}
-              >{rollLabel}</button>
-              {rollOffer?.allowManual !== false && (
-                <button type="button" style={rollButtonStyle} disabled={areControlsDisabled} onClick={() => {
-                  if (!pending && rollOffer) {
-                    try {
-                      onSave({ ...initial, state: startRoll(state, rollOffer) });
-                    } catch (error) {
-                      setPlayError(error instanceof Error ? error.message : 'Could not save the roll.');
-                      return;
-                    }
-                  }
-                  setPlayError('');
-                  setIsManual(true);
-                }}>Enter manual result</button>
-              )}
-            </>
-          )}
-          {!pending && actions.some(({ startsRoll }) => startsRoll) && <label>
-            <input type="checkbox" checked={manualAttacks} disabled={areControlsDisabled}
-              onChange={(event) => setManualAttacks(event.currentTarget.checked)} />
-            Enter attacks manually
-          </label>}
-          {!pending && actions.map(({ actionId, label, icon, description, choices, items, startsRoll }) => choices ? (
-            <ActionMenu key={actionId} label={label} description={description} items={items} disabled={areControlsDisabled}
-              choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
-              onSelect={handleAction} />
-          ) : (
-            <button
-              key={actionId}
-              type="button"
-              aria-label={description}
-              title={description}
-              style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
-              disabled={areControlsDisabled}
-              onClick={() => handleAction(actionId)}
-            >{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</button>
-          ))}
-        </div>
-      )}
-      {playError && <p role="alert">{playError}</p>}
-      {!form && pending && isManual && (
-        <form className="roll-controls" onSubmit={(event) => {
-          event.preventDefault();
-          handleManualRoll();
-        }}>
-          <label>
-            {rollPrompt?.continuation ? 'Enter another' : 'Enter your'} {pending.diceExpression} result
-            <input
-              placeholder="e.g. 4"
-              value={rollInput}
-              disabled={areControlsDisabled}
-              onChange={(event) => setRollInput(event.target.value)}
-            />
-          </label>
-          <button type="submit" style={rollButtonStyle} disabled={areControlsDisabled}>Submit roll</button>
-        </form>
-      )}
+      {scenePrompt || sceneResult ? <ScenePrompt
+        title={scenePrompt?.title} detail={scenePrompt?.detail} result={sceneResult}
+        durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}>
+        {actionControls}
+      </ScenePrompt> : <>
+        <ToastViewport toasts={toasts} onDismiss={dismissToast} gameplay style={contentStyle} />
+        {actionControls}
+      </>}
       </LiveMapLayout>
-      {gameOver && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}
+      {gameOver && !sceneResult && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}
         disabled={disabled || isRolling} error={playError} onRespawn={() => {
           setSettledRoll(null);
           handleAction(gameOver.recoveryAction);

@@ -4,9 +4,9 @@ import { changeInventory } from './capacity';
 import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, defenses, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
+import { beginAttack, defenses, playerAttackPhrase, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
-  migrateFight, mugger, rollFight, scarecrow, startFight, type Fighter, type Fight, type Side } from './melee';
+  migrateFight, mugger, rollFight, scarecrow, startFight, type CombatResult, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
 
 /** Determines whether the current scene is in a melee fight. */
@@ -107,6 +107,24 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     continuation, label }];
 }
 
+/** Supplies stage text without introducing a second set of combat actions. */
+export function meleeScenePrompt(scene?: NeighborhoodWatchScene) {
+  const fight = scene?.melee;
+  if (!fight || fight.phase === 'finished') return undefined;
+  if (fight.phase === 'turn') return { title: 'It’s your turn!', unavailableActions: ['Stealth'] };
+  if (fight.phase === 'initiative') return { title: 'Roll for Initiative' };
+  if (fight.acting === 'player') {
+    const attack = playerAttackPhrase(fight.fighters.player.weapon);
+    return { title: fight.phase === 'attack' ? attack + '…' : attack + '… hit!' };
+  }
+  const announcement = incomingAttackAnnouncement(fight);
+  if (fight.defense === 'Block' && (fight.phase === 'damage' || fight.phase === 'absorb')) {
+    return { title: announcement, detail: 'Resolving your block…', backgroundRoll: true };
+  }
+  if (fight.phase === 'absorb') return { title: 'Hit!', detail: announcement };
+  return { title: announcement };
+}
+
 /** Builds the player combatant using the character sheet and carried melee gear. */
 function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fighter {
   const { character } = session;
@@ -127,11 +145,12 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
 /** Applies one valid combat choice or one completed die to the saved combat state. */
 export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   action: string, face?: number): { session: NeighborhoodWatchState; lines: readonly string[];
-    continuation?: boolean; immunityMessage?: string; feedback?: string; highlight?: SceneLogEntry } | undefined {
+    continuation?: boolean; result?: CombatResult; immunityMessage?: string; feedback?: string; highlight?: SceneLogEntry } | undefined {
   let fight: Fight | undefined = scene.melee;
   let defaultDefense = session.defaultDefense;
-  let lines: readonly string[] = [];
+  let lines: readonly string[];
   let continuation: boolean | undefined;
+  let result: CombatResult | undefined;
   let immunityMessage: string | undefined;
   let feedback: string | undefined;
   let highlight: SceneLogEntry | undefined;
@@ -157,8 +176,8 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     lines = [enemy.name + ' is ready to fight. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
-    const result = rollFight(fight, face, scene.cover);
-    ({ fight, lines, continuation, immunityMessage, coverWear } = result);
+    const rolled = rollFight(fight, face, scene.cover);
+    ({ fight, lines, continuation, immunityMessage, coverWear, result } = rolled);
     if (fight.phase === 'defend') {
       const cover = availableCover(scene.cover, 'player');
       const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover);
@@ -167,7 +186,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
         available.find((defense) => defense === session.defaultDefense);
       if (preferred || available.length === 0) {
         const resolved = resolveIncomingAttack(fight, preferred || undefined, cover);
-        ({ fight, immunityMessage, coverWear } = resolved);
+        ({ fight, immunityMessage, coverWear, result } = resolved);
         lines = [...lines, ...resolved.lines];
       }
     }
@@ -192,14 +211,15 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     }
     const cover = availableCover(scene.cover, 'enemy');
     fight = beginAttack(fight, npcDefense(fight, cover), cover);
-    if (weapon.ranged) lines = [name + ' fires ' + weapon.name + ' at ' + fight.fighters.enemy.name + '.'];
+    lines = [weapon.ranged ? name + ' fires ' + weapon.name + ' at ' + fight.fighters.enemy.name + '.'
+      : playerAttackPhrase(weapon) + '.'];
   } else if (fight.phase === 'defend') {
     const cover = availableCover(scene.cover, 'player');
     const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover);
     const selected = available.find((defense) => action === 'melee:' + defense);
     if (!selected) return;
     if (selected !== 'Cover') defaultDefense = selected;
-    ({ fight, lines, immunityMessage, coverWear } = resolveIncomingAttack(fight, selected, cover));
+    ({ fight, lines, immunityMessage, coverWear, result } = resolveIncomingAttack(fight, selected, cover));
   } else return;
   if (coverWear && nextScene.cover) {
     nextScene = { ...nextScene, cover: nextScene.cover.map((object) => object.id === coverWear
@@ -224,5 +244,5 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     scenes: { ...session.scenes, [scene.locationId]: { ...nextScene, melee: fight,
       log: [...(scene.log ?? []), ...lines,
         ...(highlight ? [highlight] : [])] } },
-  }, lines, continuation, immunityMessage, feedback, highlight };
+  }, lines, continuation, result, immunityMessage, feedback, highlight };
 }
