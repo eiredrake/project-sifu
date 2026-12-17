@@ -47,9 +47,14 @@ test('purchases, refunds, and resume keep ratings and customization points toget
 
 test('finalized characters can purchase affordable increases', () => {
   const character = submitForm(withCreationPoints(startSession(module).state), 'create-character', { name: 'Tester' }, module);
-  const upgraded = selectAction(withCreationPoints(character.state, 50), 'customize:sanitySave:2', module);
+  const initial = withCreationPoints(character.state, 50);
+  const session = initial.moduleState as NeighborhoodWatchState;
+  const legacy = { ...initial, moduleState: { ...session, character: { ...session.character,
+    fields: { ...session.character.fields, xp: 4, xpSpent: undefined },
+  } } };
+  const upgraded = selectAction(legacy, 'customize:sanitySave:2', module);
   expect(upgraded.state.moduleState).toMatchObject({
-    character: { fields: { sanitySave: 2, unspentPoints: 47 } },
+    character: { fields: { sanitySave: 2, unspentPoints: 50, xp: 4, xpSpent: 3 } },
   });
   expect(() => selectAction(upgraded.state, 'customize:sanitySave:1', module)).toThrow('cannot be lowered');
 });

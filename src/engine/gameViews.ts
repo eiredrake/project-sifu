@@ -7,6 +7,7 @@ import type { Adversary, CharacterProfile, NPC } from './character';
 
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
+  readonly counter?: { readonly label: string; readonly value: string; readonly description: string };
   readonly panels?: ModuleForm['panels'];
   readonly actionsPanel?: string;
   readonly fields: readonly { readonly id?: string; readonly label: string; readonly value: string | number;

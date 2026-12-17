@@ -33,3 +33,25 @@
   max-width: 100%;
   font-size: 1.25rem;
 }
+
+.character-sheet-dialog:has(.character-sheet-counter) > h2 {
+  min-block-size: 4.25rem;
+  display: flex;
+  align-items: center;
+  padding-inline-end: 5.5rem;
+  margin-block: 0;
+}
+
+.character-sheet-counter {
+  position: absolute;
+  inset-block-start: 0.7rem;
+  inset-inline-end: 0.9rem;
+  inline-size: 4.25rem;
+  box-shadow: 0 0.25rem 0.75rem var(--shadow);
+}
+
+.character-sheet-counter strong {
+  max-inline-size: calc(100% - 0.65rem);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}

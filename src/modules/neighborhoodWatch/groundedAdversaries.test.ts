@@ -82,8 +82,7 @@ test('fleeing pays nothing and two separate Bears award XP and loot once each ac
   const first = startBear(entered);
   const attempt = selectAction(first.state, 'melee:flee:random', module);
   const escaped = submitRoll(submitRoll(attempt.state, [10], module).state, [5], module);
-  expect(module.gameViews?.character(escaped.state)?.fields).toContainEqual(
-    expect.objectContaining({ label: 'XP', value: 0 }));
+  expect(module.gameViews?.character(escaped.state)?.counter).toMatchObject({ label: 'XP', value: '0 / 0' });
   const next = submitRoll(escaped.state, [53], module);
   const returned = selectAction(next.state, 'travel:AA', module);
   const reentered = selectAction(returned.state, 'melee:start', module);
@@ -99,7 +98,21 @@ test('fleeing pays nothing and two separate Bears award XP and loot once each ac
   const second = startBear(selectAction(picked.state, 'travel:AB', module));
   const final = reload(defeat(second));
   expect(data(final).character.fields.xp).toBe(4);
-  expect(module.gameViews?.character(final.state)?.fields).toContainEqual(
-    expect.objectContaining({ label: 'XP', value: 4 }));
+  expect(module.gameViews?.character(final.state)?.counter).toMatchObject({ label: 'XP', value: '4 / 4' });
+  const rejected = selectAction(final.state, 'customize:strength:3', module);
+  expect(rejected.state).toEqual(final.state);
+  expect(rejected.events).toContainEqual({ type: 'toastRequested',
+    toast: { kind: 'error', message: 'Not enough XP. Strength 1 → 3 costs 7 XP.' } });
+  const trained = reload(selectAction(final.state, 'customize:skill:stealth:1', module));
+  const trainedSheet = module.gameViews?.character(trained.state);
+  expect(trainedSheet?.counter).toEqual({
+    label: 'XP', value: '3 / 4', description: '3 unspent XP out of 4 earned.',
+  });
+  expect(trainedSheet?.fields.find((item) => item.id === 'skill:stealth')?.rating?.value).toBe(1);
+  const upgraded = reload(selectAction(trained.state, 'customize:strength:2', module));
+  const sheet = module.gameViews?.character(upgraded.state);
+  expect(sheet?.counter?.value).toBe('0 / 4');
+  expect(sheet?.fields.find((item) => item.id === 'strength')?.rating).toMatchObject({ value: 2 });
+  expect(sheet?.fields.every(({ rating }) => !rating?.actionPrefix)).toBe(true);
   expect(module.gameLog?.(final.state)?.filter(({ text }) => text === 'You gained 2 XP.')).toHaveLength(2);
 });

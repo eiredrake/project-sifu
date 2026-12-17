@@ -338,7 +338,9 @@ are determined at discovery and saved with the encounter. The test spawn
 still uses the starter Mugger.
 
 Defeats award XP and leave authored loot in the scene in the same save
-transition. The Character Sheet shows cumulative XP. XP spending is deferred.
+transition. The Character Sheet shows unspent XP out of total earned XP.
+Use XP to raise ratings at their existing per-rank prices. Creation points,
+trait selection, and starter gear remain part of character creation.
 Venom is saved as encounter data, with poison effects deferred. Alternate
 attacks are authored data for now and combat uses the designated weapon.
 Dog breed is flavor text in the export, with no breed table. Military loadout

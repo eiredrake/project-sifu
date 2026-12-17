@@ -23,6 +23,7 @@ type StartingStats = Partial<SaveRatings> & {
   readonly reaction?: number;
   readonly health: number;
   readonly xp?: number;
+  readonly xpSpent?: number;
   readonly power: number;
   readonly sanity: number;
   readonly healthMax?: number;
@@ -55,7 +56,7 @@ export function characterFields(fields: StartingStats) {
       }
     }
   }
-  return { boons: [], banes: fields.flaws ?? [], ...fields, xp: fields.xp ?? 0, ratingScale: 2 as const,
+  return { boons: [], banes: fields.flaws ?? [], ...fields, xp: fields.xp ?? 0, xpSpent: fields.xpSpent ?? 0, ratingScale: 2 as const,
     strength: fields.strength ?? 2,
     dexterity: fields.dexterity ?? 2,
     reaction: fields.reaction ?? 2,

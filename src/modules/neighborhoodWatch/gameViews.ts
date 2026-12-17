@@ -125,6 +125,9 @@ function readState(state: GameState): NeighborhoodWatchState {
       }) ||
       (session.character.fields.xp !== undefined && (typeof session.character.fields.xp !== 'number' ||
         !Number.isSafeInteger(session.character.fields.xp) || session.character.fields.xp < 0)) ||
+      (session.character.fields.xpSpent !== undefined && (typeof session.character.fields.xpSpent !== 'number' ||
+        !Number.isSafeInteger(session.character.fields.xpSpent) || session.character.fields.xpSpent < 0 ||
+        session.character.fields.xpSpent > Number(session.character.fields.xp ?? 0))) ||
       (session.character.fields.purchasedSanityMax !== undefined &&
         (typeof session.character.fields.purchasedSanityMax !== 'number' ||
           !Number.isInteger(session.character.fields.purchasedSanityMax) ||
@@ -244,7 +247,6 @@ function readState(state: GameState): NeighborhoodWatchState {
 export function characterDetails(session: NeighborhoodWatchState) {
   const fields = characterFields(session.character.fields);
   return [
-    { id: 'xp', label: 'XP', value: fields.xp },
     { id: 'health', label: 'Health Pool', value: fields.health },
     { id: 'power', label: 'Power Pool', value: fields.power },
     { id: 'sanity', label: session.isCharacterCreated ? 'Sanity' : 'Max Sanity',
@@ -284,10 +286,12 @@ export const gameViews: GameViews = {
     return {
       ...character,
       actionsPanel: 'Inventory',
+      counter: { label: 'XP', value: (fields.xp - fields.xpSpent) + ' / ' + fields.xp,
+        description: (fields.xp - fields.xpSpent) + ' unspent XP out of ' + fields.xp + ' earned.' },
       panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
-          ['strength', 'dexterity', 'reaction'], ['points', 'xp', 'conditions', 'tags'],
+          ['strength', 'dexterity', 'reaction'], ['conditions', 'tags'],
         ] },
         { title: 'Skills', layout: 'rating-list',
           rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
@@ -295,7 +299,7 @@ export const gameViews: GameViews = {
         { title: 'Inventory', rows: [['equipped-weapon'], ['weapon-status'], ['inventory']] },
         { title: 'Images', layout: 'character-images', rows: [] },
       ],
-      fields: [...characterDetails(session).flatMap<GameView['fields'][number]>(({ id, label, value }) =>
+      fields: [...characterDetails(session).filter(({ id }) => id !== 'points').flatMap<GameView['fields'][number]>(({ id, label, value }) =>
         id === 'skills' ? ratings.filter((entry) => entry.skill)
           : [{ id, label, value: id === 'sanity' ? `${value} / ${poolMaximum(fields, id)}`
             : id === 'health' || id === 'power' ? `${value}/${poolMaximum(fields, id)}` : value,

@@ -311,13 +311,15 @@ export function useModuleLibrary() {
 
   /** Passes one view action to the module for the latest saved state. */
   async function selectViewAction(game: SavedGame, actionId: string,
-    onPrompt?: (form: import('../engine/moduleForm').ModuleForm) => void): Promise<boolean> {
+    onPrompt?: (form: import('../engine/moduleForm').ModuleForm) => void,
+    onToast?: (toast: import('../engine/controls/toast/toast').ToastMessage) => void): Promise<boolean> {
     return run(async () => {
       const { gameModule } = await loadModule(game.moduleId);
       commit((current) => {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
         const { state, events } = selectAction(existing.snapshot.state, actionId, gameModule);
+        for (const event of events) if (event.type === 'toastRequested') onToast?.(event.toast);
         const prompt = events.find((event) => event.type === 'formRequested' && event.form.presentation === 'prompt');
         if (prompt?.type === 'formRequested' && onPrompt) {
           onPrompt(prompt.form);

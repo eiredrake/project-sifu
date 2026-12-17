@@ -924,10 +924,10 @@ const moduleDefinition = {
       } catch (error) {
         const isRating = request.actionId.startsWith(ratingActionPrefix) ||
           request.actionId.startsWith(creationActionPrefix + 'pool:');
-        if (session.isCharacterCreated || !isRating || !(error instanceof InsufficientCustomizationPoints)) {
+        if (!isRating || !(error instanceof InsufficientCustomizationPoints)) {
           throw error;
         }
-        return [characterForm(session, false, catalog),
+        return [...(session.isCharacterCreated ? [] : [characterForm(session, false, catalog)]),
           { type: 'showToast', toast: { kind: 'error', message: error.message } }];
       }
     }

@@ -1,5 +1,7 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
+import { ToastViewport, type ActiveToast } from '../engine/controls/toast/ToastViewport';
+import type { ToastMessage } from '../engine/controls/toast/toast';
 import type { GameViews } from '../engine/gameViews';
 import type { ModuleForm } from '../engine/moduleForm';
 import { CharacterGallery } from './CharacterGallery';
@@ -22,6 +24,14 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
   const [views, setViews] = useState<GameViews>();
   const [error, setError] = useState('');
   const [prompt, setPrompt] = useState<ModuleForm>();
+  const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
+  const toastId = useRef(0);
+  const dismissToast = useCallback((id: number) =>
+    setToasts((items) => items.filter((item) => item.id !== id)), []);
+  const showToast = (toast: ToastMessage) => {
+    const id = ++toastId.current;
+    setToasts((items) => [...items.slice(-4), { ...toast, id }]);
+  };
   const activeViews = library.opened?.gameId === game.id ? library.opened.gameModule.gameViews : undefined;
   const moduleViews = activeViews ?? views;
   const disabled = isRolling || library.isBusy;
@@ -59,7 +69,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
   const actions = character?.actions?.length ? <div className="module-list">
     {character.actions.map(({ id, label, confirmation }) => (
       <button type="button" disabled={disabled} key={id} onClick={() => {
-        if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id, setPrompt);
+        if (!confirmation || window.confirm(confirmation)) void library.selectViewAction(game, id, setPrompt, showToast);
       }}>{label}</button>
     ))}
   </div> : undefined;
@@ -68,13 +78,18 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
       ?.rows.some((row) => row.includes(id)));
 
   return <ImageDialog title={inventoryOnly ? 'Inventory' : 'Character Sheet'} className="character-sheet-dialog" onClose={onClose}>
+    {!inventoryOnly && character?.counter && <output className="module-form-counter character-sheet-counter"
+      aria-label={character.counter.description}>
+      <strong>{character.counter.value}</strong><span>{character.counter.label}</span>
+    </output>}
+    <ToastViewport toasts={toasts} onDismiss={dismissToast} />
     <div className="character-sheet-scroll">
       {viewError && <p role="alert">{viewError}</p>}
       {library.notice && <p role="status">{library.notice}</p>}
       {character && form && inventoryOnly ? <>
         <ModuleFormView form={{ ...form, title: 'Carried equipment', panels: undefined,
           fields: inventoryFields ?? [] }} sheet disabled={disabled} onDraft={() => {}}
-          onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id); }} />
+          onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id, setPrompt, showToast); }} />
         {actions}
       </> : character && form ? <>
         <form className="character-sheet-name" onSubmit={(event) => {
@@ -87,7 +102,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
         </form>
         {character.description && <p>{character.description}</p>}
         <ModuleFormView form={form} sheet disabled={disabled} onDraft={() => {}}
-          onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id); }}
+          onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id, setPrompt, showToast); }}
           characterImages={<CharacterGallery icon={character.icon} image={character.image}
             images={character.gallery ?? []} disabled={disabled}
             canEditPrimary={Boolean(moduleViews?.updateCharacterImage)}

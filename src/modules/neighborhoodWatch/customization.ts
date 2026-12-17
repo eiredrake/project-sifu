@@ -88,15 +88,18 @@ function skillPrice(session: NeighborhoodWatchState, id: string, from: number, t
 
 /** Builds module-owned prices and available edits for the shared Rating renderer. */
 export function customizationRatings(session: NeighborhoodWatchState) {
+  const fields = characterFields(session.character.fields);
+  const advancing = session.isCharacterCreated;
+  const remainingXp = fields.xp - fields.xpSpent;
   return ratings(session).map(({ id, label, value, skill, field }) => {
     const floor = minimum(session, id, value);
     const model: RatingModel = {
       label, value, min: 1, max: 5, keyStyle: 'typewriter',
       ...(skill || value === 0 ? { unranked: 0 } : {}),
-      actionPrefix: ratingActionPrefix + id,
-      ...(!session.isCharacterCreated ? { appearance: 'pips', commit: 'immediate', arrows: 'step',
-        stepFloor: Math.max(skill ? 0 : 1, floor) } : {}),
-      choices: Object.fromEntries(Array.from({ length: 6 }, (_, target) => {
+      ...(!advancing || remainingXp > 0 ? { actionPrefix: ratingActionPrefix + id,
+        appearance: 'pips', commit: 'immediate', arrows: 'step',
+        stepFloor: advancing ? value : Math.max(skill ? 0 : 1, floor) } : {}),
+      ...(!advancing ? { choices: Object.fromEntries(Array.from({ length: 6 }, (_, target) => {
         const cost = skill ? skillPrice(session, id, value, target).cost : statPrice(value, target);
         const disabled = target === value || target < floor ||
           (session.isCharacterCreated && target < value) ||
@@ -106,7 +109,7 @@ export function customizationRatings(session: NeighborhoodWatchState) {
           : disabled && points >= cost ? 'This rating cannot be lowered to that level.'
           : pointPreview(points, cost);
         return [target, { disabled, description }];
-      })),
+      })) } : {}),
     };
     return { id: field === 'sanitySave' ? 'sanity-save' : id, skill, label, value, rating: model };
   });
@@ -130,7 +133,14 @@ export function changeRating(session: NeighborhoodWatchState, actionId: string):
   const fields = characterFields(session.character.fields);
   const quote = entry.skill ? skillPrice(session, id, entry.value, target) : undefined;
   const cost = quote?.cost ?? statPrice(entry.value, target);
-  const unspentPoints = spendRatingPoints(fields.unspentPoints, cost, entry.label, entry.value, target);
+  const advancing = session.isCharacterCreated;
+  if (advancing && cost > fields.xp - fields.xpSpent) {
+    throw new InsufficientCustomizationPoints('Not enough XP. ' + entry.label + ' ' +
+      entry.value + ' → ' + target + ' costs ' + cost + ' XP.');
+  }
+  const balance = advancing ? { xpSpent: fields.xpSpent + cost } : {
+    unspentPoints: spendRatingPoints(fields.unspentPoints, cost, entry.label, entry.value, target),
+  };
   const previousSkill = fields.skills.find((skill) =>
     typeof skill !== 'string' && skill.id === entry.field);
   const updated = entry.skill ? {
@@ -147,6 +157,6 @@ export function changeRating(session: NeighborhoodWatchState, actionId: string):
     ...(!session.isCharacterCreated && !session.ratingFloors ? {
       ratingFloors: Object.fromEntries(entries.map((rating) => [rating.id, rating.value])),
     } : {}),
-    character: { ...session.character, fields: { ...fields, ...updated, unspentPoints } },
+    character: { ...session.character, fields: { ...fields, ...updated, ...balance } },
   };
 }
