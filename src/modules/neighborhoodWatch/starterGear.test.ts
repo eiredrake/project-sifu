@@ -36,8 +36,8 @@ test('a kit survives draft reload and grants its contents exactly once', () => {
   expect(state.inventory.map(({ itemId }) => itemId)).toEqual([
     'food', 'water', 'baseball-bat',
   ]);
-  expect(module.gameViews?.character(created.state)?.fields).toContainEqual(
-    expect.objectContaining({ label: 'Inventory', items: expect.arrayContaining(['Baseball Bat ×1']) }),
+  expect(module.gameViews?.character(created.state)?.inventoryRows).toContainEqual(
+    expect.objectContaining({ name: 'Baseball Bat', quantity: 1 }),
   );
   expect(() => submitForm(created.state, 'create-character', { name: 'Barry' }, module)).toThrow();
   expect(stateOf(restoreSession(JSON.parse(JSON.stringify(created)), module)).inventory).toEqual(state.inventory);
@@ -59,7 +59,7 @@ test('a carried weapon can be equipped for free in combat and persists into the 
   const combatChoice = combatPicker?.type === 'actionOffered' &&
     combatPicker.choices?.find(({ label }) => label === 'Baseball Bat');
   const sheet = module.gameViews?.character(turn.state);
-  const sheetChoice = sheet?.actions?.find(({ label }) => label === 'Equip Baseball Bat');
+  const sheetChoice = sheet?.inventoryRows?.flatMap(({ commands }) => commands).find(({ label }) => label === 'Equip Baseball Bat');
   if (!combatChoice || !sheetChoice) throw new Error('Missing baseball bat equip choice.');
   expect(combatChoice.actionId).toBe(sheetChoice.id);
   const equipped = selectAction(turn.state, sheetChoice.id, module);
@@ -94,13 +94,14 @@ test('older characters can equip carried weapons and fall back when the last cop
   const equipped = selectAction(legacy, 'inventory:weapon:macaronico', module);
   expect(stateOf(equipped).equippedWeaponId).toBe('cheap-katana');
   const view = module.gameViews?.character(equipped.state);
-  const action = view?.actions?.find(({ label }) => label === 'Discard Macaronico ×1');
+  const action = view?.inventoryRows?.flatMap(({ commands }) => commands).find(({ label }) => label === 'Discard Macaronico ×1');
   if (!action) throw new Error('Missing inventory action.');
-  const discarded = selectAction(equipped.state, action.id, module);
+  const confirmation = selectAction(equipped.state, action.id, module);
+  expect(stateOf(confirmation).equippedWeaponId).toBe('cheap-katana');
+  const discarded = submitForm(confirmation.state, action.id, {}, module);
   expect(stateOf(discarded).equippedWeaponId).toBeUndefined();
-  expect(module.gameViews?.character(discarded.state)?.fields).toContainEqual({
-    id: 'equipped-weapon', label: 'Equipped Weapon', value: 'fists',
-  });
+  expect(module.gameViews?.character(discarded.state)?.inventoryRows?.some(
+    (row) => row.status === 'Equipped')).toBe(false);
 });
 
 test.each([
@@ -173,3 +174,62 @@ test('an overloaded draft cannot select a kit that exceeds its carrying capacity
   expect(state.moduleState.starterKitId).toBeUndefined();
   expect(state.moduleState.character.fields.unspentPoints).toBe(50);
   });
+test('Barry buys a Cheap Katana, keeps it equipped and renamed, and discards only part of Water', () => {
+  const draft = startSession(module);
+  const bought = selectAction(draft.state, 'creation:extra-gear:add:cheap-katana', module);
+  const boughtState = stateOf(bought);
+  expect(boughtState.character.fields.unspentPoints).toBe(stateOf(draft).character.fields.unspentPoints);
+  expect(boughtState.inventory.some(({ itemId }) => itemId === 'cheap-katana')).toBe(false);
+  const refunded = selectAction(bought.state, 'creation:extra-gear:remove:cheap-katana', module);
+  expect(stateOf(refunded).extraStartingGear).toEqual([]);
+  const confirmed = restoreSession(JSON.parse(JSON.stringify(bought)), module);
+  const barry = submitForm(withCreationPoints(confirmed.state), 'create-character', { name: 'Barry' }, module);
+  expect(stateOf(barry).inventory.filter(({ itemId }) => itemId === 'cheap-katana')).toHaveLength(1);
+
+  const rows = (current: EngineResult) => module.gameViews?.character(current.state)?.inventoryRows ?? [];
+  const command = (current: EngineResult, name: string, type: string) =>
+    rows(current).find((row) => row.name === name)?.commands.find(({ kind }) => kind === type)?.id;
+  const equip = command(barry, 'Cheap Katana', 'Equip')!;
+  const equipped = selectAction(barry.state, equip, module);
+  const rename = command(equipped, 'Cheap Katana', 'Rename')!;
+  const named = restoreSession(JSON.parse(JSON.stringify(
+    submitForm(equipped.state, rename, { name: 'Macaronico' }, module))), module);
+  expect(rows(named)).toContainEqual(expect.objectContaining({ name: 'Macaronico', status: 'Equipped' }));
+  expect(rows(named).some(({ status }) => status === 'Worn')).toBe(true);
+
+  const discard = command(named, 'Water', 'Discard')!;
+  const confirmation = selectAction(named.state, discard, module);
+  expect(stateOf(confirmation)).toEqual(stateOf(named));
+  expect(() => submitForm(confirmation.state, discard, { quantity: '4' }, module)).toThrow();
+  const reduced = submitForm(confirmation.state, discard, { quantity: '2' }, module);
+  expect(rows(reduced)).toContainEqual(expect.objectContaining({ name: 'Water', quantity: 1 }));
+  expect(() => submitForm(reduced.state, discard, { quantity: '1' }, module)).toThrow('changed');
+  const started = selectAction(selectAction(reduced.state, 'AA', module).state, 'begin', module);
+  const found = submitRoll(started.state, [1], module);
+  const fight = selectAction(found.state, 'melee:spawn:AA:0:opponent', module);
+  expect(stateOf(fight).scenes?.AA?.melee?.fighters.player.weapon.name).toBe('Macaronico');
+});
+
+test('extra starting gear rejects purchases over budget without changing the draft', () => {
+  const draft = startSession(module);
+  const sword = selectAction(draft.state, 'creation:extra-gear:add:cheap-katana', module);
+  const vest = selectAction(sword.state, 'creation:extra-gear:add:civilian-vest', module);
+  const rejected = selectAction(vest.state, 'creation:extra-gear:add:kitchen-knife', module);
+  expect(rejected.state).toEqual(vest.state);
+  expect(rejected.events).toContainEqual(expect.objectContaining({
+    type: 'toastRequested', toast: expect.objectContaining({ message: 'Not enough starting funds.' }),
+  }));
+});
+
+test('extra gear cannot exceed the selected kit’s projected carrying capacity', () => {
+  const draft = startSession(module);
+  const state = { ...draft.state, moduleState: { ...stateOf(draft),
+    inventory: [{ itemId: 'rifle', quantity: 1 }],
+  } };
+  const filled = selectAction(state, 'creation:extra-gear:add:cheap-katana', module);
+  const rejected = selectAction(filled.state, 'creation:extra-gear:add:kitchen-knife', module);
+  expect(rejected.state).toEqual(filled.state);
+  expect(rejected.events).toContainEqual(expect.objectContaining({
+    type: 'toastRequested', toast: expect.objectContaining({ message: 'Free up 1 slot.' }),
+  }));
+});

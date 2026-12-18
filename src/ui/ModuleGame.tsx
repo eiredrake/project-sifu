@@ -430,7 +430,8 @@ export function ModuleGame({
   /** Renders the same offered action and dispatch path in either placement. */
   function renderAction(action: ActionOffer, compact = false) {
     const { actionId, label, icon, description, choices, items, startsRoll, dashboardIcon,
-      actionImage, actionSymbol } = action;
+      actionImage, actionSymbol, opens } = action;
+    const activate = opens === 'inventory' && onOpenInventory ? onOpenInventory : () => handleAction(actionId);
     const status = icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />;
     const symbol = actionSymbol === 'combat' ? <span aria-hidden="true">🪓</span>
       : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : faBoxOpen} />;
@@ -445,11 +446,11 @@ export function ModuleGame({
     ) : compact ? (
       <ActionButton key={actionId} label={label} tooltip={description ?? label}
         icon={graphic} image={actionImage} status={status} showLabel={showButtonLabels} disabled={areControlsDisabled}
-        onClick={() => handleAction(actionId)} />
+        onClick={activate} />
     ) : (
       <button key={actionId} type="button" aria-label={description ?? label} title={description ?? label}
         style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
-        disabled={areControlsDisabled} onClick={() => handleAction(actionId)}>{content}</button>
+        disabled={areControlsDisabled} onClick={activate}>{content}</button>
     );
   }
 

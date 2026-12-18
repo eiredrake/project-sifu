@@ -1,9 +1,9 @@
 import { isCoverList } from './cover';
-import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon, weaponEquipChoices, weaponRenamePrefix } from './weaponEquipment';
+import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
 import { canUsePower } from './poolOutcomes';
-import { isStarterKitSelection } from './starterKits';
-import { isWeaponName, stackName } from './inventoryStack';
-import { inventoryDisplay, inventoryActionPrefix, isCapacityGear, stackReference } from './capacity';
+import { isExtraStartingGear, isStarterKitSelection } from './starterKits';
+import { isWeaponName } from './inventoryStack';
+import { inventoryDisplay, isCapacityGear } from './capacity';
 import { traitCatalog } from './traitCatalog';
 import { equipmentRollId, itemTables } from './itemTables';
 import { poolMaximum } from './creationOptions';
@@ -12,7 +12,7 @@ import type { GameView, GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
 import { isCharacterGallery, isPortableCharacterImage } from '../../engine/characterImages';
 import type { Character } from '../../engine/character';
-import { encounterLoot, isDefeated } from './meleeFlow';
+import { encounterLoot, inMelee, isDefeated } from './meleeFlow';
 import { sceneAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
 import { locationRanges } from './locationTypes';
@@ -20,7 +20,7 @@ import type { LocationType } from './locationTypes';
 import { locationIds, mapLabels } from './map';
 import type { LocationId } from './map';
 import { characterFields, type NeighborhoodWatchState, type RatedTrait } from './state';
-import { equipmentSlot, findGear } from './gear';
+import { inventoryRows } from './inventoryRows';
 import { saveLabels } from './savingThrows';
 
 const locationIcons: Record<LocationType, string> = {
@@ -182,6 +182,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
       !isStarterKitSelection(session.starterKitId, session.starterKitCost) ||
+      (session.extraStartingGear !== undefined && !isExtraStartingGear(session.extraStartingGear)) ||
       (session.equippedWeaponId !== undefined && typeof session.equippedWeaponId !== 'string') ||
       (session.equippedWeaponStack !== undefined && (!isEquippedWeaponStack(session.equippedWeaponStack) ||
         session.equippedWeaponStack.itemId !== session.equippedWeaponId)) ||
@@ -306,7 +307,7 @@ export const gameViews: GameViews = {
         { title: 'Skills', layout: 'rating-list',
           rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
         { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
-        { title: 'Inventory', rows: [['equipped-weapon'], ['weapon-status'], ['inventory']] },
+        { title: 'Inventory', rows: [['inventory'], ['weapon-status']] },
         { title: 'Images', layout: 'character-images', rows: [] },
       ],
       fields: [...characterDetails(session).filter(({ id }) => id !== 'points').flatMap<GameView['fields'][number]>(({ id, label, value }) =>
@@ -314,40 +315,11 @@ export const gameViews: GameViews = {
           : [{ id, label, value: id === 'sanity' ? `${value} / ${poolMaximum(fields, id)}`
             : id === 'health' || id === 'power' ? `${value}/${poolMaximum(fields, id)}` : value,
           rating: ratings.find((entry) => entry.id === id)?.rating,
-          items: id === 'inventory' ? inventoryDisplay(session).items
-            : id === 'power' && fields.power === 0 && !canUsePower(session, 1)
+          items: id === 'power' && fields.power === 0 && !canUsePower(session, 1)
               ? ['Power-requiring magic is unavailable.'] : undefined }]),
-        { id: 'equipped-weapon', label: 'Equipped Weapon', value: equippedWeapon(session).name },
         ...(weaponStatus ? [{ id: 'weapon-status', label: 'Weapon status', value: weaponStatus }] : []),
         { id: 'tags', label: 'Tags', value: session.character.tags?.join(', ') || 'None', readOnlyTextbox: true }],
-      actions: [
-        ...weaponEquipChoices(session).map(({ actionId, label }) => ({
-          id: actionId, label: 'Equip ' + label,
-        })),
-        ...(session.equippedWeaponStack ? [{
-          id: weaponRenamePrefix + 'equipped:' + stackReference(session.equippedWeaponStack),
-          label: 'Rename ' + equippedWeapon(session).name + ' (equipped)',
-        }, {
-          id: inventoryActionPrefix + 'discard-weapon:' + stackReference(session.equippedWeaponStack),
-          label: 'Discard ' + equippedWeapon(session).name + ' ×1',
-          confirmation: 'Discard the equipped weapon?',
-        }] : []),
-        ...Object.entries(session.capacityGear ?? {}).map(([slot, stack]) => ({
-          id: inventoryActionPrefix + 'remove:' + slot + ':' + stackReference(stack),
-          label: 'Unequip ' + (findGear(stack.itemId)?.name ?? stack.itemId),
-        })),
-        ...session.inventory.flatMap((stack, index) => {
-          const name = stackName(stack);
-          const ref = index + ':' + stackReference(stack);
-          return [
-            ...(isCarriedWeapon(stack.itemId) ? [{ id: weaponRenamePrefix + ref,
-              label: 'Rename ' + name }] : []),
-            ...(equipmentSlot(stack.itemId) ? [{ id: inventoryActionPrefix + 'equip:' + ref, label: 'Equip ' + name }] : []),
-            { id: inventoryActionPrefix + 'discard:' + ref, label: 'Discard ' + name + ' ×' + stack.quantity,
-              confirmation: 'Discard this stack of ' + name + '?' },
-          ];
-        }),
-      ],
+      inventoryRows: inventoryRows(session, inMelee(session.scenes?.[session.currentLocationId])),
       data: { ...character, inventory: session.inventory, capacityGear: session.capacityGear,
         equippedWeaponId: session.equippedWeaponId, equippedWeaponStack: session.equippedWeaponStack },
     };

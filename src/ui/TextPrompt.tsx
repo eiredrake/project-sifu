@@ -25,13 +25,15 @@ export function TextPrompt({ form, disabled, onCancel, onSave, error }: {
       if (!disabled) onSave(new FormData(event.currentTarget));
     }}>
       <legend>{form.title}</legend>
-      {form.fields.map((field) => field.kind === 'text' &&
+      {form.fields.map((field) => field.kind === 'display'
+        ? <p key={field.id}>{field.label && <strong>{field.label} </strong>}{field.value}</p>
+        : field.kind === 'text' &&
         <label key={field.id}>{field.label}<input name={field.id} defaultValue={field.value}
           required={!field.optional} autoFocus={form.fields[0] === field} /></label>)}
       {error && <p role="alert">{error}</p>}
       <div className="module-form-actions">
-        <button type="button" onClick={onCancel}>Cancel</button>
-        <button type="submit" disabled={disabled}>{form.submitLabel}</button>
+        <button type="button" onClick={onCancel}>{form.submitLabel ? 'Cancel' : 'Close'}</button>
+        {form.submitLabel && <button type="submit" disabled={disabled}>{form.submitLabel}</button>}
       </div>
     </form>
   </dialog>;

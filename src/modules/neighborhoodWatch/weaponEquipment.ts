@@ -47,7 +47,7 @@ export function isCarriedWeapon(id: string): boolean {
 
 /** Supplies one choice per carried weapon stack to both equip pickers. */
 export function weaponEquipChoices(session: NeighborhoodWatchState) {
-  return [{ actionId: weaponEquipPrefix + 'unarmed', label: 'Unarmed' },
+  return [{ actionId: weaponEquipPrefix + 'unarmed', label: 'Fists' },
     ...session.inventory.flatMap((stack, index) => isCarriedWeapon(stack.itemId)
       ? [{ actionId: weaponEquipPrefix + index + ':' + stackReference(stack), label: stackName(stack) }] : [])];
 }
@@ -105,8 +105,10 @@ export function equipWeapon(session: NeighborhoodWatchState, key: string, expect
   const inventory = [...current.inventory];
   const legacyId = key === 'macaronico' ? 'cheap-katana' : key;
   const index = expected !== undefined ? Number(key) : inventory.findIndex(({ itemId }) => itemId === legacyId);
-  if (expected !== undefined && (!/^\d+$/.test(key) || !inventory[index] ||
-      stackReference(inventory[index]) !== expected)) throw new Error('That weapon has changed.');
+  const expectedStack = key === 'unarmed' ? previous : /^\d+$/.test(key) ? inventory[index] : undefined;
+  if (expected !== undefined && (!expectedStack || stackReference(expectedStack) !== expected)) {
+    throw new Error('That weapon has changed.');
+  }
   if (key === 'unarmed' && !previous) return current;
   if (expected === undefined && previous?.itemId === legacyId) return current;
   const equippedWeaponStack = key === 'unarmed' ? undefined : extractWeapon(inventory, index);

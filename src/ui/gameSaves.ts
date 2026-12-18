@@ -195,6 +195,7 @@ function validEvent(event: unknown): boolean {
         (event.placement === undefined || event.placement === 'encounter') &&
         (event.actionSymbol === undefined || event.actionSymbol === 'combat' ||
           event.actionSymbol === 'flee' || event.actionSymbol === 'loot') &&
+        (event.opens === undefined || event.opens === 'inventory') &&
         (event.startsRoll === undefined || typeof event.startsRoll === 'boolean') &&
         (event.items === undefined || (Array.isArray(event.items) &&
           event.items.every((item: unknown) => typeof item === 'string'))) &&

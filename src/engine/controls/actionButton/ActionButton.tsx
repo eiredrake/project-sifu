@@ -8,11 +8,12 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   status?: ReactNode;
   showLabel?: boolean;
   tooltip?: string;
+  onHold?: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
 /** Presents a labeled or compact action with a touch-safe tooltip. */
-export function ActionButton({ label, icon, image, status, showLabel, tooltip = label, buttonRef,
+export function ActionButton({ label, icon, image, status, showLabel, tooltip = label, buttonRef, onHold,
   onClick, className, ...button }: Props) {
   const hold = useRef<number>(undefined);
   const hide = useRef<number>(undefined);
@@ -38,6 +39,7 @@ export function ActionButton({ label, icon, image, status, showLabel, tooltip = 
       origin.current = { x: event.clientX, y: event.clientY };
       hold.current = window.setTimeout(() => {
         consumed.current = true;
+        if (onHold) { onHold(); return; }
         setHint(true);
         window.clearTimeout(hide.current);
         hide.current = window.setTimeout(() => setHint(false), 1800);

@@ -5,11 +5,22 @@ import type { ActionableItem } from './actionableItems';
 import type { GridMap } from './controls/mapgrid/mapModel';
 import type { Adversary, CharacterProfile, NPC } from './character';
 
+export type InventoryCommand = 'Examine' | 'Equip' | 'Unequip' | 'Use' | 'Rename' | 'Discard';
+export type InventoryRow = {
+  readonly id: string;
+  readonly name: string;
+  readonly quantity: number;
+  readonly status?: 'Equipped' | 'Worn';
+  readonly commands: readonly { readonly kind: InventoryCommand; readonly id: string;
+    readonly label: string }[];
+};
+
 /** A module-owned view and the portable data it exposes. */
 export type GameView = {
   readonly counter?: { readonly label: string; readonly value: string; readonly description: string };
   readonly panels?: ModuleForm['panels'];
   readonly actionsPanel?: string;
+  readonly inventoryRows?: readonly InventoryRow[];
   readonly fields: readonly { readonly id?: string; readonly label: string; readonly value: string | number;
     readonly items?: readonly string[]; readonly readOnlyTextbox?: boolean; readonly rating?: RatingModel }[];
   readonly actions?: readonly { readonly id: string; readonly label: string;

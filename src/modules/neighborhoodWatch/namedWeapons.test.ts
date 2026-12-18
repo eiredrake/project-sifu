@@ -24,7 +24,7 @@ function data(result: EngineResult) {
 
 /** Finds the actual inventory action offered by the module. */
 function action(result: EngineResult, label: string) {
-  const entry = module.gameViews?.character(result.state)?.actions?.find((item) => item.label === label);
+  const entry = module.gameViews?.character(result.state)?.inventoryRows?.flatMap(({ commands }) => commands).find((item) => item.label === label);
   if (!entry) throw new Error('Expected inventory action ' + label);
   return entry.id;
 }

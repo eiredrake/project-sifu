@@ -22,9 +22,12 @@ function stateOf(snapshot: EngineResult): NeighborhoodWatchState {
 
 /** Runs a module-provided inventory action using its actual character-screen label. */
 function act(snapshot: EngineResult, label: string): EngineResult {
-  const action = module.gameViews!.character(snapshot.state)?.actions?.find((entry) => entry.label === label);
+  const action = module.gameViews!.character(snapshot.state)?.inventoryRows?.flatMap(({ commands }) => commands).find((entry) => entry.label === label);
   if (!action) throw new Error('Missing inventory action ' + label);
-  return selectAction(snapshot.state, action.id, module);
+  const result = selectAction(snapshot.state, action.id, module);
+  if (action.kind !== 'Discard') return result;
+  const quantity = label.split('×').at(-1)!;
+  return submitForm(result.state, action.id, { quantity }, module);
 }
 
 test('equipment stacks to 25 slots, and cannot be removed or swapped when it would overflow', () => {
@@ -99,14 +102,14 @@ test('Police Officer clothing and armor are worn, and equipping one pistol leave
     { itemId: 'small-pistol', instanceId: 'spare', quantity: 1 },
   ]);
   expect(carryingCapacity(stateOf(restored)).used).toBe(8);
-  expect(module.gameViews?.character(restored.state)?.fields).toContainEqual(
-    expect.objectContaining({ label: 'Equipped Weapon', value: 'Small Pistol' }),
+  expect(module.gameViews?.character(restored.state)?.inventoryRows).toContainEqual(
+    expect.objectContaining({ name: 'Small Pistol', status: 'Equipped' }),
   );
 
   const full = { ...restored, state: { ...restored.state, moduleState: { ...stateOf(restored),
     inventory: [...stateOf(restored).inventory, { itemId: 'book', quantity: 2 }],
   } } };
-  expect(() => act(full, 'Equip Unarmed')).toThrow('Free up 1 slot.');
+  expect(() => act(full, 'Unequip Small Pistol')).toThrow('Free up 1 slot.');
   expect(() => act(full, 'Unequip Civilian Vest')).toThrow('Free up 1 slot.');
   expect(stateOf(full).equippedWeaponStack?.instanceId).toBe('issued');
   expect(stateOf(full).capacityGear?.outerLayer?.itemId).toBe('civilian-vest');

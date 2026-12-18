@@ -1,8 +1,9 @@
 import { rollPercentile, percentileValues } from './percentileTables';
-import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
+import { extraGearActionPrefix, extraGearFields, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
-import { changeInventory, inventoryDisplay, inventoryActionPrefix, requireSpace } from './capacity';
+import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt } from './inventoryRows';
+import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
 import { equipmentRollId, itemTables, rollCatalogItem } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
@@ -72,6 +73,7 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
 function characterForm(session: NeighborhoodWatchState, isRename: boolean, catalog: readonly CreationTrait[] = []): ModuleRequest {
   const ratings = isRename ? [] : customizationRatings(session);
   const kits = isRename ? [] : starterKitFields(session);
+  const extraGear = isRename ? [] : extraGearFields(session);
   return {
     type: 'requestForm',
     form: {
@@ -85,7 +87,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
         ] },
         { title: 'Skills', layout: 'rating-list' as const, rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
         { title: 'Boons and Banes', layout: 'split' as const, rows: [['boons', 'banes']] },
-        { title: 'Inventory', rows: [['starter-kit'], ['inventory']] },
+        { title: 'Inventory', rows: [['starter-kit'], ...extraGear.map(({ id }) => [id]), ['inventory']] },
         { title: 'Images', layout: 'character-images' as const, rows: [] },
       ] }),
       fields: [
@@ -106,6 +108,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
             selected: starterKitActionPrefix + (session.starterKitId ?? 'scavenger'),
             options: kits.map(({ label, description, preview, action }) =>
               ({ label, description, preview, actionId: action.id })) },
+          ...extraGear,
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
         ]),
       ],
@@ -284,14 +287,13 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
           label: gearTable[gearId].name + (quantity && quantity > 1 ? ' ×' + quantity : '') })) }] : []),
     ];
   }
-  const inventory = inventoryDisplay(session);
   return [...controls, {
     type: 'offerAction', actionId: 'melee:equip', label: 'Equip Weapon',
     description: 'Equipped: ' + equippedWeapon(session).name,
     choices: weaponEquipChoices(session),
   }, {
     type: 'offerAction', actionId: 'melee:inventory', label: 'Inventory',
-    description: inventory.value, items: inventory.items, choices: [],
+    opens: 'inventory',
   }, fleeAction(session)];
 }
 
@@ -873,6 +875,20 @@ const moduleDefinition = {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
       : undefined;
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
+    if (combatSession && request.type === 'actionSelected' &&
+        (request.actionId.startsWith(examineInventoryPrefix) || request.actionId.startsWith(discardInventoryPrefix))) {
+      if (inMelee(activeScene) && request.actionId.startsWith(discardInventoryPrefix)) {
+        throw new Error('Finish the fight before discarding equipment.');
+      }
+      return [{ type: 'requestForm', form: inventoryPrompt(combatSession, request.actionId) }];
+    }
+    if (combatSession && request.type === 'formSubmitted' && request.formId.startsWith(discardInventoryPrefix)) {
+      if (inMelee(activeScene) || request.state.pendingRoll) {
+        throw new Error('Finish the current action before discarding equipment.');
+      }
+      return [{ type: 'replaceModuleState',
+        moduleState: discardInventory(combatSession, request.formId, request.values.quantity) }];
+    }
     if (combatSession && activeScene && interactionPrompt(activeScene) && request.type === 'actionSelected' &&
         !request.state.pendingRoll) return [];
     if (request.type === 'actionSelected' && openingAnnouncement(activeScene) &&
@@ -952,6 +968,7 @@ const moduleDefinition = {
           : request.actionId.startsWith(traitActionPrefix)
             ? changeTrait(session, request.actionId, catalog)
           : request.actionId.startsWith(starterKitActionPrefix) ? selectStarterKit(session, request.actionId)
+            : request.actionId.startsWith(extraGearActionPrefix) ? selectExtraGear(session, request.actionId)
             : request.actionId.startsWith(creationActionPrefix)
               ? changeCreationOption(session, request.actionId) : changeRating(session, request.actionId);
         return [{ type: 'replaceModuleState', moduleState: updated },
@@ -960,7 +977,8 @@ const moduleDefinition = {
         const isRating = request.actionId.startsWith(ratingActionPrefix) ||
           request.actionId.startsWith(creationActionPrefix + 'pool:');
         const isCreationChoice = !session.isCharacterCreated &&
-          (request.actionId.startsWith(traitActionPrefix) || request.actionId.startsWith(starterKitActionPrefix));
+          (request.actionId.startsWith(traitActionPrefix) || request.actionId.startsWith(starterKitActionPrefix) ||
+            request.actionId.startsWith(extraGearActionPrefix));
         if (!(isRating && error instanceof InsufficientCustomizationPoints) &&
             !(isCreationChoice && error instanceof RangeError)) throw error;
         return [...(session.isCharacterCreated ? [] : [characterForm(session, false, catalog)]),

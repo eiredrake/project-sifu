@@ -5,6 +5,7 @@ import type { ToastMessage } from '../engine/controls/toast/toast';
 import type { GameViews } from '../engine/gameViews';
 import type { ModuleForm } from '../engine/moduleForm';
 import { CharacterGallery } from './CharacterGallery';
+import { InventoryRows } from './InventoryRows';
 import { TextPrompt } from './TextPrompt';
 import { ModuleFormView } from './ModuleFormView';
 import { download } from './download';
@@ -73,6 +74,8 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
       }}>{label}</button>
     ))}
   </div> : undefined;
+  const inventoryRows = character?.inventoryRows && <InventoryRows rows={character.inventoryRows}
+    disabled={disabled} onAction={(id) => { void library.selectViewAction(game, id, setPrompt, showToast); }} />;
   const inventoryFields = character && form?.fields.filter(({ id }) =>
     form.panels?.find(({ title }) => title === (character.actionsPanel ?? 'Inventory'))
       ?.rows.some((row) => row.includes(id)));
@@ -90,7 +93,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
         <ModuleFormView form={{ ...form, title: 'Carried equipment', panels: undefined,
           fields: inventoryFields ?? [] }} sheet disabled={disabled} onDraft={() => {}}
           onSubmit={async () => {}} onAction={(id) => { void library.selectViewAction(game, id, setPrompt, showToast); }} />
-        {actions}
+        {inventoryRows ?? actions}
       </> : character && form ? <>
         <form className="character-sheet-name" onSubmit={(event) => {
           event.preventDefault();
@@ -108,7 +111,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
             canEditPrimary={Boolean(moduleViews?.updateCharacterImage)}
             canEditGallery={Boolean(moduleViews?.updateCharacterGallery)}
             onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
-          panelContent={(title) => title === (character.actionsPanel ?? 'Inventory') && actions} />
+          panelContent={(title) => title === (character.actionsPanel ?? 'Inventory') && (inventoryRows ?? actions)} />
         <button type="button" onClick={() => download('character.json', {
           format: 'sifu.character', version: 1, moduleId: game.moduleId, data: character.data,
         })}>Export Character</button>

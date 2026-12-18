@@ -1,5 +1,5 @@
 import type { CoverObject } from './cover';
-import type { StarterKitId } from './starterKits';
+import type { ExtraGearId, StarterKitId } from './starterKits';
 import type { EquipmentSlot } from './gear';
 import type { Adversary, CharacterInventory, CharacterSheet, NPC } from '../../engine/character.ts';
 import type { LocationType } from './locationTypes';
@@ -136,6 +136,7 @@ export type NeighborhoodWatchState = {
   readonly gameOver?: { readonly reason: string };
   readonly starterKitId?: StarterKitId;
   readonly starterKitCost?: number;
+  readonly extraStartingGear?: readonly ExtraGearId[];
   readonly equippedWeaponId?: string;
   readonly equippedWeaponStack?: CarriedStack;
   readonly capacityGear?: Readonly<Partial<Record<EquipmentSlot, CarriedStack>>>;

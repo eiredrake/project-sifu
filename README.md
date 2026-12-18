@@ -151,6 +151,10 @@ game system to override its dice preferences. A module with no saved settings
 uses the app defaults until its first character is created. The result can
 be dismissed by tapping anywhere over the game.
 
+Extra Starting Gear uses a separate provisional $60 budget during character
+creation. Purchases compete for carrying slots alongside the selected kit.
+The starting prices live in the module's starter-kit configuration.
+
 ## Neighborhood Watch item catalog
 
 Neighborhood Watch defines weighted d100 tables for consumables, equipment,

@@ -59,7 +59,7 @@ export function requireSpace(session: Pick<NeighborhoodWatchState, 'inventory' |
   if (excess) throw new RangeError('Free up ' + excess + (excess === 1 ? ' slot.' : ' slots.'));
 }
 
-/** Transfers one copy between carried inventory and its capacity slot, or discards a chosen stack. */
+/** Transfers one copy between carried inventory and its equipment slot. */
 export function changeInventory(session: NeighborhoodWatchState, actionId: string): NeighborhoodWatchState {
   if (!session.isCharacterCreated) throw new Error('Finish creating the character first.');
   session = migrateEquippedWeapon(session);
@@ -68,12 +68,6 @@ export function changeInventory(session: NeighborhoodWatchState, actionId: strin
     const updated = equipWeapon(session, key, expected);
     requireSpace(updated);
     return updated;
-  }
-  if (verb === 'discard-weapon') {
-    if (!session.equippedWeaponStack || stackReference(session.equippedWeaponStack) !== key) {
-      throw new Error('That weapon has changed.');
-    }
-    return { ...session, equippedWeaponStack: undefined, equippedWeaponId: undefined };
   }
   const inventory = [...session.inventory];
   const capacityGear = { ...session.capacityGear };
@@ -87,10 +81,6 @@ export function changeInventory(session: NeighborhoodWatchState, actionId: strin
     const index = /^\d+$/.test(key) ? Number(key) : -1;
     const stack = inventory[index];
     if (!stack || stackReference(stack) !== expected) throw new Error('That item has changed.');
-    if (verb === 'discard') {
-      inventory.splice(index, 1);
-      return { ...session, inventory };
-    }
     const slot = equipmentSlot(stack.itemId);
     if (verb !== 'equip' || !slot) throw new Error('That item cannot be equipped for capacity.');
     if (stack.quantity > 1) inventory[index] = { ...stack, instanceId: undefined, quantity: stack.quantity - 1 };

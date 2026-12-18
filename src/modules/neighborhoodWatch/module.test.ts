@@ -197,7 +197,8 @@ test('creates one default name and keeps the draft when the name is rejected', (
         ] },
         { title: 'Skills', rows: expect.arrayContaining([['skill:notice']]) },
         { title: 'Boons and Banes', layout: 'split', rows: [['boons', 'banes']] },
-        { title: 'Inventory', rows: [['starter-kit'], ['inventory']] },
+        { title: 'Inventory', rows: expect.arrayContaining([['starter-kit'], ['gear-funds'],
+          ['purchase-cheap-katana'], ['inventory']]) },
         { title: 'Images', layout: 'character-images', rows: [] },
       ],
       fields: [

@@ -15,7 +15,7 @@ export function NarrationItem({ item, disabled, onSelect }: {
 }
 
 /** Opens a menu of module-supplied choices and dispatches only a selected choice. */
-export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect, triggerContent, compact }: {
+export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect, triggerContent, compact, openRequest, holdToOpen }: {
   label: string;
   choices: readonly { action: Action; label: string }[];
   disabled: boolean;
@@ -23,6 +23,8 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   description?: string;
   items?: readonly string[];
   triggerContent?: ReactNode;
+  openRequest?: number;
+  holdToOpen?: boolean;
   compact?: { icon?: ReactNode; image?: string; status?: ReactNode; showLabel?: boolean };
   onSelect: (action: Action) => void;
 }) {
@@ -32,6 +34,11 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   const popup = useRef<HTMLSpanElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const previousRequest = useRef(openRequest);
+  useLayoutEffect(() => {
+    if (openRequest !== undefined && openRequest !== previousRequest.current && !disabled) setOpen(true);
+    previousRequest.current = openRequest;
+  }, [openRequest, disabled]);
 
   useLayoutEffect(() => {
     const menu = popup.current;
@@ -91,7 +98,7 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   return <span className="narration-item" ref={container}>
     {compact ? <ActionButton label={label} tooltip={description ?? label} aria-label={label}
       buttonRef={trigger} disabled={disabled} aria-expanded={open} aria-controls={menuId}
-      onClick={() => setOpen(!open)} {...compact} /> :
+      onClick={() => setOpen(!open)} onHold={holdToOpen ? () => setOpen(true) : undefined} {...compact} /> :
     <button type="button" className={inline ? 'narration-action' : undefined} ref={trigger} disabled={disabled}
       aria-label={label} title={description ?? label} aria-expanded={open} aria-controls={menuId}
       onClick={() => setOpen(!open)}>{triggerContent ?? label}</button>}
