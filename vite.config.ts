@@ -35,6 +35,21 @@ function releaseMetadata(): Plugin {
     async config() {
       return { define: { __SIFU_RELEASE__: JSON.stringify(await release) } };
     },
+    async configureServer(server) {
+      const metadata = JSON.stringify(await release);
+      server.middlewares.use((request, response, next) => {
+        const method = request.method;
+        if (request.url?.split('?')[0] !== '/version.json' ||
+            (method !== 'GET' && method !== 'HEAD')) {
+          next();
+          return;
+        }
+
+        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        response.setHeader('Cache-Control', 'no-cache');
+        response.end(method === 'HEAD' ? undefined : metadata);
+      });
+    },
     async generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(await release) });
     },

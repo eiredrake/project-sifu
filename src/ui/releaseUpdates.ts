@@ -28,6 +28,10 @@ export async function fetchRelease(): Promise<Release> {
     cache: 'no-store', signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw new Error('Version check failed (HTTP ' + response.status + ').');
+  const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  if (contentType !== 'application/json') {
+    throw new Error('This server did not return JSON for /version.json.');
+  }
   return parseRelease(await response.json());
 }
 
