@@ -284,13 +284,13 @@ export function useModuleLibrary() {
     });
   }
 
-  /** Persists the live map preference for one playthrough. */
-  function setShowMap(gameId: string, showMap: boolean): boolean {
+  /** Persists a display preference for one playthrough. */
+  function setGameDisplay(gameId: string, preference: 'showMap' | 'showButtonLabels', value: boolean): boolean {
     try {
       commit((current) => {
         const game = current.games.find(({ id }) => id === gameId);
         if (!game) throw new Error('That game is no longer available.');
-        return replaceGame(current, { ...game, showMap });
+        return replaceGame(current, { ...game, [preference]: value });
       });
       return true;
     } catch (error) {
@@ -375,7 +375,7 @@ export function useModuleLibrary() {
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
-    submitViewPrompt, selectViewAction, setShowMap, exportGameMap, saveCharacterImage, importCharacterFile,
+    submitViewPrompt, selectViewAction, setGameDisplay, exportGameMap, saveCharacterImage, importCharacterFile,
   };
 }
 

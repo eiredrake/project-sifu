@@ -10,6 +10,7 @@ export type SavedGame = {
   readonly title: string;
   readonly useCharacterTitle: boolean;
   readonly showMap?: boolean;
+  readonly showButtonLabels?: boolean;
   readonly snapshot: EngineResult;
 };
 
@@ -31,6 +32,7 @@ export function readGames(): GameLibrary {
       !parsed.games.every((game: unknown) => isRecord(game) && typeof game.id === 'string' &&
         typeof game.moduleId === 'string' && typeof game.title === 'string' &&
         typeof game.useCharacterTitle === 'boolean' &&
+        (game.showButtonLabels === undefined || typeof game.showButtonLabels === 'boolean') &&
         (game.showMap === undefined || typeof game.showMap === 'boolean') && isRecord(game.snapshot))) {
     throw new TypeError('The saved game catalog is invalid.');
   }
@@ -187,6 +189,12 @@ function validEvent(event: unknown): boolean {
             (typeof field.value === 'number' && Number.isFinite(field.value))))));
     case 'actionOffered':
       return typeof event.actionId === 'string' && typeof event.label === 'string' &&
+        (event.direction === undefined || (typeof event.direction === 'string' &&
+          ['NW', 'N', 'NE', 'W', 'Up', 'Down', 'E', 'SW', 'S', 'SE'].includes(event.direction))) &&
+        (event.actionImage === undefined || typeof event.actionImage === 'string') &&
+        (event.placement === undefined || event.placement === 'encounter') &&
+        (event.actionSymbol === undefined || event.actionSymbol === 'combat' ||
+          event.actionSymbol === 'flee' || event.actionSymbol === 'loot') &&
         (event.startsRoll === undefined || typeof event.startsRoll === 'boolean') &&
         (event.items === undefined || (Array.isArray(event.items) &&
           event.items.every((item: unknown) => typeof item === 'string'))) &&
@@ -213,6 +221,7 @@ export function exportGame(game: SavedGame) {
   return {
     format: exportFormat, version: 1, moduleId: game.moduleId,
     title: game.title, snapshot: game.snapshot,
+    ...(game.showButtonLabels === undefined ? {} : { showButtonLabels: game.showButtonLabels }),
   };
 }
 
@@ -245,7 +254,11 @@ export function importGame(
   for (let copy = 1; titles.has(title); copy += 1) {
     title = copy === 1 ? `Copy of ${base}` : `Copy ${copy} of ${base}`;
   }
-  return { id, moduleId, title, snapshot: data.snapshot, useCharacterTitle: false };
+  if (data.showButtonLabels !== undefined && typeof data.showButtonLabels !== 'boolean') {
+    throw new TypeError('The saved Show button labels setting is invalid.');
+  }
+  return { id, moduleId, title, snapshot: data.snapshot, useCharacterTitle: false,
+    ...(data.showButtonLabels === undefined ? {} : { showButtonLabels: data.showButtonLabels }) };
 }
 
 /** Imports a module-matched character into an empty slot and rebuilds its presentation. */

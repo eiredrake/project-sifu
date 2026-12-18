@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { EngineResult } from '../../engine/applyModuleRequests';
-import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { withCreationPoints } from './creationTestFixtures';
 import { encounterAdversary, sceneAdversary } from './melee';
@@ -93,7 +93,16 @@ test('fleeing pays nothing and two separate Bears award XP and loot once each ac
   const food = data(won).scenes?.AA?.visibleGear?.find(({ gearId }) => gearId === 'food');
   if (!food) throw new Error('Expected food from the Bear.');
   expect(food.quantity).toBe(5);
-  const picked = performAction(won.state, food.id, 'pick-up', module);
+  expect(won.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'loot-encounter', choices: expect.arrayContaining([
+      expect.objectContaining({ actionId: 'loot:' + food.id }),
+    ]),
+  }));
+  const picked = selectAction(won.state, 'loot:' + food.id, module);
+  const revisited = reload(selectAction(selectAction(picked.state, 'travel:BA', module).state,
+    'travel:AA', module));
+  expect(() => selectAction(revisited.state, 'loot:' + food.id, module)).toThrow();
+  expect(data(revisited).inventory.filter(({ instanceId }) => instanceId === food.id)).toHaveLength(1);
   expect(data(picked).inventory).toContainEqual({ itemId: 'food', quantity: 5, instanceId: food.id });
   const second = startBear(selectAction(picked.state, 'travel:AB', module));
   const final = reload(defeat(second));
@@ -115,4 +124,44 @@ test('fleeing pays nothing and two separate Bears award XP and loot once each ac
   expect(sheet?.fields.find((item) => item.id === 'strength')?.rating).toMatchObject({ value: 2 });
   expect(sheet?.fields.every(({ rating }) => !rating?.actionPrefix)).toBe(true);
   expect(module.gameLog?.(final.state)?.filter(({ text }) => text === 'You gained 2 XP.')).toHaveLength(2);
+});
+
+test('a Cat defeat clears active text, persists across revisits, and reads older saves', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const draft = startSession(module);
+  const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Barry' }, module);
+  const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  vi.mocked(Math.random).mockReturnValueOnce(0.65).mockReturnValueOnce(0.15);
+  const park = submitRoll(entered.state, [74], module);
+  expect(module.gameViews?.encounter?.(park.state)).toMatchObject({ name: 'Cat', notice: expect.stringMatching(/animal nearby/) });
+  expect(park.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'melee:flee', placement: 'encounter', actionSymbol: 'flee',
+  }));
+  const flee = selectAction(park.state, 'melee:flee:BA', module);
+  expect(submitRoll(submitRoll(flee.state, [10], module).state, [9], module).state.currentRoomId).toBe('BA');
+  const combat = selectAction(park.state, 'melee:start', module);
+  const won = defeat(submitRoll(submitRoll(combat.state, [8], module).state, [1], module));
+  const leave = selectAction(won.state, 'travel:BA', module);
+  const next = submitRoll(leave.state, [53], module);
+  const returned = reload(selectAction(next.state, 'travel:AA', module));
+  expect(module.gameViews?.encounter?.(returned.state)).toMatchObject({ name: 'Cat', status: 'Defeated' });
+  expect(returned.events.flatMap((event) => event.type === 'textOutput' &&
+    event.target === 'locationDescription' ? [event.text] : []).join(' ')).not.toMatch(/animal nearby/);
+  expect(module.gameLog?.(returned.state)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ text: expect.stringMatching(/animal nearby/) }),
+    expect.objectContaining({ text: 'There is no loot.' }),
+  ]));
+  expect(returned.events.some((event) => event.type === 'actionOffered' &&
+    ['loot-encounter', 'melee:start', 'melee:flee'].includes(event.actionId))).toBe(false);
+
+  const session = data(returned);
+  const savedScene = session.scenes?.AA;
+  if (!savedScene) throw new Error('Missing Cat scene.');
+  const legacy = reload({ ...returned, state: { ...returned.state, moduleState: {
+    ...session, scenes: { ...session.scenes, AA: { ...savedScene, encounterNotice: undefined,
+      description: 'An animal stirs nearby.' } },
+  } } });
+  expect(module.gameViews?.encounter?.(legacy.state)).toMatchObject({ name: 'Cat', status: 'Defeated' });
+  expect(legacy.events.flatMap((event) => event.type === 'textOutput' &&
+    event.target === 'locationDescription' ? [event.text] : []).join(' ')).not.toContain('animal stirs');
 });

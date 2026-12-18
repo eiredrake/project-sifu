@@ -1,3 +1,4 @@
+import { ActionButton } from '../engine/controls/actionButton/ActionButton';
 import { ItemSummary } from './ItemSummary';
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
@@ -14,7 +15,7 @@ export function NarrationItem({ item, disabled, onSelect }: {
 }
 
 /** Opens a menu of module-supplied choices and dispatches only a selected choice. */
-export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect, triggerContent }: {
+export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect, triggerContent, compact }: {
   label: string;
   choices: readonly { action: Action; label: string }[];
   disabled: boolean;
@@ -22,6 +23,7 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   description?: string;
   items?: readonly string[];
   triggerContent?: ReactNode;
+  compact?: { icon?: ReactNode; image?: string; status?: ReactNode; showLabel?: boolean };
   onSelect: (action: Action) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -87,9 +89,12 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   }, [open]);
 
   return <span className="narration-item" ref={container}>
+    {compact ? <ActionButton label={label} tooltip={description ?? label} aria-label={label}
+      buttonRef={trigger} disabled={disabled} aria-expanded={open} aria-controls={menuId}
+      onClick={() => setOpen(!open)} {...compact} /> :
     <button type="button" className={inline ? 'narration-action' : undefined} ref={trigger} disabled={disabled}
       aria-label={label} title={description ?? label} aria-expanded={open} aria-controls={menuId}
-      onClick={() => setOpen(!open)}>{triggerContent ?? label}</button>
+      onClick={() => setOpen(!open)}>{triggerContent ?? label}</button>}
     {open && <span className="narration-item-options" id={menuId}
       role="group" aria-label={label + ' actions'} ref={popup} tabIndex={-1}>
       {items ? <ItemSummary summary={description} items={items} />

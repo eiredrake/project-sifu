@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react';
+import { ActionButton } from '../actionButton/ActionButton';
+import './directionGrid.css';
+
+export const directions = ['NW', 'N', 'NE', 'W', 'Up', 'Down', 'E', 'SW', 'S', 'SE'] as const;
+export type GridDirection = typeof directions[number];
+export type DirectionExit = { direction: GridDirection; label: string; description?: string;
+  status?: ReactNode; image?: string; onSelect: () => void };
+
+/** Places module-supplied exits in a fixed compass matrix. */
+export function DirectionGrid({ exits, disabled, renderVerticalMenu }: {
+  exits: readonly DirectionExit[];
+  disabled?: boolean;
+  renderVerticalMenu: (choices: readonly DirectionExit[]) => ReactNode;
+}) {
+  const byDirection = new Map(exits.map((exit) => [exit.direction, exit]));
+  const vertical = [byDirection.get('Up'), byDirection.get('Down')].filter(
+    (exit): exit is DirectionExit => exit !== undefined);
+  const slots = ['NW', 'N', 'NE', 'W', 'vertical', 'E', 'SW', 'S', 'SE'] as const;
+  return <div className="engine-direction-grid" aria-label="Travel directions" role="group">
+    {slots.map((slot) => {
+      const exit = slot === 'vertical' ? vertical[0] : byDirection.get(slot);
+      return <div className="engine-direction-cell" key={slot} data-direction={slot}>
+        {slot === 'vertical' && vertical.length === 2 ? renderVerticalMenu(vertical) : exit &&
+          <ActionButton label={exit.direction} tooltip={exit.description ?? exit.label}
+            image={exit.image} status={exit.status} showLabel disabled={disabled} onClick={exit.onSelect} />}
+      </div>;
+    })}
+  </div>;
+}

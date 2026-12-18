@@ -50,8 +50,8 @@ function encounter(id: string, opening: string, kind: 'npc' | 'monster'): RollTa
 
 const linked = [
   roadEvents,
-  table('park-animals', animalTableIds.map((id) => result(id, 'An animal stirs nearby.', {
-    statBlockId: id,
+  table('park-animals', animalTableIds.map((id) => result(id, 'There’s an animal nearby.', {
+    statBlockId: id, event: 'There’s an animal nearby.',
   }, 'monster'))),
   table('road-npc', [
     encounter('military-checkpoint', 'Soldiers at a military checkpoint signal you to stop.', 'npc'),
@@ -171,8 +171,10 @@ export function generateScene(
     ? militaryLoadoutTable.roll(random) : undefined;
   const cover = createSceneCover(type);
   return {
-    locationId: id, locationType: type, discoveryId: found.id, description: content.description,
-    ...(cover ? { cover, description: content.description + ' A low concrete barrier divides the lot.' } : {}),
+    locationId: id, locationType: type, discoveryId: found.id,
+    description: statBlockId ? locations[type].base : content.description,
+    ...(statBlockId ? { encounterNotice: content.event ?? content.description } : {}),
+    ...(cover ? { cover, description: (statBlockId ? locations[type].base : content.description) + ' A low concrete barrier divides the lot.' } : {}),
     ...(alleyEvent ? { alleyEvent: { id: alleyEvent, resolved: alleyEvent === 'no-event' } } : {}),
     ...(roadEvent ? { roadEvent: { id: roadEvent, resolved: roadEvent === 'no-event' } } : {}),
     ...(content.vehicle ? { vehicle: content.vehicle } : {}),

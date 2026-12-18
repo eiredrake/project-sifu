@@ -21,7 +21,10 @@ import { EditButton } from './EditButton';
 import { GameOverDialog } from './GameOverDialog';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
-import { EntityProfile } from './EntityProfile';
+import { ActionButton } from '../engine/controls/actionButton/ActionButton';
+import { DirectionGrid } from '../engine/controls/directionGrid/directionGrid';
+import { AdversaryRow } from './EntityProfile';
+import { faPersonRunning } from '@fortawesome/free-solid-svg-icons/faPersonRunning';
 import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
@@ -71,7 +74,7 @@ type ModuleGameProps = {
   onStartNewGame?: () => void;
   readonly showMap: boolean;
   readonly onOpenInventory?: () => void;
-  readonly dashboardButtons?: 'text' | 'icons';
+  readonly showButtonLabels?: boolean;
   readonly initial: EngineResult;
   readonly dicePreferences?: DicePreferences;
   readonly onCharacterCreated?: () => void;
@@ -124,7 +127,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenInventory, dashboardButtons = 'text',
+  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenInventory, showButtonLabels = false,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -415,25 +418,29 @@ export function ModuleGame({
       setPlayError(error instanceof Error ? error.message : 'Could not open the editor.');
     }
   }
-  /** Renders an offered action with the shared dispatch and menu handling. */
-  function renderAction({ actionId, label, icon, description, choices, items, startsRoll, dashboardIcon }: ActionOffer) {
-    const dashboard = !scenePrompt && !map && !form && currentRoomId !== null;
-    const content = dashboard ? <>
-      <span aria-hidden="true">{dashboardIcon ?? '◆'}</span>
-      {icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}
-      {dashboardButtons === 'text' && label}
-    </> : <>{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</>;
+  /** Renders the same offered action and dispatch path in either placement. */
+  function renderAction(action: ActionOffer, compact = false) {
+    const { actionId, label, icon, description, choices, items, startsRoll, dashboardIcon,
+      actionImage, actionSymbol } = action;
+    const status = icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />;
+    const symbol = actionSymbol === 'combat' ? <span aria-hidden="true">🪓</span>
+      : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : faBoxOpen} />;
+    const graphic = symbol ?? <span aria-hidden="true">{dashboardIcon ?? '◆'}</span>;
+    const content = <>{symbol}{status}{label}</>;
     return choices ? (
-      <ActionMenu key={actionId} label={label} description={description} items={items} triggerContent={content}
-        disabled={areControlsDisabled}
+      <ActionMenu key={actionId} label={label} description={description} items={items}
+        compact={compact ? { icon: graphic, image: actionImage, status, showLabel: showButtonLabels } : undefined}
+        triggerContent={content} disabled={areControlsDisabled}
         choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
         onSelect={handleAction} />
+    ) : compact ? (
+      <ActionButton key={actionId} label={label} tooltip={description ?? label}
+        icon={graphic} image={actionImage} status={status} showLabel={showButtonLabels} disabled={areControlsDisabled}
+        onClick={() => handleAction(actionId)} />
     ) : (
       <button key={actionId} type="button" aria-label={description ?? label} title={description ?? label}
         style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
-        disabled={areControlsDisabled} onClick={() => handleAction(actionId)}>
-        {content}
-      </button>
+        disabled={areControlsDisabled} onClick={() => handleAction(actionId)}>{content}</button>
     );
   }
 
@@ -464,7 +471,7 @@ export function ModuleGame({
               )}
             </>
           )}
-          {!pending && (scenePrompt?.actionRows
+          {!pending && (scenePrompt || map || currentRoomId === null) && (scenePrompt?.actionRows
             ? scenePrompt.actionRows.map((row) => <div className="scene-action-row" key={row[0]}>
               {row.map((id) => {
                 const action = actions.find(({ actionId }) => actionId === id);
@@ -472,7 +479,7 @@ export function ModuleGame({
                   ? <button type="button" disabled key={id}>{id}</button> : null;
               })}
             </div>)
-            : actions.map(renderAction))}
+            : actions.map((action) => renderAction(action)))}
         </div>
       )}
       {playError && <p role="alert">{playError}</p>}
@@ -525,7 +532,10 @@ export function ModuleGame({
                 onSelect={chooseItemAction} />)}
           </p>))}
       </section>
-      {encounter && <EntityProfile {...encounter} />}
+      {encounter && <AdversaryRow key={encounter.id} encounter={encounter} showLabels={showButtonLabels}>
+        {!pending && actions.filter(({ placement }) => placement === 'encounter')
+          .map((action) => renderAction(action, true))}
+      </AdversaryRow>}
 
       {map && <MapGrid map={map} disabled={areControlsDisabled || Boolean(pending || form)}
         onActivate={handleAction} />}
@@ -543,17 +553,30 @@ export function ModuleGame({
       {!scenePrompt && !form && !map && currentRoomId !== null && !gameOver && (
         <section className="module-content exploration-dashboard" aria-label="Dashboard">
           <h2>Dashboard</h2>
-          <div className="roll-controls">
-            {onOpenInventory && <button type="button" aria-label="Inventory" title="Inventory"
-              disabled={areControlsDisabled} onClick={onOpenInventory}>
-              <MenuIcon definition={faBoxOpen} />{dashboardButtons === 'text' && 'Inventory'}
-            </button>}
-            {liveView?.liveMap && <button type="button" aria-label="View Map" title="View Map"
-              disabled={areControlsDisabled} onClick={openMap}>
-              <MenuIcon definition={faGlobe} />{dashboardButtons === 'text' && 'View Map'}
-            </button>}
+          <div className="dashboard-layout">
+            {!pending && actions.some(({ direction }) => direction) && <DirectionGrid disabled={areControlsDisabled}
+              exits={actions.flatMap(({ direction, label, icon, description, actionId, actionImage }) =>
+                direction ? [{ direction, label, description, image: actionImage,
+                  status: icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />,
+                  onSelect: () => handleAction(actionId) }] : [])}
+              renderVerticalMenu={(choices) => <ActionMenu label="Up / Down"
+                disabled={areControlsDisabled}
+                compact={{ showLabel: true, icon: choices.map((choice) =>
+                  <span key={choice.direction}>{choice.status}</span>) }}
+                choices={choices.map(({ direction, description }) =>
+                  ({ action: direction, label: description ?? direction }))}
+                onSelect={(direction) => choices.find((choice) => choice.direction === direction)?.onSelect()} />} />}
+            <div className="dashboard-actions">
+              {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={faBoxOpen} />}
+                showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
+              {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}
+                showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={openMap} />}
+              {!pending && actions.filter(({ direction, placement }) => !direction && placement !== 'encounter')
+                .map((action) => renderAction(action, true))}
+            </div>
           </div>
-          {!pending && actionControls}
+          {!pending && rollOffer && actionControls}
+          {!rollOffer && playError && <p role="alert">{playError}</p>}
         </section>
       )}
       {currentRoomId !== null && !map && <details key={currentRoomId} className="module-content scene-log"

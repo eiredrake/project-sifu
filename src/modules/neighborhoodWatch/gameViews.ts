@@ -12,6 +12,7 @@ import type { GameView, GameViews } from '../../engine/gameViews';
 import type { GameState } from '../../engine/gameState';
 import { isCharacterGallery, isPortableCharacterImage } from '../../engine/characterImages';
 import type { Character } from '../../engine/character';
+import { encounterLoot, isDefeated } from './meleeFlow';
 import { sceneAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
 import { locationRanges } from './locationTypes';
@@ -426,14 +427,28 @@ export const gameViews: GameViews = {
     const session = readState(state);
     const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
     const encounter = scene?.encounter;
-    if (!encounter || scene.interaction === 'custody' || scene.interaction === 'rescued' ||
+    if (!scene || scene.interaction === 'custody' || scene.interaction === 'rescued' ||
         scene.interaction === 'escorting') return undefined;
+    const defeated = isDefeated(scene);
     const adversary = sceneAdversary(encounter);
+    const appearance = defeated ? {
+      status: 'Defeated',
+      notice: encounterLoot(scene).length ? undefined
+        : adversary?.drops?.length ? 'No unclaimed loot.' : 'There is no loot.',
+    } : {
+      notice: scene.interaction === 'left' || scene.hiddenFromEncounter ? undefined
+        : scene.encounterNotice ?? (encounter && scene.discoveryId === encounter.id ? scene.description : undefined),
+    };
+    if (!encounter) {
+      const enemy = scene.melee?.fighters.enemy;
+      return defeated && enemy ? { kind: 'monster', id: 'defeated-' + scene.locationId,
+        name: enemy.name, description: '', ...appearance } : undefined;
+    }
     if (adversary) {
       const { kind, name, description, icon, image } = adversary;
-      return { kind, id: encounter.id, name, description, icon, image };
+      return { kind, id: encounter.id, name, description, icon, image, ...appearance };
     }
-    return { ...encounter, name: encounter.name ?? encounter.id.split('-')
+    return { ...encounter, ...appearance, name: encounter.name ?? encounter.id.split('-')
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '),
       description: encounter.description ?? scene?.description ?? '' };
   },

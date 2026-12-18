@@ -1,0 +1,45 @@
+.engine-action-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: var(--action-padding, .4rem .55rem);
+  color: var(--action-color, var(--text));
+  border-color: var(--action-border, var(--border));
+  touch-action: manipulation;
+}
+
+.engine-action-button img, .engine-action-button svg {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  object-fit: contain;
+  vertical-align: -.1em;
+}
+
+.engine-action-hint {
+  display: none;
+  position: absolute;
+  z-index: 14;
+  inset-block-end: calc(100% + .25rem);
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: min(10rem, 40vw);
+  white-space: normal;
+  padding: .25rem .4rem;
+  border: 1px solid var(--border);
+  border-radius: .25rem;
+  color: var(--text);
+  background: var(--surface-raised);
+  pointer-events: none;
+}
+
+.engine-action-button:focus-visible > .engine-action-hint,
+.engine-action-hint[data-held="true"] { display: block; }
+
+@media (hover: hover) {
+  .engine-action-button:hover > .engine-action-hint { display: block; }
+}

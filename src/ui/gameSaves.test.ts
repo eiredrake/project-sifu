@@ -83,6 +83,11 @@ test('assigns new IDs and successive copy titles within the module', () => {
   const original = renameGame(makeGame(), 'Bubba in Wonderland');
   const document = exportGame(original);
   const copy = importGame(document, original.moduleId, module, [original], 'copy');
+  const withLabels = exportGame({ ...original, showButtonLabels: true });
+  expect(importGame(withLabels, original.moduleId, module, [], 'labels').showButtonLabels).toBe(true);
+  expect(copy.showButtonLabels).toBeUndefined();
+  expect(() => importGame({ ...withLabels, showButtonLabels: 'yes' }, original.moduleId, module, [], 'bad'))
+    .toThrow('Show button labels');
   const another = importGame(document, original.moduleId, module, [original, copy], 'another');
   expect([copy.id, another.id]).toEqual(['copy', 'another']);
   expect([copy.title, another.title]).toEqual([

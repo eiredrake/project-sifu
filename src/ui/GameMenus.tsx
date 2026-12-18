@@ -79,14 +79,23 @@ export function GameMenus({
             </button>
           </>
         )}
-        {page === 'settings' && <label>
+        {page === 'settings' && <>
+        <label>
           <input type="checkbox" checked={game.showMap ?? false} disabled={disabled}
             onChange={(event) => {
               const checked = event.currentTarget.checked;
-              runMenuAction(() => { library.setShowMap(game.id, checked); });
+              runMenuAction(() => { library.setGameDisplay(game.id, 'showMap', checked); });
             }} />
           Show Map
-        </label>}
+        </label>
+        <label>
+          <input type="checkbox" checked={game.showButtonLabels ?? false} disabled={disabled}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              runMenuAction(() => { library.setGameDisplay(game.id, 'showButtonLabels', checked); });
+            }} />
+          Show button labels
+        </label></>}
         {page === 'rename' && game && (
           <form className="module-list" onSubmit={(event) => {
             event.preventDefault();

@@ -1126,6 +1126,23 @@ main:has([data-dice-visible="true"]) #dice-tray {
   max-inline-size: 100%;
 }
 
+.dashboard-layout {
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.dashboard-actions, .encounter-actions, .encounter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.encounter-row h3 { margin: 0 .35rem 0 0; }
+.encounter-row + p { margin-top: .35rem; }
+
 .exploration-dashboard h2 {
   margin-block: 0 0.45rem;
 }

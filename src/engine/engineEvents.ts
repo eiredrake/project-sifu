@@ -17,6 +17,10 @@ export type EngineEvent =
       readonly choices?: readonly { readonly actionId: string; readonly label: string }[];
       readonly icon?: 'lock' | 'barrier';
       readonly dashboardIcon?: string;
+      readonly actionImage?: string;
+      readonly direction?: import('./controls/directionGrid/directionGrid').GridDirection;
+      readonly placement?: 'encounter';
+      readonly actionSymbol?: 'combat' | 'flee' | 'loot';
       readonly description?: string;
       readonly actionId: string;
       readonly label: string;

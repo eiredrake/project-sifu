@@ -74,6 +74,10 @@ function bundleStarterPackages(): Plugin {
         this.addWatchFile(normalizePath(resolve(manifest)));
         const moduleManifest = JSON.parse(await readFile(manifest, 'utf8'));
         const result = await build({
+          define: {
+            'import.meta.env.MODE': JSON.stringify('production'),
+            'import.meta.env.VITE_SIFU_DEBUG_SPAWN': JSON.stringify(process.env.VITE_SIFU_DEBUG_SPAWN ?? ''),
+          },
           banner: { js: '// ' + moduleManifest.id + '@' + moduleManifest.version },
           entryPoints: [entry],
           bundle: true,

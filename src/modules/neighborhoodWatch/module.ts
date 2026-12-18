@@ -30,11 +30,11 @@ import { alleyChecks, type AlleyEvent } from './alleyEvents';
 import type { ModulePreferences } from '../../engine/modulePreferences';
 import { findGear, gearTable, type GearInstance } from './gear';
 import { locationEdit, locationName } from './locationNames';
-import { generateScene } from './sceneTables';
+import { generateScene, locations } from './sceneTables';
 import { changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
 import { scarecrow, sceneAdversary } from './melee';
-import { inMelee, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
+import { encounterLoot, inMelee, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -215,6 +215,9 @@ function encounterDescription(scene: NeighborhoodWatchScene): string {
     if (scene.interaction === 'rescued') return 'The curb where you found the child is empty.';
     if (scene.interaction === 'left') return 'You left the child by the curb.';
   }
+  if (scene.encounter && !scene.encounterNotice && scene.discoveryId === scene.encounter.id) {
+    return locations[scene.locationType].base;
+  }
   return scene.discoveryId ? scene.description : 'The road curves past a low embankment.';
 }
 
@@ -265,12 +268,22 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   continuation = false): readonly ModuleRequest[] {
   const controls = meleeControls(session, scene, continuation);
   if (openingAnnouncement(scene)) return [
-    { type: 'offerAction', actionId: 'melee:start', label: 'Roll Initiative', startsRoll: true },
-    fleeAction(session),
+    { type: 'offerAction', actionId: 'melee:start', label: 'Roll Initiative', startsRoll: true,
+      placement: 'encounter', actionSymbol: 'combat' },
+    fleeAction(session, true),
     { type: 'offerAction', actionId: 'melee:opening-stealth', label: 'Stealth', startsRoll: true },
   ];
   if (scene?.hiddenFromEncounter || isProtectedChild(scene)) return [];
-  if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
+  if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') {
+    const loot = scene ? encounterLoot(scene) : [];
+    return [...controls,
+      ...(offersCombat(controls) ? [fleeAction(session, true)] : []),
+      ...(loot.length ? [{ type: 'offerAction' as const, actionId: 'loot-encounter', label: 'Loot',
+        placement: 'encounter' as const, actionSymbol: 'loot' as const,
+        choices: loot.map(({ id, gearId, quantity }) => ({ actionId: 'loot:' + id,
+          label: gearTable[gearId].name + (quantity && quantity > 1 ? ' ×' + quantity : '') })) }] : []),
+    ];
+  }
   const inventory = inventoryDisplay(session);
   return [...controls, {
     type: 'offerAction', actionId: 'melee:equip', label: 'Equip Weapon',
@@ -282,11 +295,17 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   }, fleeAction(session)];
 }
 
+/** Checks whether the module offered a fight before initiative. */
+function offersCombat(controls: readonly ModuleRequest[]): boolean {
+  return controls.some((action) => action.type === 'offerAction' && action.actionId === 'melee:start');
+}
+
 /** Offers the same escape routes before and during combat. */
-function fleeAction(session: NeighborhoodWatchState): ModuleRequest {
+function fleeAction(session: NeighborhoodWatchState, encounter = false): ModuleRequest {
   const { open, arrival } = escapeRoutes(session);
   return {
-    type: 'offerAction', actionId: 'melee:flee', label: 'Flee',
+    type: 'offerAction', actionId: 'melee:flee', label: 'Flee', actionSymbol: 'flee',
+    ...(encounter ? { placement: 'encounter' as const } : {}),
     description: arrival ? 'Return the way you came.'
       : open.length ? 'Open exits: ' + open.map(({ direction }) => direction).join(', ') + '.'
         : 'Escape is blocked. There are no usable exits.',
@@ -357,7 +376,8 @@ function fleeRoll(tn: number, continuation = false): ModuleRequest {
 function flee(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   actionId: string): readonly ModuleRequest[] {
   const fight = scene.melee;
-  const opening = Boolean(openingAnnouncement(scene));
+  const opening = Boolean(openingAnnouncement(scene)) ||
+    (!scene.hiddenFromEncounter && offersCombat(meleeControls(session, scene)));
   if (!opening && (fight?.phase !== 'turn' || fight.acting !== 'player')) {
     throw new Error('You can only flee when you can act.');
   }
@@ -381,7 +401,8 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
   face: number): readonly ModuleRequest[] {
   const fight = scene.melee;
   const attempt = scene.fleeAttempt;
-  const opening = Boolean(openingAnnouncement(scene));
+  const opening = Boolean(openingAnnouncement(scene)) ||
+    (!scene.hiddenFromEncounter && offersCombat(meleeControls(session, scene)));
   if (!attempt || (!opening && (fight?.phase !== 'turn' || fight.acting !== 'player'))) return [];
   const dice = [...attempt.dice, face];
   const fields = characterFields(session.character.fields);
@@ -449,7 +470,7 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
         obstruction.eventOrigin !== undefined && obstruction.eventOrigin !== location;
       const serviceDoor = scene?.alleyEvent?.id === 'motion-light' && scene.alleyEvent.target === target;
       return { type: 'offerAction' as const, actionId: `travel:${target}`,
-        label: direction, dashboardIcon: { North: '↑', South: '↓', East: '→', West: '←' }[direction],
+        label: direction, direction: direction[0] as 'N' | 'E' | 'S' | 'W', dashboardIcon: { North: '↑', South: '↓', East: '→', West: '←' }[direction],
         ...(!blocked && serviceDoor ? { description: 'Service door' } : {}),
         ...(blocked ? { icon: obstruction.kind === 'locked-door' ? 'lock' as const : 'barrier' as const,
           description: canReopen ? 'Reopen gate (' + direction + ')' : label } : {}) };
@@ -994,18 +1015,22 @@ const moduleDefinition = {
       return [{ type: 'replaceModuleState', moduleState: choice.session },
         ...locationRequests(choice.session), notice];
     }
-    if (request.type === 'performAction') {
+    if (request.type === 'performAction' ||
+        (request.type === 'actionSelected' && request.actionId.startsWith('loot:'))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const scene = session?.scenes?.[session.currentLocationId];
-      const item = scene && visibleGear(scene).find(({ id }) => id === request.itemId);
+      const action = request.type === 'performAction' ? request.actionType : 'pick-up';
+      const item = scene && (request.type === 'performAction'
+        ? visibleGear(scene).find(({ id }) => id === request.itemId)
+        : encounterLoot(scene).find(({ id }) => 'loot:' + id === request.actionId));
       if (!session || !scene || request.state.currentRoomId !== scene.locationId || !item ||
-          !['examine', 'pick-up'].includes(request.actionType) ||
+          !['examine', 'pick-up'].includes(action) ||
           session.inventory.some(({ instanceId }) => instanceId === item.id) ||
           session.equippedWeaponStack?.instanceId === item.id ||
           Object.values(session.capacityGear ?? {}).some(({ instanceId }) => instanceId === item.id)) {
         throw new Error('That item action is no longer available.');
       }
-      const pickedUp = request.actionType === 'pick-up';
+      const pickedUp = action === 'pick-up';
       const definition = findGear(item.gearId);
       if (!definition || (pickedUp && !definition.isPortable)) {
         throw new Error('That item action is no longer available.');

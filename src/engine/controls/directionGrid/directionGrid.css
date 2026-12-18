@@ -1,0 +1,15 @@
+.engine-direction-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, max-content));
+  grid-auto-rows: minmax(44px, auto);
+  gap: .25rem;
+  flex: 0 0 auto;
+}
+
+.engine-direction-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 44px;
+}
+
+.engine-direction-cell .engine-action-button { inline-size: 100%; }

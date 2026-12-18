@@ -274,6 +274,14 @@ Release PROD and Deploy PROD are deferred.
 - [AI collaborator instructions](AGENTS.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
 
+The Dashboard arranges travel in a fixed compass grid. Other actions default
+to icons. Turn on **Show button labels** in an individual game's Settings to
+show labels alongside them. The setting travels with full-game exports.
+
+To enable the Neighborhood Watch test Spawn menu in a local development
+session, set the VITE_SIFU_DEBUG_SPAWN environment variable to 1 before
+starting Vite. Regular builds leave the menu hidden.
+
 ## Neighborhood Watch NPC interactions
 
 Help reassures the lost child. Rescue starts an escort to an open neighboring

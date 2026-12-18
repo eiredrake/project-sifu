@@ -62,6 +62,19 @@ export function migrateSavedMelee(session: NeighborhoodWatchState): Neighborhood
   return scenes === session.scenes ? session : { ...session, scenes };
 }
 
+const debugSpawn = import.meta.env.MODE === 'test' || import.meta.env.VITE_SIFU_DEBUG_SPAWN === '1';
+
+/** Reads a persisted defeat both in current and older snapshots. */
+export function isDefeated(scene?: NeighborhoodWatchScene): boolean {
+  return scene?.melee?.phase === 'finished' && scene.melee.fighters.enemy.health === 0;
+}
+
+/** Reads only saved, unclaimed drops belonging to the present adversary. */
+export function encounterLoot(scene: NeighborhoodWatchScene) {
+  const prefix = scene.locationId + ':defeat:' + (scene.spawnSequence ?? 0) + ':';
+  return isDefeated(scene) ? (scene.visibleGear ?? []).filter(({ id }) => id.startsWith(prefix)) : [];
+}
+
 const spawnOptions = [
   { id: 'ambush-opponent', label: 'Ambush Opponent', surprised: 'enemy' },
   { id: 'ambush-character', label: 'Ambush Character', surprised: 'player' },
@@ -81,13 +94,14 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
   if (!scene || isProtectedChild(scene) || encounterEnded(scene)) return [];
   const fight = scene.melee;
   const offer = (actionId: string, label: string): ModuleRequest =>
-    ({ type: 'offerAction', actionId: 'melee:' + actionId, label });
+    ({ type: 'offerAction', actionId: 'melee:' + actionId, label,
+      ...(actionId === 'start' ? { placement: 'encounter', actionSymbol: 'combat' } : {}) });
   const adversary = sceneAdversary(scene.encounter);
   if (!fight || fight.phase === 'finished') return session.character.fields.health > 0 ? [
     ...(fight?.escaped && fight.fighters.enemy.health > 0
       ? [offer('start', 'Attack ' + fight.fighters.enemy.name)]
       : adversary && !fight ? [offer('start', 'Fight ' + (adversary === scarecrow ? 'Scarecrow' : adversary.name))] : []),
-    ...(!fight?.escaped || fight.fighters.enemy.health <= 0 ? [spawnMenu(scene)] : []),
+    ...(debugSpawn && (!fight?.escaped || fight.fighters.enemy.health <= 0) ? [spawnMenu(scene)] : []),
   ] : [];
   if (fight.phase === 'turn') {
     const weapon = fight.fighters.player.weapon;
@@ -180,7 +194,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   let nextScene = scene;
   let coverWear: string | undefined;
   if (action.startsWith('melee:spawn:')) {
-    if (inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
+    if (!debugSpawn || inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
         session.character.fields.health <= 0) return;
     const sequence = scene.spawnSequence ?? 0;
     const choice = spawnOptions.find(({ id }) =>
@@ -254,6 +268,10 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   const profile = defeated ? sceneAdversary(scene.encounter) : undefined;
   const xp = defeated ? (fight.fighters.enemy.xp ?? profile?.xp ?? 0) : 0;
   if (xp > 0) lines = [...lines, 'You gained ' + xp + ' XP.'];
+  if (defeated && !profile?.drops?.length) {
+    lines = [...lines, 'There is no loot.'];
+    if (result) result = { ...result, detail: [result.detail, 'There is no loot.'].filter(Boolean).join(' ') };
+  }
   if (profile?.drops?.length) {
     const loot = profile.drops.map(({ itemId, quantity, maximum }, index) => ({
       id: scene.locationId + ':defeat:' + (scene.spawnSequence ?? 0) + ':' + index,

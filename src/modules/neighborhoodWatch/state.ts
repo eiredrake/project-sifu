@@ -88,6 +88,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly openingStealth?: { readonly tn: number; readonly dice: readonly number[] };
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
+  readonly encounterNotice?: string;
   readonly encounter?: Partial<Pick<NPC | Adversary, 'name' | 'description' | 'icon' | 'image'>> &
     Taggable & Pick<NPC | Adversary, 'kind' | 'id'> & {
     readonly statBlockId: string; readonly opening?: string; readonly alerted?: boolean; readonly variant?: number; readonly loadout?: number };

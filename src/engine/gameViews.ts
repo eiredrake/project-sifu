@@ -36,5 +36,8 @@ export type GameViews = {
   readonly updateCharacterImage?: (state: GameState, slot: 'icon' | 'image', source?: string) => GameState;
   readonly updateCharacterGallery?: (state: GameState, gallery: readonly string[]) => GameState;
   readonly importCharacter?: (state: GameState, data: unknown) => GameState;
-  readonly encounter?: (state: GameState) => NPC | Adversary | undefined;
+  readonly encounter?: (state: GameState) => ((NPC | Adversary) & {
+    readonly status?: string;
+    readonly notice?: string;
+  }) | undefined;
 };
