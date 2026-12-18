@@ -1,0 +1,84 @@
+.image-dialog.narration-dialog {
+  inline-size: min(55rem, calc(100% - 2rem));
+  max-inline-size: calc(100% - max(2rem, env(safe-area-inset-left) + env(safe-area-inset-right)));
+  max-block-size: calc(100dvh - max(2rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  padding: 0;
+  overflow: hidden;
+  color: var(--narration-color, var(--text));
+  background: var(--narration-background, var(--surface));
+  border-color: var(--narration-border, var(--border));
+}
+
+.narration-frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: min(42rem, calc(100dvh - 3rem));
+  max-block-size: inherit;
+  font-family: var(--narration-font, inherit);
+}
+
+.narration-header, .narration-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .4rem .7rem;
+}
+
+.narration-header span { overflow-wrap: anywhere; font-weight: 600; }
+
+.narration-close {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: 0 0 44px;
+  block-size: 44px;
+  min-inline-size: 44px;
+  font-size: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.narration-close::after {
+  content: '';
+  position: absolute;
+  inline-size: 1.55rem;
+  block-size: 1.55rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.narration-viewport {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+.narration-scroll-inset { block-size: 100%; }
+.narration-pages { display: grid; gap: .5rem; padding: .5rem; }
+.narration-pages[data-spread="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.narration-page {
+  min-inline-size: 0;
+  padding: clamp(.6rem, 2vw, 1.5rem);
+  background: var(--narration-page-background, var(--surface-raised));
+  font-size: var(--narration-font-size, 1rem);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.narration-page p { white-space: pre-line; }
+.narration-page p[data-align="justify"] { text-align: justify; }
+.narration-page img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 60dvh;
+  object-fit: contain;
+  margin: .75rem auto;
+}
+.narration-controls { justify-content: center; flex-wrap: wrap; }
+.narration-controls button {
+  color: var(--narration-control-color, var(--text));
+  background: var(--narration-control-background, var(--surface));
+  min-block-size: 44px;
+}

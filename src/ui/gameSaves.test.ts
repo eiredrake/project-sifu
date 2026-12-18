@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import type { NeighborhoodWatchState } from '../modules/neighborhoodWatch/state';
 import { neighborhoodWatchModule as module } from '../modules/neighborhoodWatch/module';
-import { exportGame, importCharacter, importGame, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
+import { exportGame, importCharacter, importGame, importGameToLibrary, moduleNarrationPreferences, withoutNarration, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
 
 /** Creates a named save awaiting its first location roll. */
 function makeGame(): SavedGame {
@@ -151,4 +151,30 @@ test('saved character image changes survive reload and export with independent s
   const cleared = views.character(views.updateCharacterImage!(loaded.state, 'icon'));
   expect(cleared?.icon).toBeUndefined();
   expect(cleared).toMatchObject({ image, gallery });
+});
+
+test('full-game narration preferences apply to the imported module and survive serialization', () => {
+  const moduleId = 'fixture';
+  const game: SavedGame = { id: 'original', moduleId, title: 'Fixture', useCharacterTitle: false,
+    snapshot: startSession(module) };
+  const settings = { speed: 72, showIntroduction: false };
+  const previous = { games: [], active: {}, narration: { other: { speed: 24, showIntroduction: true } } };
+  const imported = importGameToLibrary(previous, exportGame(game, settings), moduleId, module, 'copy');
+  const reloaded = JSON.parse(JSON.stringify(imported));
+  expect(moduleNarrationPreferences(reloaded, moduleId)).toEqual(settings);
+  expect(moduleNarrationPreferences(reloaded, 'other')).toEqual(previous.narration.other);
+  expect(moduleNarrationPreferences(previous, moduleId).showIntroduction).toBe(true);
+  expect(importGameToLibrary(imported, exportGame(game), moduleId, module, 'legacy').narration)
+    .toBe(imported.narration);
+  expect(() => importGameToLibrary(previous, { ...exportGame(game), narration: { speed: 999 } },
+    moduleId, module, 'invalid')).toThrow('Invalid narration preferences');
+});
+
+test('a reader opened by a module action does not get recorded in the game snapshot', () => {
+  const snapshot = startSession(module);
+  const live = withoutNarration({ ...snapshot, events: [...snapshot.events, {
+    type: 'narrationRequested', narration: { mode: 'scroll', title: 'A note',
+      blocks: [{ kind: 'text', text: 'The message.' }] },
+  }] });
+  expect(live).toEqual(snapshot);
 });

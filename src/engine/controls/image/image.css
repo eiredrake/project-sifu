@@ -69,11 +69,3 @@
 .shared-image-close:hover::before {
   background: rgb(0 0 0 / 85%);
 }
-
-.shared-image-dialog-title {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-}

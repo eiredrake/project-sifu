@@ -47,6 +47,15 @@ the public version file. **Update Now** downloads and activates the new offline
 shell before reloading. **Later** lets you continue playing. Bundled modules
 update with the shell. Games, settings, and imported packages stay on-device.
 
+## Module narration
+
+An optional module introduction opens when a player creates a new game. Modules
+can also return a requestNarration instruction for books or other reading.
+The engine reader supports scroll, slideshow, and book documents with text
+and image blocks. Each installed system’s Settings include narration scroll
+speed and the introduction toggle. Full-game exports carry both preferences.
+Importing a game with these settings applies them to its module only.
+
 ## Source layout
 
 - `src/ui/` contains the React app shell, browser entry point, and service worker.

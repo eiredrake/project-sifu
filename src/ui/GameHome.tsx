@@ -1,4 +1,6 @@
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
+import { moduleNarrationPreferences } from './gameSaves';
+import { maximumNarrationSpeed, minimumNarrationSpeed } from './narrationPreferences';
 import { DiceSettings } from './DiceSettings';
 import type { DiceSettingsApi } from './dicePreferences';
 import { faExclamation } from '@fortawesome/free-solid-svg-icons/faExclamation';
@@ -104,11 +106,25 @@ export function GameHome({
   }
 
   if (settingsModule) {
+    const narration = moduleNarrationPreferences(library.saved, settingsModule.id);
     return <section className="game-home" aria-labelledby={systemsTitleId}>
       <button type="button" className="menu-back" aria-label="Back to available game systems"
         onClick={() => setSettingsId(undefined)}><MenuIcon definition={faAngleLeft} /></button>
       <h2 id={systemsTitleId} ref={settingsHeading} tabIndex={-1}>{settingsModule.name} Settings</h2>
       <DiceSettings api={dice} moduleId={settingsModule.id} runMenuAction={runMenuAction} />
+      <fieldset className="theme-settings">
+        <legend>Narration</legend>
+        <label>Narration scroll speed
+          <input type="range" min={minimumNarrationSpeed} max={maximumNarrationSpeed}
+            value={narration.speed} aria-valuetext={narration.speed + ' pixels per second'}
+            onChange={(event) => library.changeNarration(settingsModule.id,
+              { speed: event.currentTarget.valueAsNumber })} />
+          <output>{narration.speed} px/s</output>
+        </label>
+        <label><input type="checkbox" checked={narration.showIntroduction}
+          onChange={(event) => library.changeNarration(settingsModule.id,
+            { showIntroduction: event.currentTarget.checked })} /> Show introduction narration</label>
+      </fieldset>
     </section>;
   }
 

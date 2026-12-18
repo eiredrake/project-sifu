@@ -1,3 +1,4 @@
+import { defaultNarrationPreferences, isNarrationPreferences, type NarrationPreferences } from './narrationPreferences';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { isModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { GameModule } from '../engine/gameModule';
@@ -17,6 +18,7 @@ export type SavedGame = {
 export type GameLibrary = {
   readonly games: readonly SavedGame[];
   readonly active: Readonly<Record<string, string>>;
+  readonly narration?: Readonly<Record<string, NarrationPreferences>>;
 };
 
 const storageKey = 'sifu.games.v1';
@@ -35,6 +37,10 @@ export function readGames(): GameLibrary {
         (game.showButtonLabels === undefined || typeof game.showButtonLabels === 'boolean') &&
         (game.showMap === undefined || typeof game.showMap === 'boolean') && isRecord(game.snapshot))) {
     throw new TypeError('The saved game catalog is invalid.');
+  }
+  if (parsed.narration !== undefined && (!isRecord(parsed.narration) ||
+      !Object.values(parsed.narration).every(isNarrationPreferences))) {
+    throw new TypeError('The saved module narration preferences are invalid.');
   }
   return parsed as GameLibrary;
 }
@@ -57,6 +63,18 @@ export function resumeTarget(library: GameLibrary, moduleId: string): SavedGame 
   return library.games.find((game) => game.moduleId === moduleId && game.id === library.active[moduleId]);
 }
 
+/** Resolves one module's narration settings, including defaults for older games. */
+export function moduleNarrationPreferences(library: GameLibrary, moduleId: string): NarrationPreferences {
+  return library.narration && Object.hasOwn(library.narration, moduleId)
+    ? library.narration[moduleId] : defaultNarrationPreferences;
+}
+
+/** Keeps reader requests transient. */
+export function withoutNarration(snapshot: EngineResult): EngineResult {
+  return snapshot.events.some(({ type }) => type === 'narrationRequested')
+    ? { ...snapshot, events: snapshot.events.filter(({ type }) => type !== 'narrationRequested') } : snapshot;
+}
+
 /**
  * Replaces one saved playthrough.
  * @param library - The current library.
@@ -76,7 +94,8 @@ export function replaceGame(library: GameLibrary, game: SavedGame): GameLibrary 
  */
 export function updateGame(game: SavedGame, snapshot: EngineResult, module: GameModule): SavedGame {
   const name = game.useCharacterTitle ? module.gameViews?.character(snapshot.state)?.name : undefined;
-  return name ? { ...game, snapshot, title: name, useCharacterTitle: false } : { ...game, snapshot };
+  const stored = withoutNarration(snapshot);
+  return name ? { ...game, snapshot: stored, title: name, useCharacterTitle: false } : { ...game, snapshot: stored };
 }
 
 /**
@@ -218,10 +237,11 @@ function validEvent(event: unknown): boolean {
  * @param game - The game to export.
  * @returns The versioned export document.
  */
-export function exportGame(game: SavedGame) {
+export function exportGame(game: SavedGame, narration?: NarrationPreferences) {
   return {
     format: exportFormat, version: 1, moduleId: game.moduleId,
     title: game.title, snapshot: game.snapshot,
+    ...(narration ? { narration } : {}),
     ...(game.showButtonLabels === undefined ? {} : { showButtonLabels: game.showButtonLabels }),
   };
 }
@@ -247,6 +267,7 @@ export function importGame(
   if (!module.gameViews) {
     throw new Error('This module does not support validating game imports.');
   }
+  readExportedNarration(data);
   validateSnapshot(data.snapshot, module);
   const base = (typeof data.title === 'string' && data.title.trim()) ||
     module.gameViews.character(data.snapshot.state)?.name || 'Imported Game';
@@ -260,6 +281,24 @@ export function importGame(
   }
   return { id, moduleId, title, snapshot: data.snapshot, useCharacterTitle: false,
     ...(data.showButtonLabels === undefined ? {} : { showButtonLabels: data.showButtonLabels }) };
+}
+
+/** Returns validated module preferences attached to a full-game export. */
+export function readExportedNarration(value: unknown): NarrationPreferences | undefined {
+  if (!isRecord(value) || value.narration === undefined) return undefined;
+  if (!isNarrationPreferences(value.narration)) throw new TypeError('Invalid narration preferences in the game export.');
+  return value.narration;
+}
+
+/** Commits a full-game import and any portable module narration preferences together. */
+export function importGameToLibrary(
+  current: GameLibrary, data: unknown, moduleId: string, module: GameModule, id: string,
+): GameLibrary {
+  const game = importGame(data, moduleId, module, current.games, id);
+  const preference = readExportedNarration(data);
+  return { ...current, games: [...current.games, game],
+    ...(preference ? { narration: { ...current.narration, [moduleId]: preference } } : {}),
+  };
 }
 
 /** Imports a module-matched character into an empty slot and rebuilds its presentation. */

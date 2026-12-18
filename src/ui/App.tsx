@@ -1,3 +1,5 @@
+import { NarrationDialog } from '../engine/controls/narration/NarrationDialog';
+import { moduleNarrationPreferences } from './gameSaves';
 import { moduleDicePreferences, useDicePreferences } from './dicePreferences';
 import { useState, type ReactElement } from 'react';
 import { CharacterSheetDialog } from './CharacterSheetDialog';
@@ -17,7 +19,7 @@ export function App(): ReactElement {
   const [view, setView] = useState<{ id: string; kind: 'sheet' | 'inventory' | 'map' }>();
   const [selectedId, setSelectedId] = useState<string>();
   const selection = { selectedId, onSelect: setSelectedId };
-  const { opened } = library;
+  const { opened, reader } = library;
   const active = library.saved.games.find(({ id }) => id === opened?.gameId);
   const viewGame = library.saved.games.find(({ id }) => id === view?.id);
   const openView = (id: string, kind: 'sheet' | 'inventory' | 'map' = 'sheet') => setView({ id, kind });
@@ -69,6 +71,9 @@ export function App(): ReactElement {
           key={view?.kind + ':' + viewGame.id} game={viewGame} library={library}
           inventoryOnly={view?.kind === 'inventory'} isRolling={isRolling}
           onClose={() => setView(undefined)} />}
+        {reader && <NarrationDialog key={reader.id} narration={reader.narration}
+          speed={moduleNarrationPreferences(library.saved, reader.moduleId).speed}
+          onClose={() => library.closeNarration(reader.id)} />}
       </main>
     </>
   );

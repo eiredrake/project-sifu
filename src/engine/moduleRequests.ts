@@ -9,6 +9,7 @@ import type { ModuleColors } from './moduleAppearance';
 
 /** An instruction the active module asks the engine to carry out. */
 export type ModuleRequest =
+  | { readonly type: 'requestNarration'; readonly narration: import('./controls/narration/narration').Narration }
   | { readonly type: 'showToast'; readonly toast: ToastMessage }
   | { readonly type: 'requestMap'; readonly map: ModuleMap | null }
   | { readonly type: 'requestForm'; readonly form: ModuleForm }

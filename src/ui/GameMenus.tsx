@@ -1,7 +1,7 @@
 import { download } from './download';
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
-import { exportGame, type SavedGame } from './gameSaves';
+import { exportGame, moduleNarrationPreferences, type SavedGame } from './gameSaves';
 import { MenuIcon } from './MenuIcon';
 import type { ModuleLibrary } from './useModuleLibrary';
 
@@ -74,7 +74,7 @@ export function GameMenus({
             <button type="button" onClick={() => setPage('settings')}>Game Settings</button>
             <button type="button" onClick={() => setPage('rename')}>Rename Game</button>
             <button type="button" onClick={() => setPage('delete')}>Delete Game</button>
-            <button type="button" onClick={() => runMenuAction(() => download('game.json', exportGame(game)))}>
+            <button type="button" onClick={() => runMenuAction(() => download('game.json', exportGame(game, moduleNarrationPreferences(library.saved, game.moduleId))))}>
               Export Game
             </button>
           </>

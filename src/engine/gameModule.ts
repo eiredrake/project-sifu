@@ -1,3 +1,4 @@
+import type { Narration } from './controls/narration/narration';
 import type { ActionableItem } from './actionableItems';
 import type { ModuleFormControls } from './moduleForm';
 import type { GameState, RollOwner } from './gameState';
@@ -14,6 +15,8 @@ export type GameLogEntry = {
 
 /** The game content the engine needs to handle room entry */
 export type GameModule = {
+  /** Optional reader content shown when starting a new playthrough. */
+  readonly introduction?: Narration;
   /** Identifies actions that can be used without interrupting a pending roll. */
   readonly canActDuringRoll?: (actionId: string, state: GameState) => boolean;
   /** Identifies the actor for older saved rolls without ownership metadata. */

@@ -7,6 +7,7 @@ import type { ActionableItem } from './actionableItems';
 
 /** An outcome or request produced by the game engine. */
 export type EngineEvent =
+  | { readonly type: 'narrationRequested'; readonly narration: import('./controls/narration/narration').Narration }
   | { readonly type: 'toastRequested'; readonly toast: ToastMessage }
   | { readonly type: 'mapRequested'; readonly map: ModuleMap | null }
   | { readonly type: 'formRequested'; readonly form: ModuleForm }

@@ -1,3 +1,4 @@
+import { isNarration } from '../engine/controls/narration/narration';
 import { neighborhoodWatchReleaseHashes } from './legacyBundledModules';
 import { defaultModuleId, retiredDemoId } from './moduleDefaults';
 import type { GameModule } from '../engine/gameModule';
@@ -316,10 +317,14 @@ export async function loadModule(id: string): Promise<{
         typeof views.map !== 'function' || typeof views.renameCharacter !== 'function')) {
       throw new TypeError('The module game view API is incomplete.');
     }
+    if (gameModule.introduction !== undefined && !isNarration(gameModule.introduction)) {
+      throw new TypeError('The module supplied an invalid introduction.');
+    }
     return {
       manifest,
       gameModule: {
         gameViews: views,
+        introduction: gameModule.introduction,
         gameLog: typeof gameModule.gameLog === 'function' ? gameModule.gameLog.bind(gameModule) : undefined,
         setupStatus: typeof gameModule.setupStatus === 'function'
           ? gameModule.setupStatus.bind(gameModule) : undefined,

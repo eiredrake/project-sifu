@@ -1,3 +1,4 @@
+import { isNarration } from './controls/narration/narration';
 import type { EngineEvent } from './engineEvents';
 import type { GameState } from './gameState';
 import { isModuleMap } from './controls/mapgrid/mapModel';
@@ -20,6 +21,10 @@ export function applyModuleRequests(
   const events = [...result.events];
   for (const request of requests) {
     switch (request.type) {
+      case 'requestNarration':
+        if (!isNarration(request.narration)) throw new TypeError('The module requested invalid narration.');
+        events.push({ type: 'narrationRequested', narration: request.narration });
+        break;
       case 'showToast':
         events.push({ type: 'toastRequested', toast: request.toast });
         break;

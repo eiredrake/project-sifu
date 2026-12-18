@@ -1,3 +1,6 @@
+import type { Narration } from '../engine/controls/narration/narration';
+import type { EngineEvent } from '../engine/engineEvents';
+import { isNarrationPreferences, type NarrationPreferences } from './narrationPreferences';
 import { download } from './download';
 import type { CharacterImageTarget } from '../engine/characterImages';
 import { useEffect, useState } from 'react';
@@ -5,8 +8,8 @@ import { starterPackages } from 'virtual:sifu-starter-packages';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import {
-  importCharacter, importGame, readGames, renameGame, replaceGame, resumeTarget, updateGame, validateSnapshot, writeGames,
-  type GameLibrary, type SavedGame,
+  importCharacter, importGameToLibrary, moduleNarrationPreferences, readGames, renameGame, replaceGame,
+  resumeTarget, updateGame, validateSnapshot, withoutNarration, writeGames, type GameLibrary, type SavedGame,
 } from './gameSaves';
 import { discoverModules, installModule, loadModule, seedModules } from './moduleStorage';
 import type { ModuleManifest } from './moduleStorage';
@@ -35,6 +38,23 @@ export function useModuleLibrary() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [isBusy, setIsBusy] = useState(true);
   const [notice, setNotice] = useState('');
+  const [readers, setReaders] = useState<readonly {
+    id: string; moduleId: string; narration: Narration;
+  }[]>([]);
+
+  /** Queues live reading requests after their originating transition has been saved. */
+  function queueNarration(moduleId: string, events: readonly EngineEvent[], introduction?: Narration): void {
+    const content = [...(introduction ? [introduction] : []),
+      ...events.flatMap((event) => event.type === 'narrationRequested' ? [event.narration] : [])];
+    if (!content.length) return;
+    const next = content.map((narration) => ({ narration, moduleId, id: crypto.randomUUID() }));
+    setReaders((queue) => [...queue, ...next]);
+  }
+
+  /** Removes the completed reading request while preserving any queued titles. */
+  function closeNarration(id: string): void {
+    setReaders((queue) => queue.filter((entry) => entry.id !== id));
+  }
 
   useEffect(() => {
     let isCurrent = true;
@@ -61,7 +81,7 @@ export function useModuleLibrary() {
           const loaded = await loadModule(target);
           validateSnapshot(game.snapshot, loaded.gameModule);
           if (isCurrent) {
-            const snapshot = restoreSession(game.snapshot, loaded.gameModule);
+            const snapshot = withoutNarration(restoreSession(game.snapshot, loaded.gameModule));
             if (snapshot !== game.snapshot) {
               const updated = replaceGame(readGames(), { ...game, snapshot });
               writeGames(updated);
@@ -153,13 +173,20 @@ export function useModuleLibrary() {
         if (!game) throw new Error('That game is no longer available.');
         validateSnapshot(game.snapshot, loaded.gameModule);
         return {
+          ...current,
           games: existing ? replaceGame(current, {
-            ...game, snapshot: restoreSession(game.snapshot, loaded.gameModule),
+            ...game, snapshot: withoutNarration(restoreSession(game.snapshot, loaded.gameModule)),
           }).games : [...current.games, game],
           active: { ...current.active, [moduleId]: nextId },
         };
       });
       setOpened({ ...loaded, gameId: nextId });
+      setReaders([]);
+      if (initial) {
+        const settings = moduleNarrationPreferences(readGames(), moduleId);
+        queueNarration(moduleId, initial.events,
+          settings.showIntroduction ? loaded.gameModule.introduction : undefined);
+      }
       try {
         rememberModule(moduleId);
       } catch {
@@ -179,6 +206,20 @@ export function useModuleLibrary() {
       if (!game) throw new Error('This save no longer exists.');
       return replaceGame(current, updateGame(game, snapshot, opened.gameModule));
     });
+    queueNarration(opened.manifest.id, snapshot.events);
+  }
+
+  /** Persists a narration preference for the selected module. */
+  function changeNarration(moduleId: string, changes: Partial<NarrationPreferences>): void {
+    try {
+      commit((current) => {
+        const preference = { ...moduleNarrationPreferences(current, moduleId), ...changes };
+        if (!isNarrationPreferences(preference)) throw new RangeError('Invalid narration settings.');
+        return { ...current, narration: { ...current.narration, [moduleId]: preference } };
+      });
+    } catch (error) {
+      setNotice(describeError(error));
+    }
   }
 
   /**
@@ -190,10 +231,7 @@ export function useModuleLibrary() {
     return run(async () => {
       const { gameModule } = await loadModule(moduleId);
       const data: unknown = JSON.parse(await file.text());
-      commit((current) => ({
-        ...current,
-        games: [...current.games, importGame(data, moduleId, gameModule, current.games, crypto.randomUUID())],
-      }));
+      commit((current) => importGameToLibrary(current, data, moduleId, gameModule, crypto.randomUUID()));
       setNotice('Game imported and ready to resume.');
     });
   }
@@ -211,7 +249,7 @@ export function useModuleLibrary() {
         if (title !== undefined) return replaceGame(current, renameGame(existing, title));
         const active = { ...current.active };
         if (active[existing.moduleId] === existing.id) delete active[existing.moduleId];
-        return { active, games: current.games.filter(({ id }) => id !== existing.id) };
+        return { ...current, active, games: current.games.filter(({ id }) => id !== existing.id) };
       });
       if (title === undefined && opened?.gameId === game.id) setOpened(null);
     });
@@ -315,10 +353,12 @@ export function useModuleLibrary() {
     onToast?: (toast: import('../engine/controls/toast/toast').ToastMessage) => void): Promise<boolean> {
     return run(async () => {
       const { gameModule } = await loadModule(game.moduleId);
+      let liveEvents: readonly EngineEvent[] = [];
       commit((current) => {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
         const { state, events } = selectAction(existing.snapshot.state, actionId, gameModule);
+        liveEvents = events;
         for (const event of events) if (event.type === 'toastRequested') onToast?.(event.toast);
         const prompt = events.find((event) => event.type === 'formRequested' && event.form.presentation === 'prompt');
         if (prompt?.type === 'formRequested' && onPrompt) {
@@ -335,10 +375,11 @@ export function useModuleLibrary() {
           if (event.type === 'mapRequested') return !events.some(({ type }) => type === 'mapRequested');
           return !replacesControls;
         });
-        return replaceGame(current, { ...existing, snapshot: {
+        return replaceGame(current, { ...existing, snapshot: withoutNarration({
           state, events: [...previous, ...events.filter(({ type }) => type !== 'toastRequested')],
-        } });
+        }) });
       });
+      queueNarration(game.moduleId, liveEvents);
     });
   }
 
@@ -348,14 +389,17 @@ export function useModuleLibrary() {
   ): Promise<boolean> {
     return run(async () => {
       const { gameModule } = await loadModule(game.moduleId);
+      let liveEvents: readonly EngineEvent[] = [];
       commit((current) => {
         const existing = current.games.find(({ id }) => id === game.id);
         if (!existing) throw new Error('That game is no longer available.');
         const { state, events } = submitForm(existing.snapshot.state, formId, values, gameModule);
+        liveEvents = events;
         const replacesActions = events.some(({ type }) => type === 'actionOffered');
         const previous = existing.snapshot.events.filter((event) => !replacesActions || event.type !== 'actionOffered');
-        return replaceGame(current, { ...existing, snapshot: { state, events: [...previous, ...events] } });
+        return replaceGame(current, { ...existing, snapshot: withoutNarration({ state, events: [...previous, ...events] }) });
       });
+      queueNarration(game.moduleId, liveEvents);
     });
   }
 
@@ -374,6 +418,7 @@ export function useModuleLibrary() {
 
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
+    reader: readers[0], closeNarration, changeNarration,
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
     submitViewPrompt, selectViewAction, setGameDisplay, exportGameMap, saveCharacterImage, importCharacterFile,
   };

@@ -227,7 +227,9 @@ export function ModuleGame({
         return field.kind === 'text' && draft?.kind === 'text' ? { ...field, value: draft.value } : field;
       }) } };
     });
-    onSave({ state: result.state, events: [...previousText, ...previousMap, ...previousPrompt, ...events] });
+    const readingOnly = events.length > 0 && events.every(({ type }) => type === 'narrationRequested');
+    onSave({ state: result.state, events: readingOnly
+      ? [...initial.events, ...events] : [...previousText, ...previousMap, ...previousPrompt, ...events] });
     setPlayError('');
     setRollInput('');
     setIsManual(false);
