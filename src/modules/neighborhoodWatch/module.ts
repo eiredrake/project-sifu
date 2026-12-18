@@ -814,6 +814,19 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
 const moduleDefinition = {
+  introduction: {
+    title: 'INTRODUCTION',
+    mode: 'scroll',
+    blocks: [
+      { kind: 'text', text: 'You live in the neighborhood, just like everyone else. One morning, ' +
+        'something happened. Nobody knows what.' },
+      { kind: 'text', text: 'Every road out ends at a wall nobody can get through. Phone calls and ' +
+        'radio signals can’t reach anyone outside. Deliveries of food, water, and fuel have stopped.' },
+      { kind: 'text', text: 'Riots broke out. First responders answered the calls. Then people ' +
+        'started disappearing. Now there are rumors about things moving in the shadows.' },
+      { kind: 'text', text: 'You’re on your own.' },
+    ],
+  },
   roomIds: locationIds,
   pendingRollOwner(state) {
     if (state.pendingRoll?.actionId !== 'melee:roll') return;
