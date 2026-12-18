@@ -168,6 +168,11 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.seenWorseDay !== undefined && (typeof session.seenWorseDay !== 'number' ||
         !Number.isSafeInteger(session.seenWorseDay) || session.seenWorseDay < 1)) ||
       (session.previousLocationId !== undefined && !rooms.includes(session.previousLocationId)) ||
+      (session.escort !== undefined && (!isRecord(session.escort) ||
+        !rooms.includes(session.escort.origin) || !rooms.includes(session.escort.destination) ||
+        session.escort.origin === session.escort.destination ||
+        typeof session.escort.itemId !== 'string' || !session.escort.itemId.trim() ||
+        typeof session.escort.name !== 'string' || !session.escort.name.trim())) ||
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.logOrder !== undefined && (!Array.isArray(session.logOrder) ||
@@ -188,6 +193,9 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.scenes !== undefined && (!isRecord(session.scenes) ||
         Object.values(session.scenes).some((scene) => isRecord(scene) &&
           ((scene.cover !== undefined && !isCoverList(scene.cover)) ||
+            (scene.surrendered !== undefined && typeof scene.surrendered !== 'boolean') ||
+            (scene.interaction !== undefined &&
+              !['reassured', 'escorting', 'rescued', 'left', 'custody'].includes(String(scene.interaction))) ||
             (isRecord(scene.encounter) && ['variant', 'loadout'].some((key) => {
               const face = (scene.encounter as Record<string, unknown>)[key];
               return face !== undefined && (typeof face !== 'number' ||
@@ -418,7 +426,8 @@ export const gameViews: GameViews = {
     const session = readState(state);
     const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
     const encounter = scene?.encounter;
-    if (!encounter) return undefined;
+    if (!encounter || scene.interaction === 'custody' || scene.interaction === 'rescued' ||
+        scene.interaction === 'escorting') return undefined;
     const adversary = sceneAdversary(encounter);
     if (adversary) {
       const { kind, name, description, icon, image } = adversary;

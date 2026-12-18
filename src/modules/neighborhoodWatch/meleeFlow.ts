@@ -1,3 +1,4 @@
+import { encounterEnded, isProtectedChild } from './encounterInteractions';
 import { wornImmunities } from './wornProtection';
 import { availableCover } from './cover';
 import { changeInventory } from './capacity';
@@ -11,7 +12,8 @@ import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchSta
 
 /** Determines whether the current scene is in a melee fight. */
 export function inMelee(scene?: NeighborhoodWatchScene): boolean {
-  return Boolean(scene?.melee && scene.melee.phase !== 'finished');
+  return Boolean(scene?.melee && scene.melee.phase !== 'finished' &&
+    !isProtectedChild(scene) && !encounterEnded(scene));
 }
 
 /** Synchronizes older saves whose sheet and combat weapon differ, between attacks only. */
@@ -30,6 +32,12 @@ export function migrateSavedMelee(session: NeighborhoodWatchState): Neighborhood
   let scenes = session.scenes;
   for (const scene of Object.values(session.scenes ?? {})) {
     if (!scene?.melee) continue;
+    if (isProtectedChild(scene)) {
+      scenes = { ...scenes, [scene.locationId]: { ...scene, melee: undefined,
+        encounter: scene.encounter ?? { kind: 'npc', id: 'lost-child', statBlockId: 'lost-child' },
+        fleeAttempt: undefined, openingStealth: undefined } };
+      continue;
+    }
     let melee = syncPlayerWeapon(session, migrateFight(scene.melee));
     const player = melee.fighters.player;
     if (inMelee(scene) && player.weapon.name === 'Macaronico' && session.equippedWeaponStack?.itemId === 'cheap-katana') {
@@ -70,7 +78,7 @@ function spawnMenu(scene: NeighborhoodWatchScene): ModuleRequest {
 /** Presents melee choices or asks the shared dice UI for the next die. */
 export function meleeControls(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene,
   continuation = false): readonly ModuleRequest[] {
-  if (!scene) return [];
+  if (!scene || isProtectedChild(scene) || encounterEnded(scene)) return [];
   const fight = scene.melee;
   const offer = (actionId: string, label: string): ModuleRequest =>
     ({ type: 'offerAction', actionId: 'melee:' + actionId, label });
@@ -109,7 +117,7 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
 
 /** Reads the announcement for a hostile opponent the player can still avoid. */
 export function openingAnnouncement(scene?: NeighborhoodWatchScene): string | undefined {
-  if (!scene?.encounter?.opening || scene.hiddenFromEncounter) return undefined;
+  if (!scene?.encounter?.opening || scene.hiddenFromEncounter || isProtectedChild(scene) || encounterEnded(scene)) return undefined;
   const fight = scene.melee;
   if (fight && (fight.phase !== 'finished' || !fight.escaped || fight.fighters.enemy.health <= 0)) return undefined;
   return scene.encounter.opening;
@@ -118,7 +126,7 @@ export function openingAnnouncement(scene?: NeighborhoodWatchScene): string | un
 /** Supplies stage text without introducing a second set of combat actions. */
 export function meleeScenePrompt(scene?: NeighborhoodWatchScene) {
   const fight = scene?.melee;
-  if (!fight || fight.phase === 'finished') return undefined;
+  if (!fight || !inMelee(scene)) return undefined;
   if (fight.phase === 'turn') {
     const player = fight.fighters.player;
     return { title: 'It’s your turn!', unavailableActions: ['Stealth'],
@@ -160,6 +168,7 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
 export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   action: string, face?: number): { session: NeighborhoodWatchState; lines: readonly string[];
     continuation?: boolean; result?: CombatResult; immunityMessage?: string; feedback?: string; highlight?: SceneLogEntry } | undefined {
+  if (isProtectedChild(scene) || encounterEnded(scene)) return undefined;
   let fight: Fight | undefined = scene.melee;
   let defaultDefense = session.defaultDefense;
   let lines: readonly string[];

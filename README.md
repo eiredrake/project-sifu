@@ -274,6 +274,13 @@ Release PROD and Deploy PROD are deferred.
 - [AI collaborator instructions](AGENTS.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
 
+## Neighborhood Watch NPC interactions
+
+Help reassures the lost child. Rescue starts an escort to an open neighboring
+location. The room brief tracks the objective until the child reaches safety
+or the player ends the escort. A surrendered or subdued Mugger can be arrested.
+Escort progress and custody are saved, and outcomes appear in both logs.
+
 ## Neighborhood Watch fleeing
 
 Escape checks use Avoid + Dodge + exploding 1d10 against 5 + the adversary’s

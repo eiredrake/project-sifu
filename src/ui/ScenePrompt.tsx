@@ -3,13 +3,14 @@ import type { ActiveToast } from '../engine/controls/toast/ToastViewport';
 import './scenePrompt.css';
 
 /** Keeps the current scene prompt in one viewport panel and times message-only results. */
-export function ScenePrompt({ title, detail, facts, result, durationSeconds, onDismiss, style, children }: {
+export function ScenePrompt({ title, detail, facts, result, durationSeconds, onDismiss, onDismissChoices, style, children }: {
   title?: string;
   detail?: string;
   facts?: readonly string[];
   result?: ActiveToast;
   durationSeconds: number;
   onDismiss: (id: number) => void;
+  onDismissChoices?: () => void;
   style?: CSSProperties;
   children: ReactNode;
 }) {
@@ -19,9 +20,23 @@ export function ScenePrompt({ title, detail, facts, result, durationSeconds, onD
     return () => window.clearTimeout(timer);
   }, [durationSeconds, onDismiss, result]);
 
+  useEffect(() => {
+    if (!onDismissChoices || result) return;
+    /** Dismisses the choice view without selecting any module action. */
+    function dismissOnEscape(event: KeyboardEvent): void {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+        event.preventDefault();
+        onDismissChoices?.();
+      }
+    }
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => document.removeEventListener('keydown', dismissOnEscape);
+  }, [onDismissChoices, result]);
+
   return <div className="scene-prompt-layer">
-    {result && <button type="button" className="scene-prompt-dismiss" aria-label="Dismiss scene result"
-      onClick={() => onDismiss(result.id)} />}
+    {(result || onDismissChoices) && <button type="button" className="scene-prompt-dismiss"
+      aria-label={result ? 'Dismiss scene result' : 'Dismiss scene choices'}
+      onClick={() => result ? onDismiss(result.id) : onDismissChoices?.()} />}
     <section className="scene-prompt" aria-label="Scene prompt" style={style}>
       <div aria-live="polite" aria-atomic="true">
         <h2>{result?.message ?? title}</h2>

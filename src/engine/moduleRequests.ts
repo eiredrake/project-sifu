@@ -12,6 +12,7 @@ export type ModuleRequest =
   | { readonly type: 'showToast'; readonly toast: ToastMessage }
   | { readonly type: 'requestMap'; readonly map: ModuleMap | null }
   | { readonly type: 'requestForm'; readonly form: ModuleForm }
+  | { readonly type: 'cancelRoll'; readonly actionId: string }
   | EnterRoomCommand
   | {
       readonly type: 'offerAction';

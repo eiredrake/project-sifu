@@ -22,7 +22,7 @@ import { GameOverDialog } from './GameOverDialog';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
 import { EntityProfile } from './EntityProfile';
-import type { ActionableItem } from '../engine/actionableItems';
+import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
 import { startRoll } from '../engine/startRoll';
 import { submitRoll } from '../engine/submitRoll';
 import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
@@ -130,7 +130,11 @@ export function ModuleGame({
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
   [initial, gameModule, preferences]);
   const play = useMemo(() => present(preferenceResult), [preferenceResult]);
-  const scenePrompt = gameModule.scenePrompt?.(play.state);
+  const offeredPrompt = gameModule.scenePrompt?.(play.state);
+  const choiceTarget = offeredPrompt?.actionableItem;
+  const choiceKey = choiceTarget && JSON.stringify([choiceTarget.id, choiceTarget.actions]);
+  const [dismissedChoice, setDismissedChoice] = useState<string>();
+  const scenePrompt = choiceKey && choiceKey === dismissedChoice ? undefined : offeredPrompt;
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
   const sceneResult = toasts.find(({ presentation }) => presentation === 'scene-result');
   const gameplayNotice = toasts.find(({ presentation }) => presentation === 'gameplay');
@@ -144,7 +148,6 @@ export function ModuleGame({
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
-  const [manualAttacks, setManualAttacks] = useState(false);
   const startAttackRoll = useRef<GameState['pendingRoll']>(null);
   const backgroundRoll = useRef<GameState['pendingRoll']>(null);
   const [settledRoll, setSettledRoll] = useState<{
@@ -237,8 +240,7 @@ export function ModuleGame({
         result.state.pendingRoll !== null;
       applyResult(result);
       if (startsRoll) {
-        if (manualAttacks) setIsManual(true);
-        else startAttackRoll.current = result.state.pendingRoll;
+        startAttackRoll.current = result.state.pendingRoll;
       }
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not complete that action.');
@@ -390,6 +392,16 @@ export function ModuleGame({
     }
   }, [state, gameModule]);
 
+  /** Sends one selected actionable-item choice to the active module. */
+  function chooseItemAction(id: string, action: ItemActionType): void {
+    try {
+      setPlayError('');
+      applyResult(performAction(state, id, action, gameModule));
+    } catch (error) {
+      setPlayError(error instanceof Error ? error.message : 'Could not use that item.');
+    }
+  }
+
   /** Requests the module prompt from either location edit control. */
   function openEdit(itemId: string): void {
     try {
@@ -452,11 +464,6 @@ export function ModuleGame({
               )}
             </>
           )}
-          {!pending && actions.some(({ startsRoll }) => startsRoll) && <label>
-            <input type="checkbox" checked={manualAttacks} disabled={areControlsDisabled}
-              onChange={(event) => setManualAttacks(event.currentTarget.checked)} />
-            Enter attacks manually
-          </label>}
           {!pending && (scenePrompt?.actionRows
             ? scenePrompt.actionRows.map((row) => <div className="scene-action-row" key={row[0]}>
               {row.map((id) => {
@@ -511,14 +518,11 @@ export function ModuleGame({
           <p className="module-text" key={`${index}:${paragraphIndex}`}>
             {renderNarrationParagraph(paragraph, actionableItems ?? [], (item) =>
               item.directEdit ? <EditButton key={item.id} label={item.phrase} disabled={areControlsDisabled}
-                onClick={() => openEdit(item.id)} /> : <NarrationItem key={item.id} item={item} disabled={areControlsDisabled}
-                onSelect={(id, action) => {
-                  try {
-                    applyResult(performAction(state, id, action, gameModule));
-                  } catch (error) {
-                    setPlayError(error instanceof Error ? error.message : 'Could not use that item.');
-                  }
-                }} />)}
+                onClick={() => openEdit(item.id)} /> : choiceTarget?.id === item.id
+                ? <button type="button" key={item.id} disabled={areControlsDisabled}
+                  onClick={() => setDismissedChoice(undefined)}>{item.phrase}</button>
+                : <NarrationItem key={item.id} item={item} disabled={areControlsDisabled}
+                onSelect={chooseItemAction} />)}
           </p>))}
       </section>
       {encounter && <EntityProfile {...encounter} />}
@@ -575,8 +579,15 @@ export function ModuleGame({
         title={scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
         detail={scenePrompt?.detail} facts={scenePrompt?.facts}
         result={sceneResult ?? (!scenePrompt && !pending ? gameplayNotice : undefined)}
-        durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}>
-        {actionControls}
+        durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}
+        onDismissChoices={scenePrompt?.actionableItem ? () => setDismissedChoice(choiceKey) : undefined}>
+        {scenePrompt?.actionableItem ? <div className="roll-controls">
+          {scenePrompt.actionableItem.actions.map((action) => <button key={action} type="button"
+            disabled={areControlsDisabled} onClick={() => {
+              if (scenePrompt.actionableItem) chooseItemAction(scenePrompt.actionableItem.id, action);
+            }}>{itemActionLabels[action]}</button>)}
+          {playError && <p role="alert">{playError}</p>}
+        </div> : actionControls}
       </ScenePrompt> : (map || currentRoomId === null) && actionControls}
       </>}
       </LiveMapLayout>

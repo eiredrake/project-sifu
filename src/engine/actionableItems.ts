@@ -3,6 +3,7 @@ import type { Taggable } from './tags';
 /** Shared action identifiers and their default display labels. */
 export const itemActionLabels = {
   examine: 'Examine', 'pick-up': 'Pick Up', open: 'Open', close: 'Close',
+  help: 'Help', rescue: 'Rescue', arrest: 'Arrest', leave: 'Leave',
   attack: 'Attack', 'talk-to': 'Talk To', 'run-away': 'Run Away', edit: 'Edit',
 } as const;
 

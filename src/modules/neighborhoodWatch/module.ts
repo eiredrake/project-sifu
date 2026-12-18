@@ -7,6 +7,8 @@ import { equipmentRollId, itemTables, rollCatalogItem } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
+import { chooseInteraction, escortBrief, escortItem, finishEscort, interactionPrompt,
+  isProtectedChild } from './encounterInteractions';
 import { travelTo } from './survival';
 import type { SceneLogEntry } from './state';
 import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHistory';
@@ -18,7 +20,7 @@ import { changeRating, customizationRatings, InsufficientCustomizationPoints, ra
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
-import { locationIds, mapLabels, type LocationId } from './map';
+import { connectionKey, exitsFor, locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
 import { locationRanges, type LocationType } from './locationTypes';
 import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
@@ -41,29 +43,8 @@ function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
 }
 
 const renameAction = { type: 'offerAction', actionId: 'rename-character', label: 'Rename Character' } as const;
-type Direction = 'North' | 'East' | 'South' | 'West';
 
 const carSave: Check = { ability: { kind: 'save', id: 'avoid' }, tn: 9 };
-
-/** Returns the canonical key shared by both sides of a connection. */
-function connectionKey(first: LocationId, second: LocationId): string {
-  return [first, second].sort().join(':');
-}
-
-/** Builds legal cardinal exits for a coordinate within the configured grid. */
-function exitsFor(location: LocationId): readonly { direction: Direction; target: LocationId }[] {
-  const column = mapLabels.indexOf(location[0] as typeof mapLabels[number]);
-  const row = mapLabels.indexOf(location[1] as typeof mapLabels[number]);
-  return ([
-    ['North', mapLabels[column] + String.fromCharCode(65 + row - 1)],
-    ['East', String.fromCharCode(65 + column + 1) + mapLabels[row]],
-    ['South', mapLabels[column] + String.fromCharCode(65 + row + 1)],
-    ['West', String.fromCharCode(65 + column - 1) + mapLabels[row]],
-  ] as const).filter((item): item is readonly [Direction, string] =>
-    mapLabels.includes(item[1][0] as typeof mapLabels[number]) &&
-    mapLabels.includes(item[1][1] as typeof mapLabels[number]))
-    .map(([direction, target]) => ({ direction, target: target as LocationId }));
-}
 
 /** Ensures a tentative obstacle preserves at least one route through the map. */
 function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction | null>>, key: string): boolean {
@@ -216,7 +197,7 @@ function sceneDescription(
     ? `${Math.round((snowInches ?? 0) * 2.54)} cm` : `${snowInches ?? 0} inches`;
   return [
     `Current Location: ${name} Rename location\nTemperature: ${temperature}\nWeather: ${weather.label}`,
-    scene.discoveryId ? scene.description : 'The road curves past a low embankment.',
+    encounterDescription(scene),
     snowInches ? `Snow lies ${depth} deep.` : '',
     scene.vehicle === brokenVehicle.id ? brokenVehicle.description :
       scene.vehicle === workingVehicle.id ? workingVehicle.description : '',
@@ -225,13 +206,29 @@ function sceneDescription(
   ].filter(Boolean).join('\n\n');
 }
 
+/** Reads the current scene description without replaying a resolved NPC's opening. */
+function encounterDescription(scene: NeighborhoodWatchScene): string {
+  if (scene.interaction === 'custody') return 'The mugger is in custody.';
+  if (isProtectedChild(scene)) {
+    if (scene.interaction === 'reassured') return 'The lost child is calmer now.';
+    if (scene.interaction === 'escorting') return 'The child is ready to follow you.';
+    if (scene.interaction === 'rescued') return 'The curb where you found the child is empty.';
+    if (scene.interaction === 'left') return 'You left the child by the curb.';
+  }
+  return scene.discoveryId ? scene.description : 'The road curves past a low embankment.';
+}
+
 const defaultUnits: ModulePreferences = { measurements: 'us', temperature: 'fahrenheit' };
 
 function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
-  time?: NeighborhoodTime): ModuleRequest {
+  session: NeighborhoodWatchState): ModuleRequest {
+  const objective = escortBrief(session);
+  const endEscort = escortItem(session);
+  const encounter = interactionPrompt(scene)?.actionableItem;
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
-    text: sceneDescription(scene, preferences, name, time),
-    actionableItems: [locationEdit(scene.locationId), ...visibleGear(scene).map(({ id, gearId }) => ({
+    text: [sceneDescription(scene, preferences, name, session.time), objective,
+      encounter?.phrase].filter(Boolean).join('\n\n'),
+    actionableItems: [locationEdit(scene.locationId), ...(encounter ? [encounter] : []), ...(endEscort ? [endEscort] : []), ...visibleGear(scene).map(({ id, gearId }) => ({
       id, phrase: gearTable[gearId].name,
       actions: gearTable[gearId].isPortable ? ['examine', 'pick-up'] as const : ['examine'] as const,
     } as const))] };
@@ -246,7 +243,7 @@ function rationChances(type: LocationType) {
 
 function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly ModuleRequest[] {
   return [
-    sceneText(scene, defaultUnits, locationName(session, scene.locationId), session.time),
+    sceneText(scene, defaultUnits, locationName(session, scene.locationId), session),
     ...(scene.searched ? [] :
       [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search', dashboardIcon: '⌕' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
@@ -272,7 +269,7 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
     fleeAction(session),
     { type: 'offerAction', actionId: 'melee:opening-stealth', label: 'Stealth', startsRoll: true },
   ];
-  if (scene?.hiddenFromEncounter) return [];
+  if (scene?.hiddenFromEncounter || isProtectedChild(scene)) return [];
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') return controls;
   const inventory = inventoryDisplay(session);
   return [...controls, {
@@ -426,14 +423,14 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   const exits = exitsFor(location);
   const scene = session.scenes?.[location];
   if (inMelee(scene)) return [
-    ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session.time)] : []),
+    ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session)] : []),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...combatControls(session, scene),
   ];
-  if (scene && openingAnnouncement(scene)) return [
-    sceneText(scene, defaultUnits, locationName(session, location), session.time),
+  if (scene && (openingAnnouncement(scene) || interactionPrompt(scene))) return [
+    sceneText(scene, defaultUnits, locationName(session, location), session),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
-    ...combatControls(session, scene),
+    ...(interactionPrompt(scene) ? [] : combatControls(session, scene)),
   ];
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
@@ -767,9 +764,12 @@ function handleAlley(
 
 /** Displays the header for a location without authored scene content. */
 function locationHeading(session: NeighborhoodWatchState, id: LocationId): ModuleRequest {
+  const endEscort = escortItem(session);
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
-    text: `Current Location: ${locationName(session, id)} Rename location`,
-    actionableItems: [locationEdit(id)] };
+    text: [session.discoveredLocations[id] ? 'Current Location: ' + locationName(session, id) +
+      ' Rename location' : undefined, escortBrief(session)].filter(Boolean).join('\n\n'),
+    actionableItems: [...(session.discoveredLocations[id] ? [locationEdit(id)] : []),
+      ...(endEscort ? [endEscort] : [])] };
 }
 
 export const obstructionTable = percentileValues('exit-obstruction', [[10, 'obstructed', true], [90, 'open', false]]);
@@ -836,7 +836,8 @@ const moduleDefinition = {
     if (!session || session.gameOver) return undefined;
     const scene = session.scenes?.[session.currentLocationId];
     const opening = openingAnnouncement(scene);
-    return opening ? { title: opening } : meleeScenePrompt(scene);
+    return (!state.pendingRoll ? interactionPrompt(scene) : undefined) ??
+      (opening ? { title: opening } : meleeScenePrompt(scene));
   },
 
   gameOver(state) {
@@ -851,6 +852,8 @@ const moduleDefinition = {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
       : undefined;
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
+    if (combatSession && activeScene && interactionPrompt(activeScene) && request.type === 'actionSelected' &&
+        !request.state.pendingRoll) return [];
     if (request.type === 'actionSelected' && openingAnnouncement(activeScene) &&
         !['melee:start', 'melee:opening-stealth'].includes(request.actionId) &&
         !request.actionId.startsWith('melee:flee:')) return [];
@@ -860,6 +863,7 @@ const moduleDefinition = {
             inMelee(activeScene)))) {
       const scene = activeScene;
       if (!combatSession || !scene || request.state.currentRoomId !== scene.locationId) return [];
+      if (isProtectedChild(scene)) return [];
       if ((request.type === 'actionSelected' && request.actionId === 'melee:opening-stealth') ||
           (request.type === 'rollCompleted' && request.actionId === openingStealthRollId)) {
         return openingStealth(combatSession, scene,
@@ -977,6 +981,19 @@ const moduleDefinition = {
         ...session, locationNames: { ...session.locationNames, [id]: name },
       } }];
     }
+    if (request.type === 'performAction' &&
+        ['help', 'rescue', 'arrest', 'leave'].includes(request.actionType)) {
+      if (!combatSession || request.state.currentRoomId !== combatSession.currentLocationId ||
+          request.state.pendingRoll || inMelee(activeScene)) {
+        throw new Error('That encounter action is no longer available.');
+      }
+      const choice = chooseInteraction(combatSession, activeScene, request.itemId, request.actionType);
+      const notice = { type: 'showToast' as const, toast: { kind: 'info' as const,
+        presentation: 'scene-result' as const, message: choice.message } };
+      if (choice.session === combatSession) return [notice];
+      return [{ type: 'replaceModuleState', moduleState: choice.session },
+        ...locationRequests(choice.session), notice];
+    }
     if (request.type === 'performAction') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const scene = session?.scenes?.[session.currentLocationId];
@@ -1004,7 +1021,7 @@ const moduleDefinition = {
         inventory };
       return [{ type: 'replaceModuleState', moduleState: updated },
         ...(request.state.pendingRoll
-          ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId), updated.time)] : []
+          ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId), updated)] : []
           : locationRequests(updated, false).filter((request) => pickedUp || request.type !== 'showText')),
         ...(scene.log ? [logText(message)] : showSceneLog(updatedScene))];
     }
@@ -1026,9 +1043,9 @@ const moduleDefinition = {
                   : undefined;
       const prompt: ModuleRequest[] = rollLabel ? [{ type: 'showText', target: 'dicePrompt',
         format: 'plain', display: 'replace', text: rollLabel }] : [];
-      return scene && session ? [sceneText(scene, request.preferences, locationName(session, scene.locationId), session.time),
+      return scene && session ? [sceneText(scene, request.preferences, locationName(session, scene.locationId), session),
         ...prompt,
-        ...(scene.log ? [] : showSceneLog(scene))] : session && locationId && session.discoveredLocations[locationId]
+        ...(scene.log ? [] : showSceneLog(scene))] : session && locationId && (session.discoveredLocations[locationId] || session.escort)
           ? [locationHeading(session, locationId), ...prompt] : prompt;
     }
 
@@ -1048,11 +1065,14 @@ const moduleDefinition = {
         reaction === undefined;
       const session = migrateSavedMelee(migrateEquippedWeapon(migrated ? { ...existing, character: { ...existing.character,
         fields: characterFields(existing.character.fields) } } : existing));
+      const canceledRoll = isProtectedChild(session.scenes?.[session.currentLocationId]) &&
+        request.state.pendingRoll?.actionId.startsWith('melee:') ? request.state.pendingRoll.actionId : undefined;
       return [
+        ...(canceledRoll ? [{ type: 'cancelRoll' as const, actionId: canceledRoll }] : []),
         ...(session !== existing ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
         ...(!session.isCharacterCreated ? [characterForm(session, false, catalog)]
           : request.state.currentRoomId === null ? startingPicker(session.selectedStartId)
-          : !request.state.pendingRoll && session.discoveredLocations[session.currentLocationId]
+          : (!request.state.pendingRoll || canceledRoll) && session.discoveredLocations[session.currentLocationId]
             ? locationRequests(session) : []),
       ];
     }
@@ -1322,6 +1342,7 @@ const moduleDefinition = {
       if (!Object.hasOwn(exits, key)) exits[key] = null;
     }
     return [{ type: 'replaceModuleState', moduleState: { ...neighborhoodState, exits } },
+      ...(neighborhoodState.escort ? [locationHeading(neighborhoodState, locationId)] : []),
       ...(neighborhoodState.arrivalLog?.length ? showSceneLog(undefined, [], neighborhoodState.arrivalLog)
         : [logText('', 'replace')]), {
       type: 'requestRoll',
@@ -1383,7 +1404,16 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
         if (latest) poolLog.push(logText(latest));
       }
     }
-    return [...output, ...poolLog];
+    const changed = responses.some(({ type }) => type === 'replaceModuleState');
+    const rescued = changed && previous && !previous.gameOver && !shortage ? finishEscort(previous) : undefined;
+    if (!rescued) return [...output, ...poolLog];
+    const scene = rescued.session.scenes?.[rescued.session.currentLocationId];
+    return [...output, ...poolLog,
+      { type: 'replaceModuleState', moduleState: recordLogOrder(previous, rescued.session) },
+      ...(scene ? [sceneText(scene, defaultUnits, locationName(rescued.session, scene.locationId), rescued.session)] : []),
+      logText(rescued.message), { type: 'showToast', toast: { kind: 'success',
+        presentation: 'scene-result', message: rescued.message } },
+    ];
   } };
 }
 

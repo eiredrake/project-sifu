@@ -41,6 +41,9 @@ export function applyModuleRequests(
       case 'offerAction':
         events.push({ ...request, type: 'actionOffered' });
         break;
+      case 'cancelRoll':
+        if (state.pendingRoll?.actionId === request.actionId) state = { ...state, pendingRoll: null };
+        break;
       case 'requestRoll': {
         const { actionId, label, diceExpression, mode, owner } = request;
         if (mode === 'optional') {

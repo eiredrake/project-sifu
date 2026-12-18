@@ -83,6 +83,8 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly fleeAttempt?: { readonly target: LocationId; readonly tn?: number; readonly dice: readonly number[] };
   readonly spawnSequence?: number;
   readonly hiddenFromEncounter?: boolean;
+  readonly interaction?: 'reassured' | 'escorting' | 'rescued' | 'left' | 'custody';
+  readonly surrendered?: boolean;
   readonly openingStealth?: { readonly tn: number; readonly dice: readonly number[] };
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
@@ -117,6 +119,8 @@ export type NeighborhoodWatchState = {
   readonly currentLocationId: LocationId;
   readonly blocksTraveled?: number;
   readonly previousLocationId?: LocationId;
+  readonly escort?: { readonly origin: LocationId; readonly destination: LocationId;
+    readonly itemId: string; readonly name: string };
   readonly seenWorseDay?: number;
   /** Arrival messages awaiting the destination's first discovery. */
   readonly logOrder?: readonly string[];

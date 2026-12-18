@@ -1,3 +1,4 @@
+import type { ActionableItem } from './actionableItems';
 import type { ModuleFormControls } from './moduleForm';
 import type { GameState, RollOwner } from './gameState';
 import type { GameViews } from './gameViews';
@@ -37,6 +38,7 @@ export type GameModule = {
   readonly scenePrompt?: (state: GameState) => {
     readonly title: string;
     readonly detail?: string;
+    readonly actionableItem?: ActionableItem;
     readonly backgroundRoll?: boolean;
     readonly unavailableActions?: readonly string[];
     readonly facts?: readonly string[];
