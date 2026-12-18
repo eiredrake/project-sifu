@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -14,6 +14,32 @@ const starterSources = [
     entry: 'src/modules/neighborhoodWatch/module.ts',
   },
 ];
+
+const buildId = process.env.SIFU_BUILD_ID || randomUUID();
+const release = Promise.all([
+  readFile(new URL('./package.json', import.meta.url), 'utf8'),
+  ...starterSources.map(({ manifest }) => readFile(manifest, 'utf8')),
+]).then(([app, ...manifests]) => ({
+  version: JSON.parse(app).version,
+  buildId,
+  modules: manifests.map((source) => {
+    const { id, version } = JSON.parse(source);
+    return { id, version };
+  }),
+}));
+
+/** Publishes the same release identity to the shell and the network endpoint. */
+function releaseMetadata(): Plugin {
+  return {
+    name: 'sifu-release-metadata',
+    async config() {
+      return { define: { __SIFU_RELEASE__: JSON.stringify(await release) } };
+    },
+    async generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(await release) });
+    },
+  };
+}
 
 /** Bundles starter ES modules into installable packages shipped with the offline shell. */
 function bundleStarterPackages(): Plugin {
@@ -31,7 +57,9 @@ function bundleStarterPackages(): Plugin {
       const packages = await Promise.all(starterSources.map(async ({ manifest, entry }) => {
         // Vite resolves virtual-module watch files during dev import analysis.
         this.addWatchFile(normalizePath(resolve(manifest)));
+        const moduleManifest = JSON.parse(await readFile(manifest, 'utf8'));
         const result = await build({
+          banner: { js: '// ' + moduleManifest.id + '@' + moduleManifest.version },
           entryPoints: [entry],
           bundle: true,
           format: 'esm',
@@ -44,7 +72,7 @@ function bundleStarterPackages(): Plugin {
           this.addWatchFile(normalizePath(resolve(input)));
         }
         return {
-          manifest: JSON.parse(await readFile(manifest, 'utf8')),
+          manifest: moduleManifest,
           source: result.outputFiles[0].text,
         };
       }));
@@ -69,7 +97,7 @@ function offlineShell(): Plugin {
         }
 
         const assets = [
-          ...Object.keys(bundle).filter((name) => !name.endsWith('.map')),
+          ...Object.keys(bundle).filter((name) => !name.endsWith('.map') && name !== 'version.json'),
           'manifest.webmanifest',
           'font-awesome-free-license.txt',
           'sifu-192.png',
@@ -77,12 +105,14 @@ function offlineShell(): Plugin {
         ].sort();
         const worker = await readFile(new URL('./src/ui/service-worker.js', import.meta.url), 'utf8');
         const revision = createHash('sha256').update(worker);
+        const integrity: Record<string, string> = {};
         for (const name of assets) {
-          revision.update(JSON.stringify(name));
-          revision.update(await readFile(join(dir, name)));
+          const digest = createHash('sha256').update(await readFile(join(dir, name))).digest('base64');
+          integrity[name] = 'sha256-' + digest;
+          revision.update(JSON.stringify([name, digest]));
         }
 
-        const config = { assets, revision: revision.digest('hex') };
+        const config = { assets, integrity, buildId, revision: revision.digest('hex') };
         await writeFile(join(dir, 'sw.js'), `const shell = ${JSON.stringify(config)};\n${worker}`);
       },
     },
@@ -123,6 +153,6 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), bundleStarterPackages(), offlineShell(), appChunkBudget()],
+  plugins: [react(), releaseMetadata(), bundleStarterPackages(), offlineShell(), appChunkBudget()],
   server: { port: 5177, strictPort: true },
 });

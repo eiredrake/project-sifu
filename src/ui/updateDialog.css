@@ -1,0 +1,20 @@
+.update-dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.update-versions dt {
+  font-weight: 600;
+}
+
+.update-versions dd {
+  margin: 0 0 .65rem;
+  overflow-wrap: anywhere;
+}
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}

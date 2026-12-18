@@ -16,7 +16,7 @@ async function registerOfflineShell(): Promise<void> {
   }
 
   try {
-    await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+    await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' });
   } catch (error) {
     console.error('Project Sifu could not enable offline access.', error);
   }

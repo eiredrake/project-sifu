@@ -1,3 +1,4 @@
+import { UpdateDialog } from './UpdateDialog';
 import { GameLog } from './GameLog';
 import { DiceSettings } from './DiceSettings';
 import type { DiceSettingsApi } from './dicePreferences';
@@ -46,6 +47,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
   const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
     !library.modules.some((module) => startup === 'module:' + module.id);
+  const [showUpdates, setShowUpdates] = useState(false);
   const [showGameLog, setShowGameLog] = useState(false);
   const active = library.saved.games.find(({ id }) => id === library.opened?.gameId);
   const [view, setView] = useState<View | null>(null);
@@ -111,6 +113,8 @@ export function AppMenu(props: AppMenuProps): ReactElement {
       <div className="menu-panel" id="sifu-menu" hidden={view === null}>
         {view === 'menu' && (
           <nav aria-label="Project Sifu menu">
+            <button type="button" className="menu-entry" aria-haspopup="dialog"
+              onClick={() => runAction(() => setShowUpdates(true))}>Check for Updates</button>
             {entries.map((entry) => (
               <button
                 type="button"
@@ -272,6 +276,8 @@ export function AppMenu(props: AppMenuProps): ReactElement {
       {showGameLog && active && <GameLog key={active.id}
         entries={library.opened?.gameModule.gameLog?.(active.snapshot.state) ?? []}
         onClose={() => setShowGameLog(false)} />}
+      {showUpdates && <UpdateDialog gameplayBusy={isRolling || library.isBusy} moduleNames={library.modules}
+        onClose={() => setShowUpdates(false)} />}
     </header>
   );
 }

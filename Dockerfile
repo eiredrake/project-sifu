@@ -7,6 +7,7 @@ RUN npm ci --include=dev
 COPY index.html tsconfig.json vite.config.ts ./
 COPY public/ ./public/
 COPY src/ ./src/
+ARG SIFU_BUILD_ID
 RUN npm run build
 
 FROM nginx:alpine

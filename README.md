@@ -36,17 +36,16 @@ container as needed. The image runs the type-checked production bundle so the
 service worker is enabled. Nginx serves it on port 80 inside the existing
 `proxy-tier` Docker network. The app has no published host port.
 
-For Android HTTPS, the existing Workshop pattern uses a proxied Cloudflare DNS
-record and an Nginx Proxy Manager host. The Sifu DEV hostname is pending. Point
-the approved hostname at the same Cloudflare origin as Workshop TEST and add a
-separate proxy host forwarding to `http://project-sifu-dev:80`. Select the
-existing wildcard Cloudflare Origin certificate and enable Force SSL, as on
-Workshop TEST. Once the route is live, open the approved HTTPS hostname in Chrome
-on Android.
+Open https://sifu-dev.foundationsrpg.org in Android Chrome or launch the
+installed PWA. The DEV task prints a unique build ID, then verifies it inside
+the container and through the public origin. It also checks revalidation for
+the public entry point and worker. The proxy still targets
+`http://project-sifu-dev:80` on the existing Docker network.
 
-Nginx requires revalidation for the landing HTML, manifest, and service worker.
-If an updated service worker is waiting, close all tabs and installed app windows
-for the DEV site, then reopen it.
+Use **Menu → Check for Updates** to see the running release and compare it to
+the public version file. **Update Now** downloads and activates the new offline
+shell before reloading. **Later** lets you continue playing. Bundled modules
+update with the shell. Games, settings, and imported packages stay on-device.
 
 ## Source layout
 

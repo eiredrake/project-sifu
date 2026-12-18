@@ -1,4 +1,4 @@
-/* global self, caches, fetch, URL, shell */
+/* global self, caches, fetch, URL, Request, shell */
 
 const scope = self.registration.scope;
 const cachePrefix = `sifu-shell:${scope}:`;
@@ -9,7 +9,14 @@ const indexUrl = new URL('index.html', scope).href;
 /** Precaches every shell asset before the worker can activate. */
 async function installShell() {
   const cache = await caches.open(cacheName);
-  await cache.addAll([...urls]);
+  try {
+    await cache.addAll(shell.assets.map((asset) => new Request(new URL(asset, scope), {
+      cache: 'reload', integrity: shell.integrity[asset],
+    })));
+  } catch (error) {
+    await caches.delete(cacheName);
+    throw error;
+  }
 }
 
 /** Removes superseded shell caches and takes control of open pages. */
@@ -59,6 +66,15 @@ function handleFetch(event) {
     event.respondWith(readShellAsset(request.url));
   }
 }
+
+// Only an explicitly selected, fully installed build may replace the active shell.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SIFU_BUILD_ID') {
+    event.ports[0]?.postMessage(shell.buildId);
+  } else if (event.data?.type === 'SIFU_ACTIVATE' && event.data.buildId === shell.buildId) {
+    event.waitUntil(self.skipWaiting());
+  }
+});
 
 self.addEventListener('install', handleInstall);
 self.addEventListener('activate', handleActivate);

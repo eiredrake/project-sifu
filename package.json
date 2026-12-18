@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "deploy:dev": "docker compose -f docker-compose.dev.yml up -d --build",
+    "deploy:dev": "powershell -NoProfile -File scripts/deploy-dev.ps1",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
@@ -36,6 +36,7 @@
     "vitest": "4.1.12"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "@3d-dice/dice-box@1.1.4": false
   }
 }
