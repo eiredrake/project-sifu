@@ -65,7 +65,7 @@ test.each(['player', 'enemy'] as const)('only round one skips the surprised %s',
   for (const playerWins of [true, false]) {
     const first = playerWins ? 'player' : 'enemy';
     const second = playerWins ? 'enemy' : 'player';
-    const initial = startFight(barry, scarecrow, surprised);
+    const initial = startFight({ ...barry, dexterity: 1, modifier: -2 }, scarecrow, surprised);
     const opening = rollFight(rollFight(initial, playerWins ? 8 : 1).fight, playerWins ? 1 : 8);
     expect(opening.fight.order).toEqual([first, second]);
     expect(opening.fight.acting).not.toBe(surprised);
@@ -344,7 +344,10 @@ test('a player attack updates the same stage prompt to hit or miss', () => {
   const discovered = submitRoll(entered.state, [53], module);
   const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
   const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
-  expect(module.scenePrompt?.(turn.state)?.title).toBe('It’s your turn!');
+  expect(module.scenePrompt?.(turn.state)).toMatchObject({
+    title: 'It’s your turn!', facts: ['Health: 10', 'Weapon: Baseball Bat'],
+    actionRows: [['melee:attack', 'melee:equip', 'melee:inventory'], ['melee:flee', 'Stealth']],
+  });
   expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', startsRoll: true }));
   const attack = selectAction(turn.state, 'melee:attack', module);
   expect(module.scenePrompt?.(attack.state)?.title).toBe('You swing with your Baseball Bat…');

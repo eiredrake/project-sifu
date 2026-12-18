@@ -1,4 +1,4 @@
-import { percentileValues } from './percentileTables';
+import { rollPercentile, percentileValues } from './percentileTables';
 import { grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
@@ -20,7 +20,7 @@ import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
 import { locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
-import { locationRanges } from './locationTypes';
+import { locationRanges, type LocationType } from './locationTypes';
 import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
 import { resolveCheck, type Check } from './savingThrows';
@@ -237,10 +237,18 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
     } as const))] };
 }
 
+const supplyChances = { House: { water: 50, food: 30 }, Store: { water: 65, food: 50 } } as const;
+
+/** Returns the ration discovery odds for a searchable location. */
+function rationChances(type: LocationType) {
+  return type === 'House' || type === 'Store' ? supplyChances[type] : undefined;
+}
+
 function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly ModuleRequest[] {
   return [
     sceneText(scene, defaultUnits, locationName(session, scene.locationId), session.time),
-    ...(scene.searched || (!scene.hiddenLoot && !scene.hiddenThreat) ? [] :
+    ...((scene.searched || (!scene.hiddenLoot && !scene.hiddenThreat)) &&
+      (!rationChances(scene.locationType) || scene.supplySearch) ? [] :
       [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
       label: 'Dodge', diceExpression: '1d10', mode: 'required' as const }]),
@@ -1061,7 +1069,7 @@ const moduleDefinition = {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const locationId = locationIds.find((id) => id === request.state.currentRoomId);
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
-      if (!session || !scene || scene.searched) return [];
+      if (!session || !scene || (scene.searched && (!rationChances(scene.locationType) || scene.supplySearch))) return [];
       return [{ type: 'requestRoll', actionId: 'search-scene', label: 'Search',
         diceExpression: '1d10', mode: 'required' }];
     }
@@ -1206,6 +1214,22 @@ const moduleDefinition = {
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       const face = request.faces[0];
       if (!session || !locationId || !scene || face === undefined) return [];
+      const chances = rationChances(scene.locationType);
+      if (request.actionId === 'search-scene' && chances && !scene.supplySearch) {
+        const water = rollPercentile(Math.random) <= chances.water;
+        const food = rollPercentile(Math.random) <= chances.food;
+        const supplySearch = { water: water ? 2 + Math.floor(Math.random() * 3) : 0,
+          food: food ? 2 + Math.floor(Math.random() * 3) : 0 };
+        const drops = (['water', 'food'] as const).flatMap((gearId) => supplySearch[gearId] > 0
+          ? [{ id: locationId + ':search:' + gearId, gearId, quantity: supplySearch[gearId] }] : []);
+        const message = drops.length ? 'You find ' + drops.map(({ quantity, gearId }) =>
+          quantity + ' ' + gearTable[gearId].name).join(' and ') + '.' : 'You find no Food or Water.';
+        const nextScene = { ...scene, searched: true, supplySearch,
+          visibleGear: [...visibleGear(scene), ...drops], log: [...sceneHistory(scene), message] };
+        const updated = { ...session, scenes: { ...session.scenes, [locationId]: nextScene } };
+        return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
+          ...(scene.log ? [logText(message)] : showSceneLog(nextScene))];
+      }
       if (request.actionId === 'search-scene' && !scene.searched) {
         const message = face >= 4
           ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean).join(' ')

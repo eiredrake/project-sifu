@@ -68,7 +68,7 @@ test('renames one of two copies, equips it, and preserves the name for combat af
   const spawned = selectAction(equipped.state, 'melee:spawn:AA:0:opponent', module);
   const ready = reload(submitRoll(submitRoll(spawned.state, [8], module).state, [1], module));
   expect(ready.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack',
-    label: expect.stringContaining('Macaronico') }));
+    label: 'Attack!' }));
   const hit = submitRoll(selectAction(ready.state, 'melee:attack', module).state, [9], module);
   expect(data(hit).scenes?.AA?.melee?.fighters.player.weapon).toMatchObject({
     catalogId: 'cheap-katana', name: 'Macaronico', type: 'slashing', damage: 2,

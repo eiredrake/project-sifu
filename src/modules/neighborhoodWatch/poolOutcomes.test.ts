@@ -65,7 +65,7 @@ test('an evil adversary kills and respawn restores the kit and purchased pools o
       banes: ['Uncouth'], insanityBanes: [] } } });
   expect(stateOf(revived).equippedWeaponId).toBeUndefined();
   expect(stateOf(revived).inventory.filter(({ itemId }) => itemId === 'food'))
-    .toEqual([{ itemId: 'food', quantity: 1 }]);
+    .toEqual([{ itemId: 'food', quantity: 3 }]);
   expect(stateOf(revived).inventory.some(({ itemId }) => itemId === 'ax')).toBe(false);
   expect(reload(revived).state).toEqual(revived.state);
 });

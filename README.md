@@ -380,3 +380,9 @@ with the section tabs while scrolling. Tap a Boon or Bane to read its details
 and see the signed point change before selecting or removing it. Choose the
 Starter Kit under Inventory. Create Character is always an explicit action,
 with a confirmation when points remain.
+
+Neighborhood Watch player turns display current Health and the equipped
+weapon above the combat controls. Adversaries use a defense base of 2
+and players use 5. New characters start with three Food and three Water.
+The first completed House or Store Search rolls Food and Water independently
+and leaves any discovered supplies in the scene for pickup.

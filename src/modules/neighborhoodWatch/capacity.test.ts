@@ -118,12 +118,12 @@ test('Police Officer clothing and armor are worn, and equipping one pistol leave
     const spawned = selectAction(scene.state, 'melee:spawn:AA:0:opponent', module);
     const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
     expect(turn.events).toContainEqual(expect.objectContaining({
-      type: 'actionOffered', label: 'Attack with Small Pistol',
+      type: 'actionOffered', label: 'Attack!',
     }));
     expect(turn.state.pendingRoll).toBeNull();
     const unarmed = selectAction(turn.state, 'melee:equip:unarmed', module);
     expect(unarmed.events).toContainEqual(expect.objectContaining({
-      type: 'actionOffered', label: 'Roll to Attack',
+      type: 'actionOffered', label: 'Attack!',
     }));
   } finally {
     random.mockRestore();

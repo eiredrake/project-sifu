@@ -39,6 +39,8 @@ export type GameModule = {
     readonly detail?: string;
     readonly backgroundRoll?: boolean;
     readonly unavailableActions?: readonly string[];
+    readonly facts?: readonly string[];
+    readonly actionRows?: readonly (readonly string[])[];
   } | undefined;
   readonly roomIds: readonly string[];
   /** Handles an engine request and returns the instructions to carry out in order. */

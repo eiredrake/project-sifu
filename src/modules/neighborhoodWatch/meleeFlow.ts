@@ -85,7 +85,7 @@ export function meleeControls(session: NeighborhoodWatchState, scene?: Neighborh
     const weapon = fight.fighters.player.weapon;
     const issue = firingIssue(session, weapon);
     return [{ type: 'offerAction', actionId: 'melee:attack', startsRoll: !issue,
-      label: !issue ? weapon.catalogId ? 'Attack with ' + weapon.name : 'Roll to Attack'
+      label: !issue ? 'Attack!'
         : weapon.ammunitionId ? (session.equippedWeaponStack?.customName ?? 'Pistol') + ' — Out of Ammo'
           : 'Firing Unavailable' }];
   }
@@ -119,7 +119,12 @@ export function openingAnnouncement(scene?: NeighborhoodWatchScene): string | un
 export function meleeScenePrompt(scene?: NeighborhoodWatchScene) {
   const fight = scene?.melee;
   if (!fight || fight.phase === 'finished') return undefined;
-  if (fight.phase === 'turn') return { title: 'It’s your turn!', unavailableActions: ['Stealth'] };
+  if (fight.phase === 'turn') {
+    const player = fight.fighters.player;
+    return { title: 'It’s your turn!', unavailableActions: ['Stealth'],
+      facts: ['Health: ' + player.health, 'Weapon: ' + (player.weapon.catalogId ? player.weapon.name : 'Fists')],
+      actionRows: [['melee:attack', 'melee:equip', 'melee:inventory'], ['melee:flee', 'Stealth']] };
+  }
   if (fight.phase === 'initiative') return { title: fight.surprised === 'player'
     ? 'You are ambushed by ' + fight.fighters.enemy.name + '!' : 'Roll for Initiative' };
   if (fight.acting === 'player') {

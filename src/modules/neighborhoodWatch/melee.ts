@@ -225,8 +225,8 @@ export function defenses(defender: Fighter, attack: Weapon, cover?: CoverObject)
 }
 
 /** Calculates the fixed hit threshold for the chosen defense. */
-export function hitTarget(defender: Fighter, defense?: Defense): number {
-  return defenseBaseline + defender.dexterity + (defense === 'Dodge' ? skill(defender, 'dodge')
+export function hitTarget(defender: Fighter, defense?: Defense, side: Side = 'player'): number {
+  return (side === 'enemy' ? 2 : defenseBaseline) + defender.dexterity + (defense === 'Dodge' ? skill(defender, 'dodge')
     : defense === 'Parry' ? defenseSkill(defender) + (defender.masterMartialArtist ? 2 : 0) : 0);
 }
 
@@ -315,7 +315,7 @@ export function npcDefense(fight: Fight, cover?: CoverObject): Defense | undefin
   const enemy = fight.fighters.enemy;
   if (fight.fighters.player.weapon.ranged && cover) return 'Cover';
   return defenses(enemy, fight.fighters.player.weapon)
-    .sort((first, second) => hitTarget(enemy, second) - hitTarget(enemy, first))[0];
+    .sort((first, second) => hitTarget(enemy, second, 'enemy') - hitTarget(enemy, first, 'enemy'))[0];
 }
 
 export type CombatResult = { readonly title: string; readonly detail?: string };
@@ -397,7 +397,7 @@ function resolveDamage(fight: Fight, total: number, lines: string[],
 function resolveHit(fight: Fight, total: number, math: string, objects?: readonly CoverObject[]): Step {
   const attacker = fight.fighters[fight.acting];
   const defender = fight.fighters[opponent(fight.acting)];
-  const tn = hitTarget(defender, fight.defense);
+  const tn = hitTarget(defender, fight.defense, opponent(fight.acting));
   const hit = total >= tn;
   const lines = [attacker.name + (attacker.weapon.ranged ? ' fires ' : ' attacks with ') +
     attacker.weapon.name + ': ' + math +

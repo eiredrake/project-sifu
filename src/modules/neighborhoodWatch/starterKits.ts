@@ -31,14 +31,19 @@ export function isStarterKitSelection(id: unknown, cost: unknown): boolean {
   return (cost === undefined ? 0 : cost) === kits[id as StarterKitId].cost;
 }
 
-/** Adds kit items to the draft loadout, granting starter rations only when missing. */
+/** Adds kit items to the draft loadout, topping each starter ration up to three. */
 function loadout(session: NeighborhoodWatchState, id: StarterKitId): NeighborhoodWatchState {
   const { items, worn, pistolRounds }: StarterKit = kits[id];
-  const rations = (['food', 'water'] as const).filter((itemId) =>
-    !session.inventory.some((stack) => stack.itemId === itemId && stack.quantity > 0));
   const capacityGear = { ...session.capacityGear };
   const inventory = [...session.inventory];
-  for (const itemId of [...items, ...(worn === undefined ? [] : [worn]), 'top', 'pants', 'footwear', ...rations]) {
+  for (const itemId of ['food', 'water'] as const) {
+    const quantity = inventory.reduce((total, stack) => total + (stack.itemId === itemId ? stack.quantity : 0), 0);
+    if (quantity >= 3) continue;
+    const index = inventory.findIndex((stack) => stack.itemId === itemId);
+    if (index < 0) inventory.push({ itemId, quantity: 3 });
+    else inventory[index] = { ...inventory[index], quantity: inventory[index].quantity + 3 - quantity };
+  }
+  for (const itemId of [...items, ...(worn === undefined ? [] : [worn]), 'top', 'pants', 'footwear']) {
     const stack = { itemId, quantity: 1 };
     const slot = equipmentSlot(itemId);
     if (slot && slot !== 'bag' && !capacityGear[slot]) capacityGear[slot] = stack;

@@ -70,7 +70,7 @@ test('a carried weapon can be equipped for free in combat and persists into the 
   expect(equipped.events.filter((event) => event.type === 'actionOffered' &&
     event.actionId === 'melee:attack')).toHaveLength(1);
   expect(equipped.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', label: 'Attack with Baseball Bat',
+    type: 'actionOffered', label: 'Attack!',
   }));
   const attack = selectAction(equipped.state, 'melee:attack', module);
   expect(stateOf(attack).scenes?.AA?.melee?.fighters.player.weapon.damage).toBe(2);

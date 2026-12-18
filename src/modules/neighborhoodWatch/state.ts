@@ -94,6 +94,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly hiddenLoot?: string;
   readonly hiddenThreat?: string;
   readonly searched: boolean;
+  readonly supplySearch?: { readonly water: number; readonly food: number };
   readonly revealed: boolean;
   readonly dodgeResolved: boolean;
   readonly dodgeDice?: readonly number[];

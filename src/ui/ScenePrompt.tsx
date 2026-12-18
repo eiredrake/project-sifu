@@ -3,9 +3,10 @@ import type { ActiveToast } from '../engine/controls/toast/ToastViewport';
 import './scenePrompt.css';
 
 /** Keeps the current scene prompt in one viewport panel and times message-only results. */
-export function ScenePrompt({ title, detail, result, durationSeconds, onDismiss, style, children }: {
+export function ScenePrompt({ title, detail, facts, result, durationSeconds, onDismiss, style, children }: {
   title?: string;
   detail?: string;
+  facts?: readonly string[];
   result?: ActiveToast;
   durationSeconds: number;
   onDismiss: (id: number) => void;
@@ -26,6 +27,9 @@ export function ScenePrompt({ title, detail, result, durationSeconds, onDismiss,
         <h2>{result?.message ?? title}</h2>
         {(result ? result.detail : detail) && <p>{result ? result.detail : detail}</p>}
       </div>
+      {!result && facts?.length ? <div className="scene-prompt-facts">
+        {facts.map((fact) => <div key={fact}>{fact}</div>)}
+      </div> : null}
       {!result && children}
     </section>
   </div>;

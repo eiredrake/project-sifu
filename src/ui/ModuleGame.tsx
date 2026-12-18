@@ -398,6 +398,22 @@ export function ModuleGame({
       setPlayError(error instanceof Error ? error.message : 'Could not open the editor.');
     }
   }
+  /** Renders an offered action with the shared dispatch and menu handling. */
+  function renderAction({ actionId, label, icon, description, choices, items, startsRoll }: ActionOffer) {
+    return choices ? (
+      <ActionMenu key={actionId} label={label} description={description} items={items}
+        disabled={areControlsDisabled}
+        choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
+        onSelect={handleAction} />
+    ) : (
+      <button key={actionId} type="button" aria-label={description} title={description}
+        style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
+        disabled={areControlsDisabled} onClick={() => handleAction(actionId)}>
+        {icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}
+      </button>
+    );
+  }
+
   const actionControls = <>
       {!form && ((!pending && actions.length > 0) || (rollLabel && !isManual)) && (
         <div className={map ? 'roll-controls map-action-controls' : 'roll-controls'}>
@@ -430,24 +446,15 @@ export function ModuleGame({
               onChange={(event) => setManualAttacks(event.currentTarget.checked)} />
             Enter attacks manually
           </label>}
-          {!pending && actions.map(({ actionId, label, icon, description, choices, items, startsRoll }) => choices ? (
-            <ActionMenu key={actionId} label={label} description={description} items={items} disabled={areControlsDisabled}
-              choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
-              onSelect={handleAction} />
-          ) : (
-            <button
-              key={actionId}
-              type="button"
-              aria-label={description}
-              title={description}
-              style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
-              disabled={areControlsDisabled}
-              onClick={() => handleAction(actionId)}
-            >{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</button>
-          ))}
-          {!pending && scenePrompt?.unavailableActions?.map((label) => (
-            <button type="button" disabled key={label}>{label}</button>
-          ))}
+          {!pending && (scenePrompt?.actionRows
+            ? scenePrompt.actionRows.map((row) => <div className="scene-action-row" key={row[0]}>
+              {row.map((id) => {
+                const action = actions.find(({ actionId }) => actionId === id);
+                return action ? renderAction(action) : scenePrompt.unavailableActions?.includes(id)
+                  ? <button type="button" disabled key={id}>{id}</button> : null;
+              })}
+            </div>)
+            : actions.map(renderAction))}
         </div>
       )}
       {playError && <p role="alert">{playError}</p>}
@@ -534,7 +541,7 @@ export function ModuleGame({
           onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
       {scenePrompt || sceneResult ? <ScenePrompt
-        title={scenePrompt?.title} detail={scenePrompt?.detail} result={sceneResult}
+        title={scenePrompt?.title} detail={scenePrompt?.detail} facts={scenePrompt?.facts} result={sceneResult}
         durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}>
         {actionControls}
       </ScenePrompt> : <>

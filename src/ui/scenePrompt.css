@@ -62,3 +62,21 @@
   background: transparent;
   pointer-events: auto;
 }
+
+.scene-prompt-facts {
+  margin: 0.75rem auto 0;
+  width: min(100%, 22rem);
+  text-align: start;
+}
+
+.scene-action-row {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.scene-prompt:has(.scene-action-row) .roll-controls > label {
+  order: 1;
+}
