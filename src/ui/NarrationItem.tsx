@@ -1,5 +1,5 @@
 import { ItemSummary } from './ItemSummary';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
 
 /** Renders an inline item and a disclosure containing its available actions. */
@@ -14,13 +14,14 @@ export function NarrationItem({ item, disabled, onSelect }: {
 }
 
 /** Opens a menu of module-supplied choices and dispatches only a selected choice. */
-export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect }: {
+export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect, triggerContent }: {
   label: string;
   choices: readonly { action: Action; label: string }[];
   disabled: boolean;
   inline?: boolean;
   description?: string;
   items?: readonly string[];
+  triggerContent?: ReactNode;
   onSelect: (action: Action) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -87,7 +88,8 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
 
   return <span className="narration-item" ref={container}>
     <button type="button" className={inline ? 'narration-action' : undefined} ref={trigger} disabled={disabled}
-      aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>{label}</button>
+      aria-label={label} title={description ?? label} aria-expanded={open} aria-controls={menuId}
+      onClick={() => setOpen(!open)}>{triggerContent ?? label}</button>
     {open && <span className="narration-item-options" id={menuId}
       role="group" aria-label={label + ' actions'} ref={popup} tabIndex={-1}>
       {items ? <ItemSummary summary={description} items={items} />

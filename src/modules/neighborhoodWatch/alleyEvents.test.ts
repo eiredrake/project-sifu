@@ -91,7 +91,7 @@ test('pushing through the dumpster fire wounds on failure and crosses on success
 test('the motion light exposes a usable service door', () => {
   const lit = discover(9);
   expect(lit.events).toContainEqual(expect.objectContaining({
-    type: 'actionOffered', actionId: 'travel:BA', label: 'Service door (East)',
+    type: 'actionOffered', actionId: 'travel:BA', label: 'East', description: 'Service door',
   }));
   expect(selectAction(lit.state, 'travel:BA', module).state.currentRoomId).toBe('BA');
 });

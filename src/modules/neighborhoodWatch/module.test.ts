@@ -304,9 +304,9 @@ test('keeps starting selections provisional and enters the confirmed room exactl
   expect(selectAction(played.state, 'begin', module).events).toEqual([]);
   const resumed = restoreSession(played, module);
   expect(resumed.state).toEqual(played.state);
-  expect(resumed.events).toContainEqual({
-    type: 'actionOffered', actionId: 'travel:BI', label: 'North',
-  });
+  expect(resumed.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'travel:BI', label: 'North', dashboardIcon: '↑',
+  }));
 });
 
 test('a Hospital uses separate Contents odds and survives a reload and revisit', () => {

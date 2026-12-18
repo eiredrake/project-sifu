@@ -13,11 +13,11 @@ export type ThemePreferences = {
   readonly light: keyof typeof palettes.light;
   readonly dark: keyof typeof palettes.dark;
 };
-export type AppPreferences = ThemePreferences & ModulePreferences;
+export type AppPreferences = ThemePreferences & ModulePreferences & { readonly dashboardButtons: 'text' | 'icons' };
 
 const storageKey = 'sifu.theme';
 const systemQuery = '(prefers-color-scheme: dark)';
-const defaults: AppPreferences = { mode: 'dark', light: 'parchment', dark: 'forest', measurements: 'us', temperature: 'fahrenheit' };
+const defaults: AppPreferences = { mode: 'dark', light: 'parchment', dark: 'forest', measurements: 'us', temperature: 'fahrenheit', dashboardButtons: 'text' };
 
 /** Reads saved choices and falls back to defaults for unavailable or invalid storage. */
 function readPreferences(): AppPreferences {
@@ -28,6 +28,7 @@ function readPreferences(): AppPreferences {
       mode: saved?.mode === 'system' || saved?.mode === 'light' ? saved.mode : defaults.mode,
       light: saved?.light === 'mist' ? saved.light : defaults.light,
       dark: saved?.dark === 'dusk' ? saved.dark : defaults.dark,
+      dashboardButtons: saved?.dashboardButtons === 'icons' ? 'icons' : 'text',
       measurements: saved?.measurements === 'metric' ? 'metric' : defaults.measurements,
       temperature: saved?.temperature === 'celsius' ? 'celsius' : defaults.temperature,
     };

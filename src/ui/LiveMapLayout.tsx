@@ -4,8 +4,8 @@ import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { EditButton } from './EditButton';
 
 /** Presents gameplay and its optional live map, keeping the setup map separate. */
-export function LiveMapLayout({ view, children, disabled, onEdit }: {
-  view?: GameView; children: ReactNode; disabled: boolean; onEdit: (id: string) => void;
+export function LiveMapLayout({ view, showMapControls, children, disabled, onEdit }: {
+  view?: GameView; showMapControls: boolean; children: (showMap: () => void) => ReactNode; disabled: boolean; onEdit: (id: string) => void;
 }) {
   const [panel, setPanel] = useState<'game' | 'map'>('game');
   const [pinned, setPinned] = useState(false);
@@ -25,7 +25,7 @@ export function LiveMapLayout({ view, children, disabled, onEdit }: {
   return <div className="live-map-layout" data-panel={map ? panel : 'game'}
     data-pinned={Boolean(map && pinned)} onTouchStart={(event) => {
       swipe.current = null;
-      if (!map || event.touches.length !== 1 ||
+      if (!map || (!showMapControls && panel === 'game' && !pinned) || event.touches.length !== 1 ||
           window.matchMedia('(min-width: 48rem)').matches) return;
       const viewport = event.target instanceof Element
         ? event.target.closest('.shared-map-viewport') : null;
@@ -42,15 +42,15 @@ export function LiveMapLayout({ view, children, disabled, onEdit }: {
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       setPanel(dx > 0 ? 'map' : 'game');
     }}>
-    {map && <nav className="live-map-controls" aria-label="Gameplay panels">
+    {map && (showMapControls || panel === 'map' || pinned) && <nav className="live-map-controls" aria-label="Gameplay panels">
       <button type="button" onClick={() => {
         setPinned(false);
         setPanel('game');
       }}>Game</button>
       <button type="button" aria-pressed={pinned || panel === 'map'} onClick={showMap}>Map</button>
     </nav>}
-    <div className="live-map-game">{children}</div>
-    {map && <aside className="live-map-panel" aria-label="Gameplay map">
+    <div className="live-map-game">{children(showMap)}</div>
+    {map && (showMapControls || panel === 'map' || pinned) && <aside className="live-map-panel" aria-label="Gameplay map">
       <DiscoveredMap view={view} disabled={disabled} onEdit={onEdit} />
     </aside>}
   </div>;

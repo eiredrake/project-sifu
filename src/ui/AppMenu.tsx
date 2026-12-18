@@ -209,6 +209,16 @@ export function AppMenu(props: AppMenuProps): ReactElement {
               <fieldset className="theme-settings">
                 <legend>Modules</legend>
                 <label>
+                  Dashboard buttons
+                  <select value={preferences.dashboardButtons} onChange={(event) => {
+                    const dashboardButtons = event.currentTarget.value === 'icons' ? 'icons' : 'text';
+                    onThemeChange({ ...preferences, dashboardButtons });
+                  }}>
+                    <option value="text">Text</option>
+                    <option value="icons">Icons</option>
+                  </select>
+                </label>
+                <label>
                   Measurements
                   <select value={preferences.measurements} onChange={(event) => {
                     const measurements = event.target.value;

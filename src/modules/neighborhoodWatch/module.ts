@@ -247,9 +247,8 @@ function rationChances(type: LocationType) {
 function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly ModuleRequest[] {
   return [
     sceneText(scene, defaultUnits, locationName(session, scene.locationId), session.time),
-    ...((scene.searched || (!scene.hiddenLoot && !scene.hiddenThreat)) &&
-      (!rationChances(scene.locationType) || scene.supplySearch) ? [] :
-      [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search' }]),
+    ...(scene.searched ? [] :
+      [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search', dashboardIcon: '⌕' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
       label: 'Dodge', diceExpression: '1d10', mode: 'required' as const }]),
   ];
@@ -453,9 +452,10 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
         obstruction.eventOrigin !== undefined && obstruction.eventOrigin !== location;
       const serviceDoor = scene?.alleyEvent?.id === 'motion-light' && scene.alleyEvent.target === target;
       return { type: 'offerAction' as const, actionId: `travel:${target}`,
-        label: canReopen ? `Reopen gate (${direction})` : serviceDoor ? `Service door (${direction})` : direction,
-        ...(blocked ? { icon: 'lock' as const,
-          description: label } : {}) };
+        label: direction, dashboardIcon: { North: '↑', South: '↓', East: '→', West: '←' }[direction],
+        ...(!blocked && serviceDoor ? { description: 'Service door' } : {}),
+        ...(blocked ? { icon: obstruction.kind === 'locked-door' ? 'lock' as const : 'barrier' as const,
+          description: canReopen ? 'Reopen gate (' + direction + ')' : label } : {}) };
     })),
   ];
 }
@@ -1228,17 +1228,18 @@ const moduleDefinition = {
           visibleGear: [...visibleGear(scene), ...drops], log: [...sceneHistory(scene), message] };
         const updated = { ...session, scenes: { ...session.scenes, [locationId]: nextScene } };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
+          { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
           ...(scene.log ? [logText(message)] : showSceneLog(nextScene))];
       }
       if (request.actionId === 'search-scene' && !scene.searched) {
-        const message = face >= 4
-          ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean).join(' ')
-          : 'You find nothing concealed.';
+        const message = (face >= 4 ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean).join(' ') : '') ||
+          'You find nothing concealed.';
         const nextScene = { ...scene, searched: true, revealed: face >= 4,
           log: [...sceneHistory(scene), message] };
         return [
           { type: 'replaceModuleState', moduleState: { ...session, scenes: { ...session.scenes, [locationId]: nextScene } } },
           ...locationRequests({ ...session, scenes: { ...session.scenes, [locationId]: nextScene } }, false),
+          { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
           ...(scene.log ? [logText(message)] : showSceneLog(nextScene)),
         ];
       }

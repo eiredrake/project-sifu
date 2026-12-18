@@ -16,6 +16,7 @@ export type EngineEvent =
       readonly items?: readonly string[];
       readonly choices?: readonly { readonly actionId: string; readonly label: string }[];
       readonly icon?: 'lock' | 'barrier';
+      readonly dashboardIcon?: string;
       readonly description?: string;
       readonly actionId: string;
       readonly label: string;

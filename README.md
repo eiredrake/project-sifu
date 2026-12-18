@@ -386,3 +386,8 @@ weapon above the combat controls. Adversaries use a defense base of 2
 and players use 5. New characters start with three Food and three Water.
 The first completed House or Store Search rolls Food and Water independently
 and leaves any discovered supplies in the scene for pickup.
+
+The exploration Dashboard groups exits, Search, Inventory, and View Map.
+Settings offers Text and Icons modes. The current visit's Scene Log starts
+collapsed. Search results appear in a Scene Prompt and are recorded in
+the log.

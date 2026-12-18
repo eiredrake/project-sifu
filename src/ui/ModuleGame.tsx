@@ -28,6 +28,8 @@ import { submitRoll } from '../engine/submitRoll';
 import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
 import { clearOnScreenDice, rollOnScreen } from './rollOnScreen';
+import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe';
+import { faBoxOpen } from '@fortawesome/free-solid-svg-icons/faBoxOpen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
 import { MenuIcon } from './MenuIcon';
@@ -68,6 +70,8 @@ type PlayState = {
 type ModuleGameProps = {
   onStartNewGame?: () => void;
   readonly showMap: boolean;
+  readonly onOpenInventory?: () => void;
+  readonly dashboardButtons?: 'text' | 'icons';
   readonly initial: EngineResult;
   readonly dicePreferences?: DicePreferences;
   readonly onCharacterCreated?: () => void;
@@ -120,7 +124,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap,
+  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenInventory, dashboardButtons = 'text',
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
@@ -129,6 +133,7 @@ export function ModuleGame({
   const scenePrompt = gameModule.scenePrompt?.(play.state);
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
   const sceneResult = toasts.find(({ presentation }) => presentation === 'scene-result');
+  const gameplayNotice = toasts.find(({ presentation }) => presentation === 'gameplay');
   const toastSequence = useRef(0);
   const dismissToast = useCallback((id: number): void => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
@@ -203,8 +208,8 @@ export function ModuleGame({
     // Deliver only live events and exclude notifications from the saved snapshot.
     const notices = result.events.flatMap((event) => event.type === 'toastRequested'
       ? [{ ...event.toast, id: ++toastSequence.current }] : []);
-    if (notices.length) setToasts((current) => {
-      const next = [...current, ...notices];
+    if (notices.length || pending) setToasts((current) => {
+      const next = [...(pending ? current.filter((toast) => toast.presentation !== 'gameplay') : current), ...notices];
       const ordinary = next.filter((toast) => toast.presentation === undefined).slice(-5);
       return [...ordinary, ...next.filter((toast) => toast.presentation !== undefined)];
     });
@@ -379,11 +384,11 @@ export function ModuleGame({
   }, [gameModule, state]);
   const liveView = useMemo(() => {
     try {
-      return showMap && state.currentRoomId !== null ? gameModule.gameViews?.map(state) : undefined;
+      return state.currentRoomId !== null ? gameModule.gameViews?.map(state) : undefined;
     } catch {
       return undefined;
     }
-  }, [showMap, state, gameModule]);
+  }, [state, gameModule]);
 
   /** Requests the module prompt from either location edit control. */
   function openEdit(itemId: string): void {
@@ -399,17 +404,23 @@ export function ModuleGame({
     }
   }
   /** Renders an offered action with the shared dispatch and menu handling. */
-  function renderAction({ actionId, label, icon, description, choices, items, startsRoll }: ActionOffer) {
+  function renderAction({ actionId, label, icon, description, choices, items, startsRoll, dashboardIcon }: ActionOffer) {
+    const dashboard = !scenePrompt && !map && !form && currentRoomId !== null;
+    const content = dashboard ? <>
+      <span aria-hidden="true">{dashboardIcon ?? '◆'}</span>
+      {icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}
+      {dashboardButtons === 'text' && label}
+    </> : <>{icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}</>;
     return choices ? (
-      <ActionMenu key={actionId} label={label} description={description} items={items}
+      <ActionMenu key={actionId} label={label} description={description} items={items} triggerContent={content}
         disabled={areControlsDisabled}
         choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
         onSelect={handleAction} />
     ) : (
-      <button key={actionId} type="button" aria-label={description} title={description}
+      <button key={actionId} type="button" aria-label={description ?? label} title={description ?? label}
         style={startsRoll ? { borderColor: dicePreferences.playerColor } : undefined}
         disabled={areControlsDisabled} onClick={() => handleAction(actionId)}>
-        {icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />}{label}
+        {content}
       </button>
     );
   }
@@ -493,8 +504,8 @@ export function ModuleGame({
         </output>
         </>
       )}
-      <LiveMapLayout view={liveView} disabled={areControlsDisabled} onEdit={openEdit}>
-      {encounter && <EntityProfile {...encounter} />}
+      <LiveMapLayout view={liveView} showMapControls={showMap} disabled={areControlsDisabled} onEdit={openEdit}>
+      {(openMap) => <>
       <section className="module-content" style={contentStyle} aria-label="Location Description" aria-live="polite">
         {narration.flatMap(({ text, actionableItems }, index) => text.split('\n\n').map((paragraph, paragraphIndex) =>
           <p className="module-text" key={`${index}:${paragraphIndex}`}>
@@ -510,22 +521,7 @@ export function ModuleGame({
                 }} />)}
           </p>))}
       </section>
-      <section className="module-content scene-log" aria-label="Scene Log" role="log"
-        hidden={sceneLog.length === 0}>
-        {sceneLog.length > 0 && <h2>Scene Log</h2>}
-        <div className="scene-log-viewport" ref={logViewport} tabIndex={0}
-          aria-label="Scene Log history">
-          {sceneLog.slice(0, Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
-            <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}>{text}</p>)}
-          <div className="scene-current-visit">
-            {sceneLog.slice(Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
-              <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}
-                data-live-highlight={index + Math.max(0, latestDivider) === pulsingLogIndex || undefined}>
-                {text}
-              </p>)}
-          </div>
-        </div>
-      </section>
+      {encounter && <EntityProfile {...encounter} />}
 
       {map && <MapGrid map={map} disabled={areControlsDisabled || Boolean(pending || form)}
         onActivate={handleAction} />}
@@ -540,13 +536,48 @@ export function ModuleGame({
             canEditGallery={Boolean(views?.updateCharacterGallery)} onSave={onSaveCharacterImage} />}
           onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
-      {scenePrompt || sceneResult ? <ScenePrompt
-        title={scenePrompt?.title} detail={scenePrompt?.detail} facts={scenePrompt?.facts} result={sceneResult}
+      {!scenePrompt && !form && !map && currentRoomId !== null && !gameOver && (
+        <section className="module-content exploration-dashboard" aria-label="Dashboard">
+          <h2>Dashboard</h2>
+          <div className="roll-controls">
+            {onOpenInventory && <button type="button" aria-label="Inventory" title="Inventory"
+              disabled={areControlsDisabled} onClick={onOpenInventory}>
+              <MenuIcon definition={faBoxOpen} />{dashboardButtons === 'text' && 'Inventory'}
+            </button>}
+            {liveView?.liveMap && <button type="button" aria-label="View Map" title="View Map"
+              disabled={areControlsDisabled} onClick={openMap}>
+              <MenuIcon definition={faGlobe} />{dashboardButtons === 'text' && 'View Map'}
+            </button>}
+          </div>
+          {!pending && actionControls}
+        </section>
+      )}
+      {currentRoomId !== null && !map && <details key={currentRoomId} className="module-content scene-log"
+        onToggle={(event) => {
+          const viewport = logViewport.current;
+          if (event.currentTarget.open && viewport) viewport.scrollTop = viewport.scrollHeight;
+        }}>
+        <summary>Scene Log</summary>
+        <div className="scene-log-viewport" ref={logViewport} tabIndex={0}
+          aria-label="Scene Log history" role="log">
+          {sceneLog.slice(0, Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
+            <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}>{text}</p>)}
+          <div className="scene-current-visit">
+            {sceneLog.slice(Math.max(0, latestDivider)).map(({ text, logDivider, emphasis }, index) =>
+              <p className={logDivider ? 'scene-visit-divider' : emphasis ? 'module-text scene-log-' + emphasis : 'module-text'} key={index}
+                data-live-highlight={index + Math.max(0, latestDivider) === pulsingLogIndex || undefined}>
+                {text}
+              </p>)}
+          </div>
+        </div>
+      </details>}
+      {scenePrompt || sceneResult || gameplayNotice || (pending && !map && currentRoomId !== null) ? <ScenePrompt
+        title={scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
+        detail={scenePrompt?.detail} facts={scenePrompt?.facts}
+        result={sceneResult ?? (!scenePrompt && !pending ? gameplayNotice : undefined)}
         durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}>
         {actionControls}
-      </ScenePrompt> : <>
-        <ToastViewport toasts={toasts} onDismiss={dismissToast} gameplay style={contentStyle} />
-        {actionControls}
+      </ScenePrompt> : (map || currentRoomId === null) && actionControls}
       </>}
       </LiveMapLayout>
       {gameOver && !sceneResult && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}

@@ -45,6 +45,8 @@ export function App(): ReactElement {
             initial={active.snapshot}
             showMap={active.showMap ?? false}
             onSave={library.saveProgress}
+            onOpenInventory={() => openView(active.id, 'inventory')}
+            dashboardButtons={preferences.dashboardButtons}
             onStartNewGame={() => { void library.activate(active.moduleId); }}
             dicePreferences={moduleDicePreferences(dice.settings, active.moduleId)}
             onCharacterCreated={() => dice.initialize(active.moduleId)}

@@ -45,3 +45,20 @@ test.each([[33, 0.49, 0.29, true], [53, 0.64, 0.49, true], [33, 0.5, 0.3, false]
       .not.toContainEqual(expect.objectContaining({ id: 'AA:search:water' }));
     expect(selectAction(back.state, 'search-scene', module).state.pendingRoll).toBeNull();
   });
+
+test('a quiet Park offers Search once and sends a no-find result to the prompt and Scene Log', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const draft = startSession(module);
+  const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Tester' }, module);
+  const picked = selectAction(created.state, 'AA', module);
+  const entered = selectAction(picked.state, 'begin', module);
+  const park = submitRoll(entered.state, [74], module);
+  expect(park.events).toContainEqual(expect.objectContaining({ actionId: 'search-scene' }));
+  const pending = selectAction(park.state, 'search-scene', module);
+  module.gameViews?.validate(pending.state);
+  const result = submitRoll(pending.state, [8], module);
+  expect(result.events).toContainEqual({ type: 'toastRequested',
+    toast: { kind: 'info', presentation: 'scene-result', message: 'You find nothing concealed.' } });
+  expect(module.gameLog?.(result.state)).toContainEqual(expect.objectContaining({ text: 'You find nothing concealed.' }));
+  expect(selectAction(result.state, 'search-scene', module).state.pendingRoll).toBeNull();
+});

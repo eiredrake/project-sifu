@@ -1125,3 +1125,31 @@ main:has([data-dice-visible="true"]) #dice-tray {
 .module-form-choice select {
   max-inline-size: 100%;
 }
+
+.exploration-dashboard h2 {
+  margin-block: 0 0.45rem;
+}
+
+.exploration-dashboard .roll-controls {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.exploration-dashboard button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.exploration-dashboard svg {
+  inline-size: 1em;
+  block-size: 1em;
+  fill: currentColor;
+}
+
+.scene-log summary {
+  cursor: pointer;
+  font-weight: 700;
+}
