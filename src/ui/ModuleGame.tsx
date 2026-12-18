@@ -145,6 +145,7 @@ export function ModuleGame({
   const dismissToast = useCallback((id: number): void => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
+  const [promptRevision, setPromptRevision] = useState(0);
   const [rollInput, setRollInput] = useState('');
   const [prompt, setPrompt] = useState<ModuleForm>();
   const [promptError, setPromptError] = useState('');
@@ -242,6 +243,7 @@ export function ModuleGame({
       const startsRoll = actions.some((action) => action.actionId === actionId && action.startsRoll) &&
         result.state.pendingRoll !== null;
       applyResult(result);
+      setPromptRevision((revision) => revision + 1);
       if (startsRoll) {
         startAttackRoll.current = result.state.pendingRoll;
       }
@@ -298,6 +300,7 @@ export function ModuleGame({
       const faces = rollInput.trim().split(/[\s,]+/).map(Number);
       const result = submitRoll(state, faces, gameModule);
       applyResult(result);
+      setPromptRevision((revision) => revision + 1);
       const continuation = result.events.some((event) => event.type === 'rollRequested' && event.continuation);
       if (continuation) setIsManual(true);
       if (!scenePrompt) setSettledRoll({ faces, hasCanvas: false,
@@ -369,6 +372,11 @@ export function ModuleGame({
     }
   }, [pending, rollsInBackground, isRolling, disabled, sceneResult]);
 
+  const startsImmediately = pending !== null && startAttackRoll.current === pending;
+  const hideRollingPrompt = isRolling || (!sceneResult && (rollsInBackground || startsImmediately));
+  const showSceneDialog = !hideRollingPrompt &&
+    Boolean(scenePrompt || sceneResult || gameplayNotice || (pending && !map && currentRoomId !== null));
+
   const { formControls } = gameModule;
   const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>
     event.type === 'textOutput' && event.target === 'dicePrompt') : undefined;
@@ -400,6 +408,7 @@ export function ModuleGame({
     try {
       setPlayError('');
       applyResult(performAction(state, id, action, gameModule));
+      setPromptRevision((revision) => revision + 1);
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not use that item.');
     }
@@ -467,6 +476,7 @@ export function ModuleGame({
                   }
                   setPlayError('');
                   setIsManual(true);
+                  setPromptRevision((revision) => revision + 1);
                 }}>Enter manual result</button>
               )}
             </>
@@ -598,9 +608,9 @@ export function ModuleGame({
           </div>
         </div>
       </details>}
-      {scenePrompt || sceneResult || gameplayNotice || (pending && !map && currentRoomId !== null) ? <ScenePrompt
-        title={scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
-        detail={scenePrompt?.detail} facts={scenePrompt?.facts}
+      {showSceneDialog ? <ScenePrompt key={promptRevision}
+        title={isManual ? 'Enter manual result' : scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
+        detail={isManual ? undefined : scenePrompt?.detail} facts={isManual ? undefined : scenePrompt?.facts}
         result={sceneResult ?? (!scenePrompt && !pending ? gameplayNotice : undefined)}
         durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}
         onDismissChoices={scenePrompt?.actionableItem ? () => setDismissedChoice(choiceKey) : undefined}>
@@ -611,7 +621,7 @@ export function ModuleGame({
             }}>{itemActionLabels[action]}</button>)}
           {playError && <p role="alert">{playError}</p>}
         </div> : actionControls}
-      </ScenePrompt> : (map || currentRoomId === null) && actionControls}
+      </ScenePrompt> : !hideRollingPrompt && (map || currentRoomId === null) && actionControls}
       </>}
       </LiveMapLayout>
       {gameOver && !sceneResult && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}
