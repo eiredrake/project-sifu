@@ -1,4 +1,5 @@
 import { ImageDialog } from '../engine/controls/imagePicker/imagePicker';
+import { InventoryRows } from './InventoryRows';
 import { ItemSummary } from './ItemSummary';
 import { TraitChoice } from './TraitChoice';
 import { Rating } from '../engine/controls/rating/rating';
@@ -54,6 +55,8 @@ export function ModuleFormView({
   const primary = next ? { ...next, label: 'Next' } : controls.primary;
   const blocked = disabled || isSubmitting;
   const primaryInTabs = !sheet && hasHeader && form.primaryPlacement === 'tabs';
+  const inventoryCounter = panels[activePanel]?.rows.flat().map((id) => fields.get(id))
+    .find((field) => field?.kind === 'inventory-list');
   const confirmation = primary?.confirmation;
 
   const counter = hasHeader && <output className="module-form-counter" aria-label={counterField.label}>
@@ -93,6 +96,12 @@ export function ModuleFormView({
 
   /** Renders one module-authored field and binds editable text to the saved draft. */
   function renderField(field: ModuleForm['fields'][number]): ReactElement {
+    if (field.kind === 'inventory-list') {
+      return <section key={field.id} className="module-starting-inventory">
+        <h3>{field.label}</h3>
+        <InventoryRows rows={field.rows} disabled={blocked} onAction={onAction} />
+      </section>;
+    }
     if (field.kind === 'trait-list') {
       return <div key={field.id} className="module-trait-list">
         <h3>{field.label}</h3>
@@ -196,6 +205,12 @@ export function ModuleFormView({
               }}>{primary.label}
                 {primary.icon === 'gold-exclamation' && <MenuIcon definition={faExclamation} />}
               </button>}
+              {inventoryCounter?.kind === 'inventory-list' &&
+                <output className="module-form-counter module-inventory-counter" aria-label="Starting gear"
+                  aria-live="polite">
+                  <span>{inventoryCounter.counter.primary}</span>
+                  <span>{inventoryCounter.counter.secondary}</span>
+                </output>}
               {counter}
             </div>}
           </div>}

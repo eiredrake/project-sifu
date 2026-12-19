@@ -24,8 +24,8 @@ function create(): EngineResult {
   });
   const resumed = restoreSession(JSON.parse(JSON.stringify(picked)), module);
   expect(resumed.events.find((event) => event.type === 'formRequested')?.form.fields).toContainEqual(
-    expect.objectContaining({ id: 'inventory', value: '4 / 10 slots used',
-      items: expect.arrayContaining(['Baseball Bat ×1', 'Leather Jacket (equipped)']) }),
+    expect.objectContaining({ id: 'extra-starting-gear',
+      counter: { primary: '$60 remaining', secondary: '4/10 slots used' } }),
   );
   return submitForm(withCreationPoints(resumed.state), 'create-character', { name: 'Barry' }, module);
 }
@@ -125,8 +125,10 @@ test.each([
   const fields = saved.events.find((event) => event.type === 'formRequested')?.form.fields;
   expect(fields).toContainEqual(expect.objectContaining({ id: 'starter-kit', selected: 'creation:kit:' + id,
     options: expect.arrayContaining([expect.objectContaining({ actionId: 'creation:kit:' + id, preview:
-      slots + ' / 10 slots used · ' + (cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points')) })]),
+      cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points') })]),
   }));
+  expect(fields).toContainEqual(expect.objectContaining({ id: 'extra-starting-gear',
+    counter: { primary: '$60 remaining', secondary: slots + '/10 slots used' } }));
   const finished = submitForm(saved.state, 'create-character', { name: 'Barry' }, module);
   const character = stateOf(restoreSession(JSON.parse(JSON.stringify(finished)), module));
   const ammo = id === 'gang-member' || id === 'police-officer'
@@ -182,6 +184,22 @@ test('Barry buys a Cheap Katana, keeps it equipped and renamed, and discards onl
   expect(boughtState.inventory.some(({ itemId }) => itemId === 'cheap-katana')).toBe(false);
   const refunded = selectAction(bought.state, 'creation:extra-gear:remove:cheap-katana', module);
   expect(stateOf(refunded).extraStartingGear).toEqual([]);
+  const listing = (result: EngineResult) => result.events.find((event) => event.type === 'formRequested')
+    ?.form.fields.find(({ kind }) => kind === 'inventory-list');
+  expect(listing(refunded)).toEqual(listing(draft));
+  expect(listing(bought)).toMatchObject({ counter: { primary: '$30 remaining', secondary: '7/10 slots used' },
+    rows: expect.arrayContaining([expect.objectContaining({ id: 'cheap-katana', quantity: 1,
+      commands: expect.arrayContaining([expect.objectContaining({ kind: 'Sell Back' })]) })]) });
+  const examined = selectAction(bought.state, 'creation:extra-gear:examine:cheap-katana', module);
+  expect(examined.state).toEqual(bought.state);
+  expect(examined.events).toContainEqual(expect.objectContaining({ type: 'formRequested',
+    form: expect.objectContaining({ title: 'Cheap Katana', presentation: 'prompt', submitLabel: '' }) }));
+  const savedAtDifferentPrice = { ...bought, state: { ...bought.state,
+    moduleState: { ...boughtState, extraStartingGearPrices: { 'cheap-katana': 24 } } } };
+  const restored = restoreSession(JSON.parse(JSON.stringify(savedAtDifferentPrice)), module);
+  expect(listing(restored)).toMatchObject({ counter: { primary: '$36 remaining' } });
+  expect(listing(selectAction(restored.state, 'creation:extra-gear:remove:cheap-katana', module)))
+    .toEqual(listing(draft));
   const confirmed = restoreSession(JSON.parse(JSON.stringify(bought)), module);
   const barry = submitForm(withCreationPoints(confirmed.state), 'create-character', { name: 'Barry' }, module);
   expect(stateOf(barry).inventory.filter(({ itemId }) => itemId === 'cheap-katana')).toHaveLength(1);
@@ -204,6 +222,7 @@ test('Barry buys a Cheap Katana, keeps it equipped and renamed, and discards onl
   const reduced = submitForm(confirmation.state, discard, { quantity: '2' }, module);
   expect(rows(reduced)).toContainEqual(expect.objectContaining({ name: 'Water', quantity: 1 }));
   expect(() => submitForm(reduced.state, discard, { quantity: '1' }, module)).toThrow('changed');
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   const started = selectAction(selectAction(reduced.state, 'AA', module).state, 'begin', module);
   const found = submitRoll(started.state, [1], module);
   const fight = selectAction(found.state, 'melee:spawn:AA:0:opponent', module);

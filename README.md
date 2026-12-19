@@ -162,6 +162,9 @@ be dismissed by tapping anywhere over the game.
 
 Extra Starting Gear uses a separate provisional $60 budget during character
 creation. Purchases compete for carrying slots alongside the selected kit.
+The Inventory tab shows remaining funds and projected carrying slots in a
+sticky badge. Use Examine, Buy, and Sell Back on an item's row. Sell Back
+refunds the draft purchase price. Use the Starter Kit dropdown to change kits.
 The starting prices live in the module's starter-kit configuration.
 
 ## Neighborhood Watch item catalog

@@ -139,6 +139,7 @@ export type NeighborhoodWatchState = {
   readonly starterKitId?: StarterKitId;
   readonly starterKitCost?: number;
   readonly extraStartingGear?: readonly ExtraGearId[];
+  readonly extraStartingGearPrices?: Readonly<Partial<Record<ExtraGearId, number>>>;
   readonly equippedWeaponId?: string;
   readonly equippedWeaponStack?: CarriedStack;
   readonly capacityGear?: Readonly<Partial<Record<EquipmentSlot, CarriedStack>>>;

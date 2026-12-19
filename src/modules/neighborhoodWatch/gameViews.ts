@@ -185,7 +185,7 @@ function readState(state: GameState): NeighborhoodWatchState {
         !session.arrivalLog.every(isSceneLogEntry))) ||
       !isStarterKitSelection(session.starterKitId, session.starterKitCost) ||
       (session.world !== undefined && !isNeighborhoodWorld(session.world)) ||
-      (session.extraStartingGear !== undefined && !isExtraStartingGear(session.extraStartingGear)) ||
+      !isExtraStartingGear(session.extraStartingGear, session.extraStartingGearPrices) ||
       (session.equippedWeaponId !== undefined && typeof session.equippedWeaponId !== 'string') ||
       (session.equippedWeaponStack !== undefined && (!isEquippedWeaponStack(session.equippedWeaponStack) ||
         session.equippedWeaponStack.itemId !== session.equippedWeaponId)) ||

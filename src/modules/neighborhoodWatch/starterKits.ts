@@ -1,11 +1,13 @@
 import type { ModuleForm } from '../../engine/moduleForm';
 import { carryingCapacity, requireSpace } from './capacity';
 import { spendPoints } from './customization';
+import { examineItem } from './inventoryRows';
 import { equipmentSlot, gearTable, type GearId } from './gear';
 import type { NeighborhoodWatchState } from './state';
 
 export const starterKitActionPrefix = 'creation:kit:';
 export const extraGearActionPrefix = 'creation:extra-gear:';
+export const examineExtraGearPrefix = extraGearActionPrefix + 'examine:';
 
 // Provisional starting cash and prices for playtesting.
 export const startingGearBudget = 60;
@@ -16,32 +18,54 @@ const gearPrices = {
 export type ExtraGearId = keyof typeof gearPrices;
 
 /** Validates optional draft purchases independently of customization points. */
-export function isExtraStartingGear(value: unknown): value is readonly ExtraGearId[] {
-  return Array.isArray(value) && value.every((id: unknown) =>
-    typeof id === 'string' && Object.hasOwn(gearPrices, id)) &&
-    new Set(value).size === value.length &&
-    value.reduce((total, id: ExtraGearId) => total + gearPrices[id], 0) <= startingGearBudget;
+export function isExtraStartingGear(value: unknown, prices?: unknown): boolean {
+  const purchases = value === undefined ? [] : value;
+  if (!Array.isArray(purchases) || !purchases.every((id: unknown) =>
+    typeof id === 'string' && Object.hasOwn(gearPrices, id)) ||
+    new Set(purchases).size !== purchases.length) return false;
+  if (prices !== undefined && (!prices || typeof prices !== 'object' || Array.isArray(prices) ||
+      !Object.entries(prices).every(([id, price]) =>
+        purchases.includes(id) && Number.isSafeInteger(price) && price > 0))) return false;
+  const saved = prices as Partial<Record<ExtraGearId, number>> | undefined;
+  return purchases.reduce((total, id: ExtraGearId) =>
+    total + (saved?.[id] ?? gearPrices[id]), 0) <= startingGearBudget;
 }
 
 /** Returns unspent starting funds after the current draft purchases. */
 function fundsLeft(session: NeighborhoodWatchState): number {
-  return (session.extraStartingGear ?? []).reduce((left, id) => left - gearPrices[id], startingGearBudget);
+  return (session.extraStartingGear ?? []).reduce((left, id) =>
+    left - (session.extraStartingGearPrices?.[id] ?? gearPrices[id]), startingGearBudget);
 }
 
 /** Describes the shop's choices and current spending balance. */
-export function extraGearFields(session: NeighborhoodWatchState): ModuleForm['fields'] {
+export function extraGearField(session: NeighborhoodWatchState): ModuleForm['fields'][number] {
   const { used, total } = carryingCapacity(previewStarterKit(session));
-  return [{ id: 'gear-funds', label: 'Extra Starting Gear', kind: 'display',
-    value: '$' + fundsLeft(session) + ' remaining · ' + used + ' / ' + total + ' slots used' },
-  ...(Object.keys(gearPrices) as ExtraGearId[]).map((id) => {
-    const selected = session.extraStartingGear?.includes(id) ?? false;
-    const item = gearTable[id];
-    const { used } = carryingCapacity({ inventory: [{ itemId: id, quantity: 1 }] });
-    return { id: 'purchase-' + id, label: item.name, kind: 'choice' as const,
-      description: item.description, preview: '$' + gearPrices[id] + ' · ' + used + (used === 1 ? ' slot' : ' slots'),
-      action: { id: extraGearActionPrefix + (selected ? 'remove:' : 'add:') + id,
-        label: selected ? 'Remove' : 'Add' } };
-  })];
+  return { id: 'extra-starting-gear', label: 'Extra Starting Gear', kind: 'inventory-list',
+    counter: { primary: '$' + fundsLeft(session) + ' remaining', secondary: used + '/' + total + ' slots used' },
+    rows: (Object.keys(gearPrices) as ExtraGearId[]).map((id) => {
+      const selected = session.extraStartingGear?.includes(id) ?? false;
+      const { name } = gearTable[id];
+      const verb = selected ? 'Sell Back' : 'Buy';
+      const price = selected ? session.extraStartingGearPrices?.[id] ?? gearPrices[id] : gearPrices[id];
+      const { used: slots } = carryingCapacity({ inventory: [{ itemId: id, quantity: 1 }] });
+      return { id, name, quantity: selected ? 1 : 0,
+        detail: '$' + price + ' · ' + slots + (slots === 1 ? ' slot' : ' slots'),
+        commands: [
+          { kind: 'Examine', id: examineExtraGearPrefix + id, label: 'Examine ' + name },
+          { kind: verb, id: extraGearActionPrefix + (selected ? 'remove:' : 'add:') + id,
+            label: verb + ' ' + name },
+        ] };
+    }) };
+}
+
+/** Opens the Inventory details view for a shop item without changing the draft. */
+export function examineExtraGear(session: NeighborhoodWatchState, actionId: string): ModuleForm {
+  const id = actionId.slice(examineExtraGearPrefix.length) as ExtraGearId;
+  if (session.isCharacterCreated || !Object.hasOwn(gearPrices, id)) {
+    throw new Error('That starting gear choice is unavailable.');
+  }
+  const gear = gearTable[id];
+  return examineItem(actionId, gear.name, gear.examination);
 }
 
 /** Atomically adds or refunds a draft gear purchase after validating the projection. */
@@ -53,7 +77,10 @@ export function selectExtraGear(session: NeighborhoodWatchState, action: string)
   if (!Object.hasOwn(gearPrices, id) || (verb !== 'add' && verb !== 'remove') ||
       purchases.includes(id) !== (verb === 'remove')) throw new Error('That starting gear choice has changed.');
   if (verb === 'add' && fundsLeft(session) < gearPrices[id]) throw new RangeError('Not enough starting funds.');
-  const updated = { ...session, extraStartingGear: verb === 'add'
+  const extraStartingGearPrices = { ...session.extraStartingGearPrices };
+  if (verb === 'add') extraStartingGearPrices[id] = gearPrices[id];
+  else delete extraStartingGearPrices[id];
+  const updated = { ...session, extraStartingGearPrices, extraStartingGear: verb === 'add'
     ? [...purchases, id] : purchases.filter((purchase) => purchase !== id) };
   requireSpace(previewStarterKit(updated));
   return updated;
@@ -114,13 +141,12 @@ export function previewStarterKit(session: NeighborhoodWatchState): Neighborhood
   return loadout(session, session.starterKitId ?? 'scavenger');
 }
 
-/** Lists kit contents, prices, and the resulting carried inventory. */
+/** Lists kit contents and customization-point costs. */
 export function starterKitFields(session: NeighborhoodWatchState):
   readonly Extract<ModuleForm['fields'][number], { kind: 'choice' }>[] {
   return (Object.keys(kits) as StarterKitId[]).map((id) => {
     const kit: StarterKit = kits[id];
     const selected = (session.starterKitId ?? 'scavenger') === id;
-    const { used, total } = carryingCapacity(loadout(session, id));
     const price = kit.cost === 0 ? 'Free' : kit.cost + (kit.cost === 1 ? ' point' : ' points');
     const names = [...kit.items, ...(kit.worn ? [kit.worn] : []), 'top', 'pants', 'footwear']
       .map((item: string) => {
@@ -130,7 +156,7 @@ export function starterKitFields(session: NeighborhoodWatchState):
     return { id, label: kit.name, kind: 'choice',
       description: [...names, '3 Food', '3 Water',
         ...(kit.pistolRounds ? [kit.pistolRounds + ' rounds of Pistol Ammunition'] : [])].join(', '),
-      preview: used + ' / ' + total + ' slots used · ' + price,
+      preview: price,
       action: { id: starterKitActionPrefix + id, label: selected ? 'Selected' : 'Select', disabled: selected },
     };
   });
@@ -155,7 +181,7 @@ export function selectStarterKit(session: NeighborhoodWatchState, actionId: stri
 export function grantStarterKit(session: NeighborhoodWatchState): NeighborhoodWatchState {
   if (session.isCharacterCreated) throw new Error('Character creation choices are locked.');
   const starterKitId = session.starterKitId ?? 'scavenger';
-  if (session.extraStartingGear !== undefined && !isExtraStartingGear(session.extraStartingGear)) {
+  if (!isExtraStartingGear(session.extraStartingGear, session.extraStartingGearPrices)) {
     throw new RangeError('The extra starting gear exceeds the starting budget or is unavailable.');
   }
   const loaded = loadout(session, starterKitId);

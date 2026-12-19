@@ -51,6 +51,13 @@ function targetStack(session: NeighborhoodWatchState, reference: string) {
   return { stack, key, slot, index };
 }
 
+/** Presents an item's read-only details in the shared inventory prompt. */
+export function examineItem(id: string, name: string, description: string): ModuleForm {
+  return { id, title: name, presentation: 'prompt', submitLabel: '', fields: [
+    { id: 'details', kind: 'display', label: '', value: description },
+  ] };
+}
+
 /** Opens a themed read-only details prompt or a discard confirmation. */
 export function inventoryPrompt(session: NeighborhoodWatchState, id: string): ModuleForm {
   const discard = id.startsWith(discardInventoryPrefix);
@@ -58,12 +65,10 @@ export function inventoryPrompt(session: NeighborhoodWatchState, id: string): Mo
     (discard ? discardInventoryPrefix : examineInventoryPrefix).length));
   const gear = findGear(stack.itemId);
   const name = stackName(stack);
-  const description = discard ? 'You are carrying ' + stack.quantity + ' × ' + name + '.'
-    : gear?.examination ?? name;
-  return { id, title: discard ? 'Discard ' + name : name, presentation: 'prompt',
-    submitLabel: discard ? 'Discard' : '', fields: [
-      { id: 'details', kind: 'display', label: '', value: description },
-      ...(discard && stack.quantity > 1 ? [{ id: 'quantity', kind: 'text' as const,
+  if (!discard) return examineItem(id, name, gear?.examination ?? name);
+  return { id, title: 'Discard ' + name, presentation: 'prompt', submitLabel: 'Discard', fields: [
+      { id: 'details', kind: 'display', label: '', value: 'You are carrying ' + stack.quantity + ' × ' + name + '.' },
+      ...(stack.quantity > 1 ? [{ id: 'quantity', kind: 'text' as const,
         label: 'Quantity to discard (1–' + stack.quantity + ')', value: '1' }] : []),
     ] };
 }

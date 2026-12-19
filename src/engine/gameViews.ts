@@ -5,11 +5,13 @@ import type { ActionableItem } from './actionableItems';
 import type { GridMap } from './controls/mapgrid/mapModel';
 import type { Adversary, CharacterProfile, NPC } from './character';
 
-export type InventoryCommand = 'Examine' | 'Equip' | 'Unequip' | 'Use' | 'Rename' | 'Discard';
+export const inventoryCommands = ['Examine', 'Equip', 'Unequip', 'Use', 'Rename', 'Discard', 'Buy', 'Sell Back'] as const;
+export type InventoryCommand = typeof inventoryCommands[number];
 export type InventoryRow = {
   readonly id: string;
   readonly name: string;
   readonly quantity: number;
+  readonly detail?: string;
   readonly status?: 'Equipped' | 'Worn';
   readonly commands: readonly { readonly kind: InventoryCommand; readonly id: string;
     readonly label: string }[];

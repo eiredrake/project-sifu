@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { faCartShopping } from '@fortawesome/free-solid-svg-icons/faCartShopping';
+import { faRotateLeft } from '@fortawesome/free-solid-svg-icons/faRotateLeft';
 import { faEye } from '@fortawesome/free-solid-svg-icons/faEye';
 import { faHand } from '@fortawesome/free-solid-svg-icons/faHand';
 import { faBoxArchive } from '@fortawesome/free-solid-svg-icons/faBoxArchive';
@@ -12,7 +14,7 @@ import { ActionMenu } from './NarrationItem';
 import './inventoryRows.css';
 
 const commandIcons = { Examine: faEye, Equip: faHand, Unequip: faBoxArchive,
-  Use: faBolt, Rename: faPencil, Discard: faTrash };
+  Use: faBolt, Rename: faPencil, Discard: faTrash, Buy: faCartShopping, 'Sell Back': faRotateLeft };
 
 /** Shows one row per carried stack or equipped item with a shared command menu. */
 export function InventoryRows({ rows, disabled, onAction }: {
@@ -24,7 +26,7 @@ export function InventoryRows({ rows, disabled, onAction }: {
   if (!rows.length) return <p>No equipment carried.</p>;
   return <ul className="inventory-rows" aria-label="Equipment">
     {rows.map((row) => {
-      const label = row.name + (row.quantity > 1 ? ' ×' + row.quantity : '');
+      const label = row.name + (row.quantity > (row.detail ? 0 : 1) ? ' ×' + row.quantity : '');
       return <li key={row.id} data-status={row.status} onContextMenu={(event) => {
         if (disabled) return;
         event.preventDefault();
@@ -35,6 +37,7 @@ export function InventoryRows({ rows, disabled, onAction }: {
             openRequest={context?.row === row.id ? context.request : undefined}
             choices={row.commands.map(({ kind, id }) => ({ action: id, label: kind }))}
             onSelect={onAction} />
+          {row.detail && <span>{row.detail}</span>}
           {row.status && <span className="inventory-status">{row.status}</span>}
         </div>
         <div className="inventory-row-actions">

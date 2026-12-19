@@ -1,3 +1,4 @@
+import { inventoryCommands } from '../engine/gameViews';
 import { defaultNarrationPreferences, isNarrationPreferences, type NarrationPreferences } from './narrationPreferences';
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { isModuleMap } from '../engine/controls/mapgrid/mapModel';
@@ -185,6 +186,16 @@ function validEvent(event: unknown): boolean {
           isRecord(field) && typeof field.id === 'string' && typeof field.label === 'string' &&
           ((field.kind === 'text' && typeof field.value === 'string') ||
           (field.kind === 'file' && (field.accept === undefined || typeof field.accept === 'string')) ||
+          (field.kind === 'inventory-list' && isRecord(field.counter) &&
+            typeof field.counter.primary === 'string' && typeof field.counter.secondary === 'string' &&
+            Array.isArray(field.rows) && field.rows.every((row: unknown) =>
+              isRecord(row) && typeof row.id === 'string' && typeof row.name === 'string' &&
+              typeof row.quantity === 'number' && Number.isSafeInteger(row.quantity) && row.quantity >= 0 &&
+              (row.detail === undefined || typeof row.detail === 'string') &&
+              (row.status === undefined || row.status === 'Equipped' || row.status === 'Worn') &&
+              Array.isArray(row.commands) && row.commands.every((command: unknown) =>
+                isRecord(command) && typeof command.id === 'string' && typeof command.label === 'string' &&
+                inventoryCommands.some((kind) => kind === command.kind)))) ||
           (field.kind === 'trait-list' && Array.isArray(field.items) &&
             field.items.every((item: unknown) => isRecord(item) && typeof item.id === 'string' &&
               typeof item.label === 'string' && typeof item.description === 'string' &&

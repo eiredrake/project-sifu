@@ -1122,6 +1122,27 @@ main:has([data-dice-visible="true"]) #dice-tray {
   font-size: 0.7rem;
 }
 
+.module-creation-finish:has(.module-inventory-counter) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-inline-size: 100%;
+}
+
+.module-creation-finish .module-inventory-counter {
+  inline-size: 6rem;
+  block-size: 6rem;
+  padding-inline: .45rem;
+}
+
+.module-starting-inventory {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.module-starting-inventory .engine-action-button svg {
+  fill: currentColor;
+}
+
 .module-form-choice select {
   max-inline-size: 100%;
 }

@@ -244,6 +244,13 @@ export function ModuleGame({
   function handleAction(actionId: string): void {
     try {
       const result = selectAction(state, actionId, gameModule);
+      const details = result.events[0];
+      if (result.state === state && result.events.length === 1 && details.type === 'formRequested' &&
+          details.form.presentation === 'prompt' && !details.form.submitLabel) {
+        setPromptError('');
+        setPrompt(details.form);
+        return;
+      }
       const startsRoll = actions.some((action) => action.actionId === actionId && action.startsRoll) &&
         result.state.pendingRoll !== null;
       applyResult(result);

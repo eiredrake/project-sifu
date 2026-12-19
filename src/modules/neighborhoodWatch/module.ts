@@ -1,7 +1,7 @@
 import { changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage } from './world';
 import { adversaryInteraction } from './adversaryActions';
 import { rollPercentile, percentileValues } from './percentileTables';
-import { extraGearActionPrefix, extraGearFields, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
+import { examineExtraGear, examineExtraGearPrefix, extraGearActionPrefix, extraGearField, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
 import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt } from './inventoryRows';
@@ -75,7 +75,6 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
 function characterForm(session: NeighborhoodWatchState, isRename: boolean, catalog: readonly CreationTrait[] = []): ModuleRequest {
   const ratings = isRename ? [] : customizationRatings(session);
   const kits = isRename ? [] : starterKitFields(session);
-  const extraGear = isRename ? [] : extraGearFields(session);
   return {
     type: 'requestForm',
     form: {
@@ -89,7 +88,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
         ] },
         { title: 'Skills', layout: 'rating-list' as const, rows: ratings.filter(({ skill }) => skill).map(({ id }) => [id]) },
         { title: 'Boons and Banes', layout: 'split' as const, rows: [['boons', 'banes']] },
-        { title: 'Inventory', rows: [['starter-kit'], ...extraGear.map(({ id }) => [id]), ['inventory']] },
+        { title: 'Inventory', rows: [['starter-kit'], ['extra-starting-gear']] },
         { title: 'Images', layout: 'character-images' as const, rows: [] },
       ] }),
       fields: [
@@ -98,7 +97,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
         { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
         ...(isRename ? [] : [
           ...characterDetails(previewStarterKit(session)).filter(({ id }) =>
-            !['points', 'conditions', 'skills', 'boons', 'banes', 'xp'].includes(id))
+            !['points', 'conditions', 'skills', 'boons', 'banes', 'xp', 'inventory'].includes(id))
             .map((field) => {
               const { id, label } = field;
               return id === 'health' || id === 'power' || id === 'sanity'
@@ -110,7 +109,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
             selected: starterKitActionPrefix + (session.starterKitId ?? 'scavenger'),
             options: kits.map(({ label, description, preview, action }) =>
               ({ label, description, preview, actionId: action.id })) },
-          ...extraGear,
+          extraGearField(session),
           ...ratings.filter(({ skill }) => skill).map((field) => ({ ...field, kind: 'display' as const })),
         ]),
       ],
@@ -1046,6 +1045,11 @@ const moduleDefinition = {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) throw new Error('Open a character before changing inventory.');
       return [{ type: 'replaceModuleState', moduleState: changeInventory(session, request.actionId) }];
+    }
+    if (request.type === 'actionSelected' && request.actionId.startsWith(examineExtraGearPrefix)) {
+      const session = request.state.moduleState as NeighborhoodWatchState | undefined;
+      if (!session) throw new Error('Open a character before examining gear.');
+      return [{ type: 'requestForm', form: examineExtraGear(session, request.actionId) }];
     }
     if (request.type === 'actionSelected' && (request.actionId.startsWith(ratingActionPrefix) ||
         request.actionId.startsWith(creationActionPrefix))) {
