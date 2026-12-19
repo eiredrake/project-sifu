@@ -82,7 +82,11 @@ test('a car passes without a dodge in ordinary weather', () => {
 test('cable failure leaves you on the near side and another route remains usable', () => {
   const cable = discover(1);
   const check = selectAction(cable.state, 'road:dash', module);
+  expect(module.scenePrompt?.(check.state)).toMatchObject({ title: 'A fallen cable spits sparks across the road.' });
   const failed = submitRoll(check.state, [1], module);
+  expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ presentation: 'scene-result',
+      message: 'The cable shocks you. Take a 1-point wound and lose 1 Health.' }) }));
   expect(failed.state.currentRoomId).toBe('AA');
   expect(failed.state.moduleState).toMatchObject({
     character: { fields: { health: 9, wounds: 1 } },

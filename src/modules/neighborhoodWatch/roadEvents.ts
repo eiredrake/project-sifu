@@ -23,6 +23,11 @@ export type RoadEvent = {
   readonly dice?: readonly number[];
 };
 
+/** Returns the authored narration for a saved Road event. */
+export function roadEventNarration(id: RoadEvent['id']): string | undefined {
+  return entries.find(([, eventId]) => eventId === id)?.[2];
+}
+
 /** Weighted event table reached from Contents. */
 export const roadEvents = percentileTable('road-event', entries.map(([weight, id, message]) => [
   weight, { type: 'result', result: { kind: 'road-event', id, label: id, data: message } },

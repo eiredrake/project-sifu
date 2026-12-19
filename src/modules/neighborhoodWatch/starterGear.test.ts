@@ -252,3 +252,22 @@ test('extra gear cannot exceed the selected kit’s projected carrying capacity'
     type: 'toastRequested', toast: expect.objectContaining({ message: 'Free up 1 slot.' }),
   }));
 });
+
+test('purchased Food and Water stack with the kit rations and survive draft reload', () => {
+  const draft = startSession(module);
+  const food = selectAction(draft.state, 'creation:extra-gear:add:food', module);
+  const bought = selectAction(food.state, 'creation:extra-gear:add:water', module);
+  const snapshot = JSON.parse(JSON.stringify(bought));
+  validateSnapshot(snapshot, module);
+  const resumed = restoreSession(snapshot, module);
+  expect(resumed.events.find((event) => event.type === 'formRequested')?.form.fields)
+    .toContainEqual(expect.objectContaining({ id: 'extra-starting-gear',
+      counter: { primary: '$56 remaining', secondary: '5/10 slots used' } }));
+  const refunded = selectAction(resumed.state, 'creation:extra-gear:remove:water', module);
+  expect(refunded.events.find((event) => event.type === 'formRequested')?.form.fields)
+    .toContainEqual(expect.objectContaining({ id: 'extra-starting-gear',
+      counter: { primary: '$58 remaining', secondary: '5/10 slots used' } }));
+  const finished = submitForm(withCreationPoints(resumed.state), 'create-character', { name: 'Barry' }, module);
+  expect(stateOf(finished).inventory.filter(({ itemId }) => itemId === 'food' || itemId === 'water'))
+    .toEqual([{ itemId: 'food', quantity: 4 }, { itemId: 'water', quantity: 4 }]);
+});

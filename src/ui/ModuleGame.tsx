@@ -314,7 +314,8 @@ export function ModuleGame({
       setPromptRevision((revision) => revision + 1);
       const continuation = result.events.some((event) => event.type === 'rollRequested' && event.continuation);
       if (continuation) setIsManual(true);
-      if (!scenePrompt) setSettledRoll({ faces, hasCanvas: false,
+      const narratesNextRoll = gameModule.scenePrompt?.(result.state)?.narratesRoll;
+      if (!scenePrompt && !narratesNextRoll) setSettledRoll({ faces, hasCanvas: false,
         color: owner === 'adversary' ? dicePreferences.adversaryColor : dicePreferences.playerColor,
         durationSeconds: dicePreferences.durationSeconds });
     } catch (error) {
@@ -347,7 +348,7 @@ export function ModuleGame({
         nextState = result.state;
         if (!result.events.some((event) => event.type === 'rollRequested' && event.continuation)) break;
       }
-      if (scenePrompt) clearOnScreenDice();
+      if (scenePrompt || gameModule.scenePrompt?.(nextState)?.narratesRoll) clearOnScreenDice();
       else setSettledRoll({ faces, hasCanvas, color, durationSeconds: dicePreferences.durationSeconds });
     } catch (error) {
       setFailedAutoRoll(nextState.pendingRoll);
@@ -638,7 +639,8 @@ export function ModuleGame({
         </div>
       </details>}
       {showSceneDialog ? <ScenePrompt key={promptRevision}
-        title={isManual ? 'Enter manual result' : scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
+        title={isManual && !scenePrompt?.narratesRoll ? 'Enter manual result'
+          : scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
         detail={isManual ? undefined : scenePrompt?.detail} facts={isManual ? undefined : scenePrompt?.facts}
         result={sceneResult ?? (!scenePrompt && !pending ? gameplayNotice : undefined)}
         durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}

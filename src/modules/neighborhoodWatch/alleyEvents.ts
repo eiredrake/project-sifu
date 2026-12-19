@@ -24,6 +24,11 @@ export type AlleyEvent = {
   readonly dice?: readonly number[];
 };
 
+/** Returns the authored narration for a saved Alley event. */
+export function alleyEventNarration(id: AlleyEventId): string | undefined {
+  return entries.find(([, eventId]) => eventId === id)?.[2];
+}
+
 /** Weighted event table reached from Contents. */
 export const alleyEvents = percentileTable('alley-events', entries.map(([weight, id, text]) => [
   weight, { type: 'result', result: { kind: 'alley-event', id, label: id, data: text } },

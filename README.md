@@ -164,7 +164,8 @@ Extra Starting Gear uses a separate provisional $60 budget during character
 creation. Purchases compete for carrying slots alongside the selected kit.
 The Inventory tab shows remaining funds and projected carrying slots in a
 sticky badge. Use Examine, Buy, and Sell Back on an item's row. Sell Back
-refunds the draft purchase price. Use the Starter Kit dropdown to change kits.
+refunds the draft purchase price. Food and Water cost $2 each and stack with
+the kit rations. Use the Starter Kit dropdown to change kits.
 The starting prices live in the module's starter-kit configuration.
 
 ## Neighborhood Watch item catalog
@@ -207,6 +208,9 @@ During a playthrough, **View Character Sheet**, **View Map**, **View Inventory**
 and **View Game Log** in the hamburger menu each open a standalone dialog. The
 dialog’s contents scroll independently of its Close button. The Game Log shows
 entries across locations.
+Required Neighborhood Watch location-event rolls show their narration in the
+Scene Prompt, including after a save resumes.
+
 The Scene Log shows only the current location. New entries retain their recording order
 across reloads, and older entries without cross-location ordering retain their original
 order within each location. Combat round markers are saved with the log. Notifications

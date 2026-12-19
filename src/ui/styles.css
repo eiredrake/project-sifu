@@ -1139,10 +1139,6 @@ main:has([data-dice-visible="true"]) #dice-tray {
   inline-size: 100%;
 }
 
-.module-starting-inventory .engine-action-button svg {
-  fill: currentColor;
-}
-
 .module-form-choice select {
   max-inline-size: 100%;
 }

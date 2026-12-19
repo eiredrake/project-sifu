@@ -95,3 +95,22 @@ test('the motion light exposes a usable service door', () => {
   }));
   expect(selectAction(lit.state, 'travel:BA', module).state.currentRoomId).toBe('BA');
 });
+
+test('Wrong Shadow restores its pending narration and records exactly one outcome', () => {
+  const narration = 'Your shadow stops under a fire escape. You take another step. ' +
+    'It stays there, then turns its head to look at you.';
+  const outcome = 'The wrong shadow rattles you. You lose 1 Sanity.';
+  const pending = discover(8);
+  const restored = restoreSession(JSON.parse(JSON.stringify(pending)), module);
+  expect(restored.state.pendingRoll).toMatchObject({ actionId: 'alley:sanity', diceExpression: '1d10' });
+  expect(module.scenePrompt?.(restored.state)).toMatchObject({ title: narration });
+  const failed = submitRoll(restored.state, [1], module);
+  expect(failed.state.pendingRoll).toBeNull();
+  expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: { kind: 'error', message: outcome, presentation: 'scene-result' } }));
+  const resumed = restoreSession(JSON.parse(JSON.stringify(failed)), module);
+  expect(module.scenePrompt?.(resumed.state)).toBeUndefined();
+  expect(resumed.events.flatMap((event) =>
+    event.type === 'textOutput' && event.target === 'sceneLog' && !event.logDivider ? [event.text] : [])).toEqual([narration, outcome]);
+  expect(resumed.events.some((event) => event.type === 'toastRequested')).toBe(false);
+});

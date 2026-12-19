@@ -34,3 +34,7 @@
   overflow-wrap: anywhere;
 }
 .inventory-status { color: var(--accent); padding-inline: .25rem; }
+
+.inventory-row-actions .engine-action-button svg {
+  fill: currentColor;
+}

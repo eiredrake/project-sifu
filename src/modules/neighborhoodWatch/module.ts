@@ -29,13 +29,13 @@ import { locationRanges, type LocationType } from './locationTypes';
 import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
 import { resolveCheck, type Check } from './savingThrows';
-import { alleyChecks, type AlleyEvent } from './alleyEvents';
+import { alleyChecks, alleyEventNarration, type AlleyEvent } from './alleyEvents';
 import type { ModulePreferences } from '../../engine/modulePreferences';
 import { findGear, gearTable, type GearInstance } from './gear';
 import { locationEdit, locationName } from './locationNames';
 import { generateScene, locations } from './sceneTables';
 import { changeWeather, startTime, type NeighborhoodTime } from './weather';
-import { brokenVehicle, roadChecks, workingVehicle } from './roadEvents';
+import { brokenVehicle, roadChecks, roadEventNarration, workingVehicle } from './roadEvents';
 import { scarecrow, sceneAdversary } from './melee';
 import { encounterLoot, inMelee, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
 
@@ -593,6 +593,12 @@ function prepareRoad(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
   return { ...session, time, exits, scenes: { ...session.scenes, [id]: updated } };
 }
 
+/** Presents a resolved location check in the Scene Prompt without persisting a notification. */
+function eventResult(message: string, success: boolean): ModuleRequest {
+  return { type: 'showToast', toast: { kind: success ? 'success' : 'error',
+    presentation: 'scene-result', message } };
+}
+
 /** Saves a Road outcome and optionally crosses its cleared obstruction. */
 function finishRoad(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene,
   message: string, destination?: LocationId): readonly ModuleRequest[] {
@@ -654,8 +660,9 @@ function handleRoad(session: NeighborhoodWatchState, actionId: string, face?: nu
       ...(id === 'wade' ? { conditions: [...new Set([...(fields.conditions ?? []), 'Diseased'])] } : {}),
     },
   } };
-  return finishRoad(next, { ...scene, roadEvent: resolved }, outcomes[id][success ? 0 : 1],
-    crossed ? event.target : undefined);
+  const message = outcomes[id][success ? 0 : 1];
+  return [...finishRoad(next, { ...scene, roadEvent: resolved }, message, crossed ? event.target : undefined),
+    eventResult(message, success)];
 }
 
 type AlleyCheckId = keyof typeof alleyChecks;
@@ -805,30 +812,35 @@ function handleAlley(
   const wounded = () => saveFields({
     ...fields, health: Math.max(0, fields.health - 1), wounds: (fields.wounds ?? 0) + 1,
   });
+  /** Saves the Alley check outcome and presents the same message to the player. */
+  const finishCheck = (updated: NeighborhoodWatchState, outcome: AlleyEvent, message: string) =>
+    [...finishAlley(updated, scene, outcome, message), eventResult(message, success)];
   switch (checkId) {
-    case 'avoid': return finishAlley(success ? session : wounded(), scene, resolved,
+    case 'avoid': return finishCheck(success ? session : wounded(), resolved,
       success ? 'You dodge the falling ladder.' : 'The ladder hits you. Take a 1-point wound and lose 1 Health.');
-    case 'wade': return finishAlley(success ? session : saveFields({ ...fields,
+    case 'wade': return finishCheck(success ? session : saveFields({ ...fields,
       conditions: [...new Set([...(fields.conditions ?? []), 'Diseased'])],
-    }), scene, resolved, success ? 'You wade through without getting sick.' : 'You wade through and become diseased.');
-    case 'notice': return finishAlley(session, scene, resolved,
+    }), resolved, success ? 'You wade through without getting sick.' : 'You wade through and become diseased.');
+    case 'notice': return finishCheck(session, resolved,
       success ? 'You spot a clue: a brass key tag marked “Laundry 3” beside the last print.' : 'You find nothing further.');
-    case 'lockpick': return finishAlley(success ? cleared : session, scene,
+    case 'lockpick': return finishCheck(success ? cleared : session,
       success ? resolved : { ...resolved, resolved: false },
       success ? 'You pick the lock and reopen the service gate.' : 'The service gate stays shut.');
     case 'push': {
-      if (!success || !event.target) return finishAlley(wounded(), scene, resolved,
+      if (!success || !event.target) return finishCheck(wounded(), resolved,
         'The fire drives you back. Take a 1-point wound and lose 1 Health.');
-      const [saved] = finishAlley(cleared, scene, resolved, 'You get past the smoke. The route is usable.');
+      const message = 'You get past the smoke. The route is usable.';
+      const [saved] = finishAlley(cleared, scene, resolved, message);
       if (saved.type !== 'replaceModuleState') return [];
       const updated = saved.moduleState as NeighborhoodWatchState;
-      return travelTo(updated, event.target);
+      return [...travelTo(updated, event.target), eventResult(message, success)];
     }
     case 'sanity': {
       const updated = success ? session : saveFields({ ...fields, sanity: Math.max(0, fields.sanity - 1) });
       const witnessed = context === 'supernatural' && traitBonus
         ? { ...updated, seenWorseDay: session.time?.day ?? 1 } : updated;
-      return finishAlley(witnessed, scene, resolved, success ? 'You steady yourself as the shadow fades.' : 'The wrong shadow rattles you. Lose 1 Sanity.');
+      return finishCheck(witnessed, resolved, success ? 'You steady yourself as the shadow fades.'
+        : 'The wrong shadow rattles you. You lose 1 Sanity.');
     }
   }
 }
@@ -920,6 +932,13 @@ const moduleDefinition = {
     const session = state.moduleState as NeighborhoodWatchState | undefined;
     if (!session || session.gameOver) return undefined;
     const scene = session.scenes?.[session.currentLocationId];
+    const pendingAction = state.pendingRoll?.actionId;
+    const eventText = scene && pendingAction === 'dodge-car' && !scene.dodgeResolved ? carWarning
+      : pendingAction?.startsWith('road:') && scene?.roadEvent && !scene.roadEvent.resolved
+        ? roadEventNarration(scene.roadEvent.id)
+        : pendingAction?.startsWith('alley:') && scene?.alleyEvent && !scene.alleyEvent.resolved
+          ? alleyEventNarration(scene.alleyEvent.id) : undefined;
+    if (eventText) return { title: eventText, narratesRoll: true };
     const opening = openingAnnouncement(scene);
     return (!state.pendingRoll ? interactionPrompt(scene) : undefined) ??
       (opening ? { title: opening, placement: 'encounter' } : meleeScenePrompt(scene));
@@ -1405,8 +1424,6 @@ const moduleDefinition = {
         },
         ...locationRequests(updated),
         ...communicationNotices(session, updated),
-        ...(preparedScene && !preparedScene.dodgeResolved
-          ? [gameplayNotice(carWarning, 'error')] : []),
       ];
     }
         
@@ -1472,7 +1489,7 @@ const moduleDefinition = {
           { type: 'replaceModuleState', moduleState: updated },
           ...locationRequests(updated, false),
           ...(scene.log ? [logText(outcome)] : showSceneLog(nextScene)),
-          gameplayNotice(outcome, check.success ? 'success' : 'error'),
+          eventResult(outcome, check.success),
         ];
       }
       return [];

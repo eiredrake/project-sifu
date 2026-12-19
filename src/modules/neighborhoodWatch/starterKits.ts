@@ -12,6 +12,7 @@ export const examineExtraGearPrefix = extraGearActionPrefix + 'examine:';
 // Provisional starting cash and prices for playtesting.
 export const startingGearBudget = 60;
 const gearPrices = {
+  food: 2, water: 2,
   'cheap-katana': 30, 'kitchen-knife': 8, 'brass-knuckles': 10, 'baseball-bat': 12,
   'civilian-vest': 25, 'civilian-helmet': 15, lockpicks: 12, flashlight: 8, rope: 10,
 } as const satisfies Partial<Record<GearId, number>>;
@@ -44,12 +45,13 @@ export function extraGearField(session: NeighborhoodWatchState): ModuleForm['fie
     counter: { primary: '$' + fundsLeft(session) + ' remaining', secondary: used + '/' + total + ' slots used' },
     rows: (Object.keys(gearPrices) as ExtraGearId[]).map((id) => {
       const selected = session.extraStartingGear?.includes(id) ?? false;
-      const { name } = gearTable[id];
+      const { name, stackRule } = gearTable[id];
       const verb = selected ? 'Sell Back' : 'Buy';
       const price = selected ? session.extraStartingGearPrices?.[id] ?? gearPrices[id] : gearPrices[id];
       const { used: slots } = carryingCapacity({ inventory: [{ itemId: id, quantity: 1 }] });
       return { id, name, quantity: selected ? 1 : 0,
-        detail: '$' + price + ' · ' + slots + (slots === 1 ? ' slot' : ' slots'),
+        detail: '$' + price + ' · ' + (stackRule === 'ration' ? 'Stacks with rations' :
+          slots + (slots === 1 ? ' slot' : ' slots')),
         commands: [
           { kind: 'Examine', id: examineExtraGearPrefix + id, label: 'Examine ' + name },
           { kind: verb, id: extraGearActionPrefix + (selected ? 'remove:' : 'add:') + id,
@@ -118,10 +120,12 @@ function loadout(session: NeighborhoodWatchState, id: StarterKitId): Neighborhoo
   const inventory = [...session.inventory];
   for (const itemId of ['food', 'water'] as const) {
     const quantity = inventory.reduce((total, stack) => total + (stack.itemId === itemId ? stack.quantity : 0), 0);
-    if (quantity >= 3) continue;
+    const purchased = session.extraStartingGear?.includes(itemId) ? 1 : 0;
+    const added = Math.max(0, 3 - quantity) + purchased;
+    if (added === 0) continue;
     const index = inventory.findIndex((stack) => stack.itemId === itemId);
-    if (index < 0) inventory.push({ itemId, quantity: 3 });
-    else inventory[index] = { ...inventory[index], quantity: inventory[index].quantity + 3 - quantity };
+    if (index < 0) inventory.push({ itemId, quantity: added });
+    else inventory[index] = { ...inventory[index], quantity: inventory[index].quantity + added };
   }
   for (const itemId of [...items, ...(worn === undefined ? [] : [worn]), 'top', 'pants', 'footwear']) {
     const stack = { itemId, quantity: 1 };
@@ -131,6 +135,7 @@ function loadout(session: NeighborhoodWatchState, id: StarterKitId): Neighborhoo
   }
   if (pistolRounds) inventory.push({ itemId: 'pistol-ammunition', quantity: pistolRounds });
   for (const itemId of session.extraStartingGear ?? []) {
+    if (gearTable[itemId].stackRule === 'ration') continue;
     inventory.push({ itemId, quantity: 1, instanceId: 'starter-purchase-' + itemId });
   }
   return { ...session, inventory, capacityGear };

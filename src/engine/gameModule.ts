@@ -45,6 +45,8 @@ export type GameModule = {
     readonly detail?: string;
     readonly actionableItem?: ActionableItem;
     readonly backgroundRoll?: boolean;
+    /** Keeps the narration visible during manual entry and ahead of the previous roll result. */
+    readonly narratesRoll?: boolean;
     readonly placement?: 'encounter';
     readonly unavailableActions?: readonly string[];
     readonly facts?: readonly string[];
