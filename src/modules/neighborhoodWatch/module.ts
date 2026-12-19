@@ -1,3 +1,4 @@
+import { adversaryInteraction } from './adversaryActions';
 import { rollPercentile, percentileValues } from './percentileTables';
 import { extraGearActionPrefix, extraGearFields, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
@@ -274,7 +275,8 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
     { type: 'offerAction', actionId: 'melee:start', label: 'Roll Initiative', startsRoll: true,
       placement: 'encounter', actionSymbol: 'combat' },
     fleeAction(session, true),
-    { type: 'offerAction', actionId: 'melee:opening-stealth', label: 'Stealth', startsRoll: true },
+    { type: 'offerAction', actionId: 'melee:opening-stealth', label: 'Stealth', startsRoll: true,
+      placement: 'encounter' },
   ];
   if (scene?.hiddenFromEncounter || isProtectedChild(scene)) return [];
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') {
@@ -474,7 +476,7 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
       return { type: 'offerAction' as const, actionId: `travel:${target}`,
         label: direction, direction: direction[0] as 'N' | 'E' | 'S' | 'W', dashboardIcon: { North: '↑', South: '↓', East: '→', West: '←' }[direction],
         ...(!blocked && serviceDoor ? { description: 'Service door' } : {}),
-        ...(blocked ? { icon: obstruction.kind === 'locked-door' ? 'lock' as const : 'barrier' as const,
+        ...(blocked ? { directionUnavailable: !canReopen, icon: obstruction.kind === 'locked-door' ? 'lock' as const : 'barrier' as const,
           description: canReopen ? 'Reopen gate (' + direction + ')' : label } : {}) };
     })),
   ];
@@ -873,7 +875,7 @@ const moduleDefinition = {
     const scene = session.scenes?.[session.currentLocationId];
     const opening = openingAnnouncement(scene);
     return (!state.pendingRoll ? interactionPrompt(scene) : undefined) ??
-      (opening ? { title: opening } : meleeScenePrompt(scene));
+      (opening ? { title: opening, placement: 'encounter' } : meleeScenePrompt(scene));
   },
 
   gameOver(state) {
@@ -884,10 +886,36 @@ const moduleDefinition = {
   },
 
   handleRequest(request: Parameters<NonNullable<GameModule['handleRequest']>>[0],
-    catalog: readonly CreationTrait[] = []) {
+    catalog: readonly CreationTrait[] = []): readonly ModuleRequest[] {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
       : undefined;
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
+    if (request.type === 'performAction' && request.itemId.startsWith('adversary:')) {
+      const offered = combatSession && activeScene && request.state.currentRoomId === activeScene.locationId
+        ? adversaryInteraction(combatSession, activeScene, request.state.pendingRoll !== null)?.item : undefined;
+      if (!combatSession || !activeScene || offered?.id !== request.itemId ||
+          !offered.actions.includes(request.actionType)) throw new Error('That encounter action is no longer available.');
+      if (request.actionType === 'examine') {
+        const target = sceneAdversary(activeScene.encounter);
+        if (!target) return [];
+        return [{ type: 'requestForm', form: { id: 'examine:' + offered.id, title: target.name,
+          presentation: 'prompt', submitLabel: '', fields: [
+            { id: 'description', label: '', kind: 'display', value: target.description },
+          ], ...(target.image ? { image: { source: target.image, alt: target.name + ' portrait' } } : {}) } }];
+      }
+      if (request.actionType === 'flee') {
+        const route = fleeAction(combatSession);
+        if (route.type !== 'offerAction') return [];
+        return [{ type: 'requestForm', form: { id: 'flee:' + offered.id, title: 'Flee',
+          presentation: 'prompt', submitLabel: '', fields: [
+            { id: 'routes', label: '', kind: 'display', value: route.description ?? '' },
+            ...(route.choices ?? []).map(({ actionId, label }) => ({ id: actionId,
+              kind: 'choice' as const, label, description: '', preview: '', action: { id: actionId, label } })),
+          ] } }];
+      }
+      return moduleDefinition.handleRequest({ type: 'actionSelected', state: request.state,
+        actionId: request.actionType === 'stealth' ? 'melee:opening-stealth' : 'melee:start' }, catalog);
+    }
     if (combatSession && request.type === 'actionSelected' &&
         (request.actionId.startsWith(examineInventoryPrefix) || request.actionId.startsWith(discardInventoryPrefix))) {
       if (inMelee(activeScene) && request.actionId.startsWith(discardInventoryPrefix)) {

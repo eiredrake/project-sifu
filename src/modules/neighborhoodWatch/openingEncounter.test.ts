@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { EngineResult } from '../../engine/applyModuleRequests';
-import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { withCreationPoints } from './creationTestFixtures';
 import { neighborhoodWatchModule as module } from './module';
@@ -88,4 +88,48 @@ test('an ambush keeps the existing surprise initiative and offers no opening cho
   const enemy = submitRoll(submitRoll(ambush.state, [8], module).state, [1], module);
   expect(saved(enemy).scenes?.AA?.melee).toMatchObject({ phase: 'attack', acting: 'enemy' });
   expect(module.scenePrompt?.(enemy.state)?.title).toContain('Mugger attacks');
+});
+
+test('actionable looter shares valid encounter choices and reaches player and defense prompts', () => {
+  const opened = looter();
+  const view = module.gameViews?.encounter?.(opened.state)?.interaction;
+  expect(view).toMatchObject({ before: 'A ', after: ' is here.',
+    item: { phrase: 'looter', actions: ['examine', 'attack', 'flee', 'stealth'] } });
+  if (!view) throw new Error('Missing looter interaction.');
+  const { id } = view.item;
+  const examined = performAction(opened.state, id, 'examine', module);
+  expect(examined.state).toBe(opened.state);
+  expect(examined.events).toContainEqual(expect.objectContaining({
+    type: 'formRequested', form: expect.objectContaining({
+      title: 'Looter', fields: [expect.objectContaining({ kind: 'display', value: expect.any(String) })],
+    }),
+  }));
+  const fleeing = performAction(opened.state, id, 'flee', module);
+  expect(fleeing.state).toBe(opened.state);
+  expect(fleeing.events).toContainEqual(expect.objectContaining({
+    type: 'formRequested', form: expect.objectContaining({ title: 'Flee' }),
+  }));
+  expect(performAction(opened.state, id, 'stealth', module).state.pendingRoll?.actionId)
+    .toBe('melee:opening-stealth:roll');
+  const initiative = performAction(opened.state, id, 'attack', module);
+  expect(initiative.state.pendingRoll?.actionId).toBe('melee:roll');
+  const turn = submitRoll(submitRoll(initiative.state, [8], module).state, [1], module);
+  expect(module.scenePrompt?.(turn.state)).toMatchObject({
+    title: 'It’s your turn!', facts: ['Health: 10', 'Weapon: Fists'],
+    unavailableActions: ['Stealth'],
+  });
+  expect(turn.events.filter(({ type }) => type === 'actionOffered')).toEqual(
+    expect.arrayContaining(['Attack!', 'Equip Weapon', 'Inventory', 'Flee'].map((label) =>
+      expect.objectContaining({ label }))),
+  );
+  expect(() => performAction(turn.state, id, 'stealth', module)).toThrow();
+  const attack = selectAction(turn.state, 'melee:attack', module);
+  const miss = submitRoll(attack.state, [1], module);
+  expect(miss.state.pendingRoll?.owner).toBe('adversary');
+  const incoming = submitRoll(miss.state, [5], module);
+  expect(incoming.events).toContainEqual(expect.objectContaining({
+    type: 'actionOffered', actionId: 'melee:Dodge',
+  }));
+  expect(incoming.events.some((event) => event.type === 'actionOffered' &&
+    event.actionId.startsWith('travel:'))).toBe(false);
 });

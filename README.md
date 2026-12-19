@@ -287,8 +287,11 @@ Release PROD and Deploy PROD are deferred.
 - [AI collaborator instructions](AGENTS.md)
 - [Coding standards](docs/CODING_STANDARDS.md)
 
-The Dashboard arranges travel in a fixed compass grid. Other actions default
-to icons. Turn on **Show button labels** in an individual game's Settings to
+Select an adversary’s underlined name or use its toolbar to examine it or
+choose an available encounter action.
+
+The Dashboard keeps all nine positions visible in its compass grid and dims
+unavailable directions. Other actions default to icons. Turn on **Show button labels** in an individual game's Settings to
 show labels alongside them. The setting travels with full-game exports.
 
 To enable the Neighborhood Watch test Spawn menu in a local development

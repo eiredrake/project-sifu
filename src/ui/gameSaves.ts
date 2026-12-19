@@ -208,6 +208,7 @@ function validEvent(event: unknown): boolean {
             (typeof field.value === 'number' && Number.isFinite(field.value))))));
     case 'actionOffered':
       return typeof event.actionId === 'string' && typeof event.label === 'string' &&
+        (event.directionUnavailable === undefined || typeof event.directionUnavailable === 'boolean') &&
         (event.direction === undefined || (typeof event.direction === 'string' &&
           ['NW', 'N', 'NE', 'W', 'Up', 'Down', 'E', 'SW', 'S', 'SE'].includes(event.direction))) &&
         (event.actionImage === undefined || typeof event.actionImage === 'string') &&

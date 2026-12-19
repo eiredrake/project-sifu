@@ -50,5 +50,6 @@ export type GameViews = {
   readonly encounter?: (state: GameState) => ((NPC | Adversary) & {
     readonly status?: string;
     readonly notice?: string;
+    readonly interaction?: { readonly before: string; readonly after: string; readonly item: ActionableItem };
   }) | undefined;
 };

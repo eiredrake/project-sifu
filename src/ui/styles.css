@@ -1170,3 +1170,14 @@ main:has([data-dice-visible="true"]) #dice-tray {
   cursor: pointer;
   font-weight: 700;
 }
+
+.exploration-dashboard .engine-direction-grid,
+.exploration-dashboard .dashboard-actions:not(:empty) {
+  padding: .35rem;
+  border: 1px solid var(--module-accent, var(--accent));
+  border-radius: .65rem;
+}
+
+.encounter-sentence { margin: 0; }
+.encounter-sentence .narration-action { text-decoration: underline; }
+.encounter-sentence .narration-item-options button svg { width: 1em; height: 1em; vertical-align: -.1em; }

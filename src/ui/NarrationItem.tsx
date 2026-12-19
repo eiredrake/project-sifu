@@ -17,7 +17,7 @@ export function NarrationItem({ item, disabled, onSelect }: {
 /** Opens a menu of module-supplied choices and dispatches only a selected choice. */
 export function ActionMenu<Action extends string>({ label, choices, disabled, inline, description, items, onSelect, triggerContent, compact, openRequest, holdToOpen }: {
   label: string;
-  choices: readonly { action: Action; label: string }[];
+  choices: readonly { action: Action; label: string; unavailable?: boolean; content?: ReactNode }[];
   disabled: boolean;
   inline?: boolean;
   description?: string;
@@ -34,6 +34,7 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
   const popup = useRef<HTMLSpanElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const firstAvailable = choices.findIndex(({ unavailable }) => !unavailable);
   const previousRequest = useRef(openRequest);
   useLayoutEffect(() => {
     if (openRequest !== undefined && openRequest !== previousRequest.current && !disabled) setOpen(true);
@@ -106,12 +107,12 @@ export function ActionMenu<Action extends string>({ label, choices, disabled, in
       role="group" aria-label={label + ' actions'} ref={popup} tabIndex={-1}>
       {items ? <ItemSummary summary={description} items={items} />
         : description && <span className="action-menu-description">{description}</span>}
-      {choices.map(({ action, label }, index) => <button type="button" key={action}
-        ref={index === 0 ? firstAction : undefined} disabled={disabled} onClick={() => {
+      {choices.map(({ action, label, unavailable, content }, index) => <button type="button" key={action}
+        ref={index === firstAvailable ? firstAction : undefined} disabled={disabled || unavailable} onClick={() => {
           setOpen(false);
           trigger.current?.focus();
           onSelect(action);
-        }}>{label}</button>)}
+        }}>{content ?? label}</button>)}
     </span>}
   </span>;
 }

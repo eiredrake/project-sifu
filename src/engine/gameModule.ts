@@ -43,6 +43,7 @@ export type GameModule = {
     readonly detail?: string;
     readonly actionableItem?: ActionableItem;
     readonly backgroundRoll?: boolean;
+    readonly placement?: 'encounter';
     readonly unavailableActions?: readonly string[];
     readonly facts?: readonly string[];
     readonly actionRows?: readonly (readonly string[])[];

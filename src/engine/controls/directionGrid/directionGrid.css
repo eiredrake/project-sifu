@@ -13,3 +13,5 @@
 }
 
 .engine-direction-cell .engine-action-button { inline-size: 100%; }
+
+.engine-direction-cell .engine-action-button:disabled { filter: grayscale(1); }

@@ -137,7 +137,8 @@ export function ModuleGame({
   const choiceTarget = offeredPrompt?.actionableItem;
   const choiceKey = choiceTarget && JSON.stringify([choiceTarget.id, choiceTarget.actions]);
   const [dismissedChoice, setDismissedChoice] = useState<string>();
-  const scenePrompt = choiceKey && choiceKey === dismissedChoice ? undefined : offeredPrompt;
+  const inlineOpening = offeredPrompt?.placement === 'encounter' && !play.state.pendingRoll;
+  const scenePrompt = inlineOpening || (choiceKey && choiceKey === dismissedChoice) ? undefined : offeredPrompt;
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
   const sceneResult = toasts.find(({ presentation }) => presentation === 'scene-result');
   const gameplayNotice = toasts.find(({ presentation }) => presentation === 'gameplay');
@@ -409,7 +410,18 @@ export function ModuleGame({
   function chooseItemAction(id: string, action: ItemActionType): void {
     try {
       setPlayError('');
-      applyResult(performAction(state, id, action, gameModule));
+      const result = performAction(state, id, action, gameModule);
+      const requested = result.events.find((event) => event.type === 'formRequested' &&
+        event.form.presentation === 'prompt');
+      if (requested?.type === 'formRequested') {
+        setPromptError('');
+        setPrompt(requested.form);
+        return;
+      }
+      applyResult(result);
+      if ((action === 'attack' || action === 'stealth') && result.state.pendingRoll) {
+        startAttackRoll.current = result.state.pendingRoll;
+      }
       setPromptRevision((revision) => revision + 1);
     } catch (error) {
       setPlayError(error instanceof Error ? error.message : 'Could not use that item.');
@@ -545,8 +557,10 @@ export function ModuleGame({
                 onSelect={chooseItemAction} />)}
           </p>))}
       </section>
-      {encounter && <AdversaryRow key={encounter.id} encounter={encounter} showLabels={showButtonLabels}>
-        {!pending && actions.filter(({ placement }) => placement === 'encounter')
+      {encounter && <AdversaryRow key={encounter.id} encounter={encounter} showLabels={showButtonLabels}
+        disabled={areControlsDisabled} onAction={chooseItemAction}>
+        {!pending && actions.filter(({ placement, actionSymbol }) =>
+          placement === 'encounter' && (!encounter.interaction || actionSymbol === 'loot'))
           .map((action) => renderAction(action, true))}
       </AdversaryRow>}
 
@@ -568,16 +582,16 @@ export function ModuleGame({
           <h2>Dashboard</h2>
           <div className="dashboard-layout">
             {!pending && actions.some(({ direction }) => direction) && <DirectionGrid disabled={areControlsDisabled}
-              exits={actions.flatMap(({ direction, label, icon, description, actionId, actionImage }) =>
-                direction ? [{ direction, label, description, image: actionImage,
+              exits={actions.flatMap(({ direction, label, icon, description, actionId, actionImage, directionUnavailable }) =>
+                direction ? [{ direction, label, description, image: actionImage, unavailable: directionUnavailable,
                   status: icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />,
                   onSelect: () => handleAction(actionId) }] : [])}
               renderVerticalMenu={(choices) => <ActionMenu label="Up / Down"
-                disabled={areControlsDisabled}
+                disabled={areControlsDisabled || choices.every(({ unavailable }) => unavailable)}
                 compact={{ showLabel: true, icon: choices.map((choice) =>
                   <span key={choice.direction}>{choice.status}</span>) }}
-                choices={choices.map(({ direction, description }) =>
-                  ({ action: direction, label: description ?? direction }))}
+                choices={choices.map(({ direction, description, unavailable }) =>
+                  ({ action: direction, label: description ?? direction, unavailable }))}
                 onSelect={(direction) => choices.find((choice) => choice.direction === direction)?.onSelect()} />} />}
             <div className="dashboard-actions">
               {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={faBoxOpen} />}
@@ -633,6 +647,7 @@ export function ModuleGame({
           handleAction(gameOver.recoveryAction);
         }} onStartNewGame={onStartNewGame} />}
       {prompt && !gameOver && <TextPrompt form={prompt} error={promptError} disabled={areControlsDisabled}
+        onChoice={(id) => { setPrompt(undefined); handleAction(id); }}
         onCancel={() => setPrompt(undefined)} onSave={(data) => {
           try {
             const result = submitForm(state, prompt.id, Object.fromEntries(
