@@ -298,6 +298,13 @@ To enable the Neighborhood Watch test Spawn menu in a local development
 session, set the VITE_SIFU_DEBUG_SPAWN environment variable to 1 before
 starting Vite. Regular builds leave the menu hidden.
 
+## Neighborhood Watch safehouses and missions
+
+New playthroughs begin at a known House with a few familiar landmarks.
+Open Missions in the game menu to see supply requests and accept assignments.
+Safehouses support rest and storage. Claiming an abandoned building adds a
+repair mission. A carried radio or phone can receive matching remote offers.
+
 ## Neighborhood Watch NPC interactions
 
 Help reassures the lost child. Rescue starts an escort to an open neighboring

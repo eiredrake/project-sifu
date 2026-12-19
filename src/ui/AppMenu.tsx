@@ -1,4 +1,5 @@
 import { UpdateDialog } from './UpdateDialog';
+import { MissionJournal } from './MissionJournal';
 import { GameLog } from './GameLog';
 import { DiceSettings } from './DiceSettings';
 import type { DiceSettingsApi } from './dicePreferences';
@@ -48,6 +49,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
   const missingStartup = startup.startsWith('module:') &&
     !library.modules.some((module) => startup === 'module:' + module.id);
   const [showUpdates, setShowUpdates] = useState(false);
+  const [showMissions, setShowMissions] = useState(false);
   const [showGameLog, setShowGameLog] = useState(false);
   const active = library.saved.games.find(({ id }) => id === library.opened?.gameId);
   const [view, setView] = useState<View | null>(null);
@@ -147,6 +149,10 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => setShowGameLog(true))}>
               View Game Log
+            </button>}
+            {active && library.opened?.gameModule.missions && <button type="button" className="menu-entry"
+              aria-haspopup="dialog" onClick={() => runAction(() => setShowMissions(true))}>
+              Missions
             </button>}
           </nav>
         )}
@@ -263,6 +269,11 @@ export function AppMenu(props: AppMenuProps): ReactElement {
           </section>
         )}
       </div>
+      {showMissions && active && <MissionJournal
+        missions={library.opened?.gameModule.missions?.(active.snapshot.state) ?? []}
+        disabled={library.isBusy || isRolling} notice={library.notice}
+        onAction={(id) => { void library.selectViewAction(active, id); }}
+        onClose={() => setShowMissions(false)} />}
       {showGameLog && active && <GameLog key={active.id}
         entries={library.opened?.gameModule.gameLog?.(active.snapshot.state) ?? []}
         onClose={() => setShowGameLog(false)} />}

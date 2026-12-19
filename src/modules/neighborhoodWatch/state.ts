@@ -1,4 +1,5 @@
 import type { CoverObject } from './cover';
+import type { NeighborhoodWorld } from './world';
 import type { ExtraGearId, StarterKitId } from './starterKits';
 import type { EquipmentSlot } from './gear';
 import type { Adversary, CharacterInventory, CharacterSheet, NPC } from '../../engine/character.ts';
@@ -118,6 +119,7 @@ export type NeighborhoodWatchState = {
   readonly defaultDefense?: Defense;
   readonly time?: NeighborhoodTime;
   readonly currentLocationId: LocationId;
+  readonly world?: NeighborhoodWorld;
   readonly blocksTraveled?: number;
   readonly previousLocationId?: LocationId;
   readonly escort?: { readonly origin: LocationId; readonly destination: LocationId;
@@ -168,6 +170,7 @@ const startingCustomizationPoints = 50;
 export function createInitialState(name = generateName()): NeighborhoodWatchState {
   return {
     currentLocationId: 'AA',
+    world: { locations: {}, missions: {} },
     character: {
       id: 'player', description: '',
       name,

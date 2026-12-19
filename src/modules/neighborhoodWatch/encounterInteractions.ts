@@ -88,7 +88,12 @@ export function chooseInteraction(session: NeighborhoodWatchState, scene: Neighb
   const escort = session.escort;
   if (escort?.itemId === itemId && action === 'leave') {
     const origin = session.scenes?.[escort.origin];
+    const world = session.world;
+    const missionId = 'escort:' + escort.destination + ':' + escort.origin;
+    const mission = world?.missions[missionId];
     const abandoned: NeighborhoodWatchState = { ...session, escort: undefined,
+      ...(world && mission ? { world: { ...world, missions: { ...world.missions,
+        [missionId]: { ...mission, status: 'declined' as const } } } } : {}),
       scenes: origin ? { ...session.scenes, [escort.origin]: { ...origin, interaction: 'left' } } : session.scenes };
     return appendOutcome(abandoned, 'You end the escort.');
   }
@@ -99,10 +104,16 @@ export function chooseInteraction(session: NeighborhoodWatchState, scene: Neighb
   if (action === 'rescue') {
     if (escort) throw new Error('Finish the current escort first.');
     const exits = exitsFor(scene.locationId).filter(({ target }) => openRoute(session, scene.locationId, target));
-    const route = exits.find(({ target }) => isSafe(session.scenes?.[target])) ??
+    const safehouse = (Object.keys(session.world?.locations ?? {}) as LocationId[]).find(
+      (id) => id !== scene.locationId && session.world?.locations[id]?.safehouse === 'open');
+    const route = safehouse ? { target: safehouse } : exits.find(({ target }) => isSafe(session.scenes?.[target])) ??
       exits.find(({ target }) => !session.scenes?.[target]) ?? exits[0];
     if (!route) return { session, message: 'No exit is open. Clear a route before escorting the child, or choose Leave.' };
-    return appendOutcome({ ...session, escort: { origin: scene.locationId, destination: route.target,
+    const world = session.world;
+    return appendOutcome({ ...session, ...(world && safehouse ? { world: { ...world,
+      missions: { ...world.missions, ['escort:' + safehouse + ':' + scene.locationId]:
+        { status: 'accepted' as const, home: safehouse } } } } : {}),
+      escort: { origin: scene.locationId, destination: route.target,
       itemId: itemId + ':escort', name: 'the lost child' } },
     'The lost child follows you.', 'escorting');
   }

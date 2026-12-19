@@ -325,6 +325,7 @@ export async function loadModule(id: string): Promise<{
       gameModule: {
         gameViews: views,
         introduction: gameModule.introduction,
+        missions: typeof gameModule.missions === 'function' ? gameModule.missions.bind(gameModule) : undefined,
         gameLog: typeof gameModule.gameLog === 'function' ? gameModule.gameLog.bind(gameModule) : undefined,
         setupStatus: typeof gameModule.setupStatus === 'function'
           ? gameModule.setupStatus.bind(gameModule) : undefined,

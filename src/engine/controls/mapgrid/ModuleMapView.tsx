@@ -71,7 +71,7 @@ function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): Re
           return (
             <g key={cell.id} transform={`translate(${x} ${y})`}
               className="shared-map-cell" role="button" aria-label={label}
-              data-cell-id={cell.id} data-highlighted={cell.highlighted}
+              data-tint={cell.tint} data-cell-id={cell.id} data-highlighted={cell.highlighted}
               data-muted={cell.muted} data-pulse={cell.pulse} aria-pressed={cell.selected}
               aria-disabled={unavailable} tabIndex={unavailable ? undefined : 0}
               onPointerDown={(event) => {

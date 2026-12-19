@@ -14,6 +14,7 @@ export type MapCell = {
   readonly icons?: readonly MapIcon[];
   readonly selected?: boolean;
   readonly highlighted?: boolean;
+  readonly tint?: 'safe' | 'danger';
   readonly muted?: boolean;
   readonly pulse?: boolean;
   readonly disabled?: boolean;

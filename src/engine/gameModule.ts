@@ -1,3 +1,4 @@
+import type { Mission } from './missions';
 import type { Narration } from './controls/narration/narration';
 import type { ActionableItem } from './actionableItems';
 import type { ModuleFormControls } from './moduleForm';
@@ -17,6 +18,7 @@ export type GameLogEntry = {
 export type GameModule = {
   /** Optional reader content shown when starting a new playthrough. */
   readonly introduction?: Narration;
+  readonly missions?: (state: GameState) => readonly Mission[];
   /** Identifies actions that can be used without interrupting a pending roll. */
   readonly canActDuringRoll?: (actionId: string, state: GameState) => boolean;
   /** Identifies the actor for older saved rolls without ownership metadata. */

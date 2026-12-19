@@ -124,3 +124,15 @@
   block-size: 100%;
   object-fit: contain;
 }
+
+.shared-map-cell[data-tint="safe"] .shared-map-hit {
+  fill: rgb(44 158 73 / 35%);
+}
+.shared-map-cell[data-tint="danger"] .shared-map-hit {
+  fill: rgb(193 52 53 / 40%);
+}
+
+.shared-map-cell[data-tint][data-highlighted="true"] .shared-map-outline {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}

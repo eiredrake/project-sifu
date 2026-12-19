@@ -1,3 +1,4 @@
+import { isNeighborhoodWorld } from './world';
 import { isCoverList } from './cover';
 import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
 import { canUsePower } from './poolOutcomes';
@@ -183,6 +184,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
       !isStarterKitSelection(session.starterKitId, session.starterKitCost) ||
+      (session.world !== undefined && !isNeighborhoodWorld(session.world)) ||
       (session.extraStartingGear !== undefined && !isExtraStartingGear(session.extraStartingGear)) ||
       (session.equippedWeaponId !== undefined && typeof session.equippedWeaponId !== 'string') ||
       (session.equippedWeaponStack !== undefined && (!isEquippedWeaponStack(session.equippedWeaponStack) ||
@@ -338,7 +340,14 @@ export const gameViews: GameViews = {
         columns: 10,
         cells: locationIds.map((id) => ({
           label: id,
-          description: locations[id] ?? 'Undiscovered',
+          description: (() => {
+            const place = session.world?.locations[id];
+            if (!place) return locations[id] ?? 'Undiscovered';
+            if (!place.condition) return place.name + ' · Familiar landmark, not visited';
+            const observation = state.currentRoomId === id ? 'Current condition: ' : 'Last seen: ';
+            return [place.type, observation + place.condition, place.safehouse === 'open' ? 'Safehouse'
+              : place.safehouse === 'claimed' ? 'Claimed building' : undefined, place.danger].filter(Boolean).join(' · ');
+          })(),
           current: state.currentRoomId === id,
           ...(locations[id] ? { displayName: locationName(session, id), edit: locationEdit(id) } : {}),
         })),
@@ -347,12 +356,24 @@ export const gameViews: GameViews = {
         kind: 'grid' as const, shape: 'square' as const, name: 'Neighborhood map',
         columns: mapLabels.length, rows: mapLabels.length, columnLabels: mapLabels, rowLabels: mapLabels,
         cells: locationIds.map((id) => {
-          const type = locations[id];
+          const place = session.world?.locations[id];
+          const type = locations[id] ?? place?.type;
+          const scene = session.scenes?.[id];
+          const defeated = isDefeated(scene);
+          const danger = (!scene?.dodgeResolved && scene ? 'Skidding car' : undefined) ??
+            (scene?.roadEvent && !scene.roadEvent.resolved && scene.roadEvent.id === 'road-fire' ? 'Fire' : undefined) ??
+            (!defeated && (scene?.encounter?.kind === 'monster' || scene?.encounter?.opening)
+              ? 'Known adversary' : undefined) ??
+            (!defeated || place?.danger === 'Fire damage' ? place?.danger : undefined);
+          const safe = place?.safehouse === 'open';
           const current = state.currentRoomId === id;
-          return { id, name: type ? locationName(session, id) : `${id}: Unexplored`,
+          return { id, name: type ? (locations[id] ? locationName(session, id) : place?.name) : `${id}: Unexplored`,
             muted: !type, disabled: !type, highlighted: current, pulse: current,
-            ...(type ? { text: locationName(session, id),
-              icons: [{ glyph: locationIcons[type], label: type }] } : {}) };
+            tint: danger ? 'danger' as const : safe ? 'safe' as const : undefined,
+            ...(type ? { text: locations[id] ? locationName(session, id) : place?.name,
+              icons: [{ glyph: locationIcons[type], label: type },
+                ...(safe ? [{ glyph: '⌂', label: 'Safehouse' }] : []),
+                ...(danger ? [{ glyph: '⚠', label: danger }] : [])] } : {}) };
         }),
       } } : {}),
       data: { currentLocation: state.currentRoomId, discoveredLocations: locations },
