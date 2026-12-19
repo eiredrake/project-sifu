@@ -163,10 +163,11 @@ function selectStart(
 }
 
 /** Delivers a gameplay message through the shared timed notification queue. */
-function gameplayNotice(message: string, kind: 'info' | 'success' | 'error'): ModuleRequest {
+function gameplayNotice(message: string, kind: 'info' | 'success' | 'error',
+  channel?: import('../../engine/missions').Communication['channel']): ModuleRequest {
   const portrait = message.includes(scarecrow.name) && scarecrow.image
     ? { name: scarecrow.name, source: scarecrow.image } : undefined;
-  return { type: 'showToast', toast: { presentation: 'gameplay', message, kind,
+  return { type: 'showToast', toast: { presentation: 'gameplay', message, kind, ...(channel ? { channel } : {}),
     ...(portrait ? { portrait } : {}) } };
 }
 
@@ -453,7 +454,7 @@ function resolveFlee(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
 /** Surfaces a newly delivered call or transmission once. */
 function communicationNotices(before: NeighborhoodWatchState, after: NeighborhoodWatchState): readonly ModuleRequest[] {
   return journal(after).filter(({ id, communication }) => communication && !before.world?.missions[id])
-    .map(({ communication }) => gameplayNotice(communication!.sender + ': ' + communication!.message, 'info'));
+    .map(({ communication }) => gameplayNotice(communication!.sender + ': ' + communication!.message, 'info', communication!.channel));
 }
 
 /** Offers services and safehouse actions for the current discovered location. */
@@ -461,10 +462,11 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   const place = session.world?.locations[session.currentLocationId];
   const scene = session.scenes?.[session.currentLocationId];
   if (!place || place.danger || (scene?.encounter && !scene.melee)) return [];
+  const worldIcons: Readonly<Record<string, string>> = { rest: '🛏', claim: '🏠', treat: '⚕', restore: '⚡' };
   const offer = (id: string, label: string): ModuleRequest =>
-    ({ type: 'offerAction', actionId: 'world:' + id, label });
+    ({ type: 'offerAction', actionId: 'world:' + id, label, dashboardIcon: worldIcons[id] });
   if (place.safehouse === 'open') return [...(waterShortage(session) ? [] : [offer('rest', 'Rest')]),
-    { type: 'offerAction', actionId: 'stash', label: 'Stash', choices: [
+    { type: 'offerAction', actionId: 'stash', label: 'Stash', dashboardIcon: '📦', choices: [
       ...session.inventory.map((stack, index) => ({ actionId: 'world:store:' + index,
         label: 'Store ' + (findGear(stack.itemId)?.name ?? stack.itemId) + ' ×' + stack.quantity })),
       ...(place.stash ?? []).map((stack, index) => ({ actionId: 'world:take:' + index,
@@ -477,7 +479,7 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   if (place.condition !== 'active') return [];
   return place.type === 'Hospital' ? [offer('treat', 'Get treatment')]
     : place.type === 'Holy Place' ? [offer('restore', 'Restore Power')]
-      : place.type === 'Store' && (place.foodStock ?? 0) > 0 ? [offer('buy', 'Buy Food ($2)')] : [];
+      : place.type === 'Store' && (place.foodStock ?? 0) > 0 ? [{ type: 'offerAction', actionId: 'world:buy', label: 'Buy', description: 'Buy Food ($2)', dashboardIcon: 'cart' }] : [];
 }
 
 /** Builds the current location heading and module-defined travel actions. */
@@ -536,7 +538,7 @@ function roadRoll(id: RoadCheckId, continuation = false): ModuleRequest {
 function roadControls(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene): readonly ModuleRequest[] {
   if (!scene) return [];
   const offer = (id: string, label: string): ModuleRequest =>
-    ({ type: 'offerAction', actionId: `road:${id}`, label });
+    ({ type: 'offerAction', actionId: `road:${id}`, label, dashboardIcon: eventIcons[id] });
   const event = scene.roadEvent;
   const vehicle = scene.vehicle ? [offer('examine-vehicle', 'Examine vehicle')] : [];
   if (!event || event.resolved || event.choice) return vehicle;
@@ -660,8 +662,14 @@ function handleRoad(session: NeighborhoodWatchState, actionId: string, face?: nu
 type AlleyCheckId = keyof typeof alleyChecks;
 
 /** Offers a named Alley choice through ordinary module actions. */
+const eventIcons: Readonly<Record<string, string>> = {
+  'examine-vehicle': '🔍', detour: '↪', dash: '🏃', wade: '🌊', continue: '→', push: '🔥',
+  extinguish: '🧯', notice: '🧭', lockpick: '🔑', 'turn-back': '↩', listen: '👂',
+  examine: '🔍', 'walk-away': '🚶',
+};
+
 function alleyChoice(id: string, label: string): ModuleRequest {
-  return { type: 'offerAction', actionId: `alley:${id}`, label };
+  return { type: 'offerAction', actionId: `alley:${id}`, label, dashboardIcon: eventIcons[id] };
 }
 
 const alleyRollLabels = { avoid: 'Avoid', wade: 'Wade', notice: 'Notice', lockpick: 'Lockpick',

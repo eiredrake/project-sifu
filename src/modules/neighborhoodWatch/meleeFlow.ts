@@ -84,7 +84,7 @@ const spawnOptions = [
 /** Offers a fresh set of Spawn choices for the current scene. */
 function spawnMenu(scene: NeighborhoodWatchScene): ModuleRequest {
   const prefix = `melee:spawn:${scene.locationId}:${scene.spawnSequence ?? 0}`;
-  return { type: 'offerAction', actionId: prefix, label: 'Spawn',
+  return { type: 'offerAction', actionId: prefix, label: 'Spawn', dashboardIcon: '⚗',
     choices: spawnOptions.map(({ id, label }) => ({ actionId: `${prefix}:${id}`, label })) };
 }
 

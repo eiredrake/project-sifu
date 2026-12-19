@@ -59,6 +59,7 @@ export async function prepareUpdate(buildId: string): Promise<ServiceWorker> {
   if (!registration) throw new Error('The offline shell is unavailable. Try again shortly.');
   const deadline = Date.now() + 45_000;
   const check = registration.update();
+  let installing = registration.installing;
   const checked = AbortSignal.timeout(20_000);
   await Promise.race([check, new Promise<never>((_, reject) => {
     checked.addEventListener('abort', () => reject(new Error('The service worker check timed out.')), { once: true });
@@ -66,10 +67,14 @@ export async function prepareUpdate(buildId: string): Promise<ServiceWorker> {
 
   const inspected = new Set<ServiceWorker>();
   while (Date.now() < deadline) {
+    installing = registration.installing ?? installing;
     const candidate = registration.waiting ?? workers.controller;
     if (candidate && !inspected.has(candidate)) {
       inspected.add(candidate);
       if (await workerBuild(candidate) === buildId) return candidate;
+    }
+    if (installing?.state === 'redundant') {
+      throw new Error('The new offline shell failed to install. A required asset may be missing.');
     }
     await new Promise((resolve) => window.setTimeout(resolve, 250));
   }

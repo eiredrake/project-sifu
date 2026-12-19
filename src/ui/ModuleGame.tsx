@@ -22,7 +22,7 @@ import { GameOverDialog } from './GameOverDialog';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
 import { ActionButton } from '../engine/controls/actionButton/ActionButton';
-import { DirectionGrid } from '../engine/controls/directionGrid/directionGrid';
+import { offeredDirection, DirectionGrid } from '../engine/controls/directionGrid/directionGrid';
 import { AdversaryRow } from './EntityProfile';
 import { faPersonRunning } from '@fortawesome/free-solid-svg-icons/faPersonRunning';
 import { itemActionLabels, type ActionableItem, type ItemActionType } from '../engine/actionableItems';
@@ -31,6 +31,7 @@ import { submitRoll } from '../engine/submitRoll';
 import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
 import { clearOnScreenDice, rollOnScreen } from './rollOnScreen';
+import { faCartShopping } from '@fortawesome/free-solid-svg-icons/faCartShopping';
 import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe';
 import { faBoxOpen } from '@fortawesome/free-solid-svg-icons/faBoxOpen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
@@ -449,7 +450,8 @@ export function ModuleGame({
     const status = icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />;
     const symbol = actionSymbol === 'combat' ? <span aria-hidden="true">🪓</span>
       : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : faBoxOpen} />;
-    const graphic = symbol ?? <span aria-hidden="true">{dashboardIcon ?? '◆'}</span>;
+    const graphic = dashboardIcon === 'cart' ? <MenuIcon definition={faCartShopping} />
+      : symbol ?? (dashboardIcon && <span aria-hidden="true">{dashboardIcon}</span>);
     const content = <>{symbol}{status}{label}</>;
     return choices ? (
       <ActionMenu key={actionId} label={label} description={description} items={items}
@@ -458,7 +460,7 @@ export function ModuleGame({
         choices={choices.map((choice) => ({ action: choice.actionId, label: choice.label }))}
         onSelect={handleAction} />
     ) : compact ? (
-      <ActionButton key={actionId} label={label} tooltip={description ?? label}
+      <ActionButton key={actionId} label={label} tooltip={description ?? label} aria-label={dashboardIcon === 'cart' ? label : undefined}
         icon={graphic} image={actionImage} status={status} showLabel={showButtonLabels} disabled={areControlsDisabled}
         onClick={activate} />
     ) : (
@@ -581,11 +583,14 @@ export function ModuleGame({
         <section className="module-content exploration-dashboard" aria-label="Dashboard">
           <h2>Dashboard</h2>
           <div className="dashboard-layout">
-            {!pending && actions.some(({ direction }) => direction) && <DirectionGrid disabled={areControlsDisabled}
-              exits={actions.flatMap(({ direction, label, icon, description, actionId, actionImage, directionUnavailable }) =>
-                direction ? [{ direction, label, description, image: actionImage, unavailable: directionUnavailable,
+            {!pending && actions.some(offeredDirection) && <DirectionGrid disabled={areControlsDisabled}
+              exits={actions.flatMap((action) => {
+                const { label, icon, description, actionId, actionImage, directionUnavailable } = action;
+                const direction = offeredDirection(action);
+                return direction ? [{ direction, label, description, image: actionImage, unavailable: directionUnavailable,
                   status: icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />,
-                  onSelect: () => handleAction(actionId) }] : [])}
+                  onSelect: () => handleAction(actionId) }] : [];
+              })}
               renderVerticalMenu={(choices) => <ActionMenu label="Up / Down"
                 disabled={areControlsDisabled || choices.every(({ unavailable }) => unavailable)}
                 compact={{ showLabel: true, icon: choices.map((choice) =>
@@ -598,7 +603,7 @@ export function ModuleGame({
                 showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
               {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}
                 showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={openMap} />}
-              {!pending && actions.filter(({ direction, placement }) => !direction && placement !== 'encounter')
+              {!pending && actions.filter((action) => !offeredDirection(action) && action.placement !== 'encounter')
                 .map((action) => renderAction(action, true))}
             </div>
           </div>

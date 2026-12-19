@@ -202,7 +202,8 @@ async function syncBundledPackage(root: FileSystemDirectoryHandle, starter: Modu
         throw error;
       }
       if (installed.id !== manifest.id) return;
-      if (bundled && installed.entryPoint === entryPoint && installed.version === manifest.version) return;
+      if (bundled && installed.entryPoint === entryPoint && installed.version === manifest.version &&
+          await hasFile(directory, entryPoint) && await sourceHash(await readText(directory, entryPoint)) === hash) return;
       if (!bundled) {
         const legacyHashes = manifest.id === defaultModuleId && installed.name === manifest.name
           ? neighborhoodWatchReleaseHashes[installed.version] : undefined;

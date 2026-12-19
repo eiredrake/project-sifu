@@ -7,6 +7,20 @@ export type GridDirection = typeof directions[number];
 export type DirectionExit = { direction: GridDirection; label: string; description?: string;
   status?: ReactNode; image?: string; unavailable?: boolean; onSelect: () => void };
 
+const legacyDirections: Readonly<Record<string, GridDirection>> = {
+  north: 'N', south: 'S', east: 'E', west: 'W',
+  northeast: 'NE', northwest: 'NW', southeast: 'SE', southwest: 'SW', up: 'Up', down: 'Down',
+};
+
+/** Reads saved travel offers that predate compass metadata. */
+export function offeredDirection(action: { direction?: GridDirection; actionId: string; label: string }): GridDirection | undefined {
+  if (action.direction) return action.direction;
+  if (!action.actionId.startsWith('travel:')) return undefined;
+  const label = action.label.split(/ to | [—–] /i, 1)[0].trim().toLowerCase();
+  return Object.hasOwn(legacyDirections, label) ? legacyDirections[label] :
+    directions.find((direction) => direction.toLowerCase() === label);
+}
+
 /** Places module-supplied exits in a fixed compass matrix. */
 export function DirectionGrid({ exits, disabled, renderVerticalMenu }: {
   exits: readonly DirectionExit[];

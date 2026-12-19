@@ -1,3 +1,6 @@
+import { faPause } from '@fortawesome/free-solid-svg-icons/faPause';
+import { faPlay } from '@fortawesome/free-solid-svg-icons/faPlay';
+import { MenuIcon } from '../../../ui/MenuIcon';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ImageDialog } from '../imagePicker/ImagePickerView';
 import { narrationRange, narrationStyleKeys, type Narration, type NarrationBlock } from './narration';
@@ -30,6 +33,7 @@ export function NarrationDialog({ narration, speed, onClose }: {
   const gesture = useRef<{ x: number; y: number; moved: boolean }>(undefined);
   const [playing, setPlaying] = useState(() =>
     isScroll && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [atEnd, setAtEnd] = useState(false);
   useLayoutEffect(() => {
     const area = viewport.current;
     if (isScroll && area && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -73,7 +77,10 @@ export function NarrationDialog({ narration, speed, onClose }: {
       lastTime = time;
       area.scrollTop = position;
       writtenTop.current = area.scrollTop;
-      if (area.scrollTop >= area.scrollHeight - area.clientHeight - 1) setPlaying(false);
+      if (area.scrollTop >= area.scrollHeight - area.clientHeight - 1) {
+        setAtEnd(true);
+        setPlaying(false);
+      }
       else frame = window.requestAnimationFrame(advance);
     }
     writtenTop.current = area.scrollTop;
@@ -94,7 +101,7 @@ export function NarrationDialog({ narration, speed, onClose }: {
     hideTitle lightDismiss onClose={onClose}>
     <div className="narration-frame" onKeyDown={(event) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (isScroll && event.code === 'Space' && event.target === viewport.current) {
+      if (isScroll && !atEnd && event.code === 'Space' && event.target === viewport.current) {
         event.preventDefault();
         setPlaying((value) => !value);
       } else if (!isScroll && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
@@ -104,13 +111,16 @@ export function NarrationDialog({ narration, speed, onClose }: {
     }}>
       <header className="narration-header">
         <span>{narration.title}</span>
-        <button type="button" className="narration-close" aria-label="Close narration"
-          onClick={onClose}>×</button>
+        {!isScroll && <button type="button" className="narration-close" aria-label="Close narration"
+          onClick={onClose}>×</button>}
       </header>
       <div className="narration-viewport" ref={viewport} tabIndex={0} role="region" aria-label="Reading area"
         onWheel={() => { if (isScroll) setPlaying(false); }}
         onScroll={(event) => {
-          if (isScroll && event.currentTarget.scrollTop !== writtenTop.current) setPlaying(false);
+          if (!isScroll) return;
+          const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+          setAtEnd(scrollTop >= scrollHeight - clientHeight - 1);
+          if (scrollTop !== writtenTop.current) setPlaying(false);
         }}
         onPointerDown={(event) => {
           const area = event.currentTarget;
@@ -128,7 +138,7 @@ export function NarrationDialog({ narration, speed, onClose }: {
         }}
         onPointerCancel={() => { if (isScroll) setPlaying(false); }}
         onClick={(event) => {
-          if (!isScroll || gesture.current?.moved) return;
+          if (!isScroll || atEnd || gesture.current?.moved) return;
           const bounds = event.currentTarget.getBoundingClientRect();
           const position = (event.clientX - bounds.left) / bounds.width;
           if (position >= .2 && position <= .8) setPlaying((value) => !value);
@@ -142,9 +152,11 @@ export function NarrationDialog({ narration, speed, onClose }: {
         </div>}
       </div>
       <footer className="narration-controls">
-        {isScroll ? <button type="button" onClick={() => setPlaying(!playing)}>
-          {playing ? 'Pause' : 'Resume'}
-        </button> : <>
+        {isScroll ? <>
+          {!atEnd && <button type="button" aria-label={playing ? 'Pause' : 'Resume'}
+            onClick={() => setPlaying(!playing)}><MenuIcon definition={playing ? faPause : faPlay} /></button>}
+          <button type="button" onClick={onClose}>Close</button>
+        </> : <>
           <button type="button" disabled={start === 0} onClick={() => turn(false)}>Previous</button>
           <output aria-live="polite">{cover && start === 0 ? 'Cover' :
             'Page ' + (start + 1 - Number(Boolean(cover))) +
