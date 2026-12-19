@@ -128,8 +128,12 @@ test('a threatened safehouse keeps both map badges and the current position mark
       ...home.world!.locations, AA: { ...place, danger: 'Fire' },
     } } } });
   expect(view?.liveMap?.cells.find(({ id }) => id === 'AA')).toMatchObject({
-    highlighted: true, tint: 'danger', icons: expect.arrayContaining([
+    highlighted: true, tooltip: 'Home · House', tint: 'danger', icons: expect.arrayContaining([
       expect.objectContaining({ label: 'Safehouse' }), expect.objectContaining({ label: 'Fire' }),
     ]),
   });
+  expect(view?.liveMap?.cells).toEqual(expect.arrayContaining([
+    expect.objectContaining({ tooltip: 'Bodega · Store' }),
+    expect.objectContaining({ id: 'BA', tooltip: 'Unexplored', muted: true }),
+  ]));
 });

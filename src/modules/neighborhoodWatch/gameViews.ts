@@ -367,10 +367,12 @@ export const gameViews: GameViews = {
             (!defeated || place?.danger === 'Fire damage' ? place?.danger : undefined);
           const safe = place?.safehouse === 'open';
           const current = state.currentRoomId === id;
-          return { id, name: type ? (locations[id] ? locationName(session, id) : place?.name) : `${id}: Unexplored`,
-            muted: !type, disabled: !type, highlighted: current, pulse: current,
+          const name = locations[id] ? locationName(session, id) : place?.name;
+          const tooltip = type ? [name, type].filter(Boolean).join(' · ') : 'Unexplored';
+          return { id, name: type ? name : `${id}: Unexplored`, tooltip,
+            muted: !type, highlighted: current, pulse: current,
             tint: danger ? 'danger' as const : safe ? 'safe' as const : undefined,
-            ...(type ? { text: locations[id] ? locationName(session, id) : place?.name,
+            ...(type ? { text: name,
               icons: [{ glyph: locationIcons[type], label: type },
                 ...(safe ? [{ glyph: '⌂', label: 'Safehouse' }] : []),
                 ...(danger ? [{ glyph: '⚠', label: danger }] : [])] } : {}) };

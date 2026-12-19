@@ -82,3 +82,10 @@
   background: var(--narration-control-background, var(--surface));
   min-block-size: 44px;
 }
+
+.narration-controls button svg {
+  inline-size: 1em;
+  block-size: 1em;
+  fill: currentColor;
+  vertical-align: -.125em;
+}

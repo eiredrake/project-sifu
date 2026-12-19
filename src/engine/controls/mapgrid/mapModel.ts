@@ -7,6 +7,7 @@ export type MapIcon = { readonly glyph: string; readonly label: string };
 export type MapCell = {
   readonly id: string;
   readonly name?: string;
+  readonly tooltip?: string;
   readonly text?: string;
   readonly image?: string;
   readonly imageAlt?: string;
@@ -84,6 +85,7 @@ export function isModuleMap(value: unknown): value is ModuleMap {
   for (const cell of cells) {
     if (!isRecord(cell) || !isName(cell.id) || ids.has(cell.id) ||
         (cell.name !== undefined && !isName(cell.name)) ||
+        (cell.tooltip !== undefined && !isName(cell.tooltip)) ||
         (cell.text !== undefined && typeof cell.text !== 'string') ||
         (cell.image !== undefined && !isName(cell.image)) ||
         (cell.icons !== undefined && (!Array.isArray(cell.icons) ||

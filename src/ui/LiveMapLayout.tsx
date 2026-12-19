@@ -63,13 +63,16 @@ export function DiscoveredMap({ view, disabled, onEdit }: {
   const [selected, setSelected] = useState<string>();
   const map = view?.liveMap;
   const tile = view?.grid?.cells.find((cell) => cell.label === selected);
+  const selectedCell = map?.cells.find((cell) => cell.id === selected);
   if (!map) return <p>No map is available yet.</p>;
   return <>
       <MapGrid map={{ ...map, cells: map.cells.map((cell) => ({
         ...cell, selected: selected === cell.id,
       })) }} onActivate={setSelected} />
-      {tile && <p className="live-map-details">{tile.label} · {tile.displayName ?? tile.description}{' '}
-        {tile.edit && <EditButton label={tile.edit.phrase} disabled={disabled}
+      {selectedCell && <p className="live-map-details">
+        <span role="status">{selectedCell.id} · {selectedCell.tooltip ??
+          tile?.displayName ?? tile?.description ?? selectedCell.name}</span>{' '}
+        {tile?.edit && <EditButton label={tile.edit.phrase} disabled={disabled}
           onClick={() => { if (tile.edit) onEdit(tile.edit.id); }} />}
       </p>}
   </>;

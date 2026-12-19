@@ -98,7 +98,9 @@ function MapGrid({ map, disabled, onActivate }: MapProps & { map: GridMap }): Re
                 event.preventDefault();
                 if (!unavailable && !event.repeat) onActivate(cell.id);
               }}>
-              <polygon className="shared-map-hit" points={grid.points} />
+              <polygon className="shared-map-hit" points={grid.points}>
+                {cell.tooltip && <title>{cell.tooltip}</title>}
+              </polygon>
               <g aria-hidden="true" className="shared-map-content" clipPath={`url(#${clipId})`}>
                 {cell.image && <foreignObject width={grid.cellWidth} height={grid.cellHeight}>
                   <ImageControl src={cell.image} alt={cell.imageAlt ?? label}

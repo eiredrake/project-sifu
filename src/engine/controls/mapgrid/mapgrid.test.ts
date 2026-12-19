@@ -7,7 +7,7 @@ const map: GridMap = {
   kind: 'grid', shape: 'hex', name: 'Neighborhood', columns: 2, rows: 1,
   columnLabels: ['First', 'Second'], rowLabels: ['North'],
   cells: [
-    { id: 'stable-1', muted: true, icons: [{ glyph: '!', label: 'Known danger' }] },
+    { id: 'stable-1', muted: true, tooltip: 'Old bridge · Road', icons: [{ glyph: '!', label: 'Known danger' }] },
     { id: 'stable-2', muted: true, disabled: true },
   ],
 };
@@ -18,6 +18,7 @@ test('validates map dimensions, stable IDs, and independent cell states', () => 
   expect(isModuleMap({ ...map, rowLabels: ['A', 'B'] })).toBe(false);
   expect(isModuleMap({ ...map, cells: [map.cells[0], map.cells[0]] })).toBe(false);
   expect(isModuleMap({ ...map, cells: [{ id: 'one', disabled: 'yes' }, map.cells[1]] })).toBe(false);
+  expect(isModuleMap({ ...map, cells: [{ id: 'one', tooltip: false }, map.cells[1]] })).toBe(false);
   expect(isModuleMap({ kind: 'image', name: 'World map', source: '/world.png' })).toBe(true);
 });
 
