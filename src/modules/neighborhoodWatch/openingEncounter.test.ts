@@ -115,7 +115,7 @@ test('actionable looter shares valid encounter choices and reaches player and de
   expect(initiative.state.pendingRoll?.actionId).toBe('melee:roll');
   const turn = submitRoll(submitRoll(initiative.state, [8], module).state, [1], module);
   expect(module.scenePrompt?.(turn.state)).toMatchObject({
-    title: 'It’s your turn!', facts: ['Health: 10', 'Weapon: Fists'],
+    title: 'It’s your turn!', facts: ['Health: 10', 'Weapon: Fists', 'Hit TN 4'],
     unavailableActions: ['Stealth'],
   });
   expect(turn.events.filter(({ type }) => type === 'actionOffered')).toEqual(

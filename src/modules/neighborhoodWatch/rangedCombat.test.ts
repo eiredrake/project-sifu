@@ -83,11 +83,11 @@ test('pistol attack and damage use Projectiles and exploding dice, then piercing
   const hit = submitRoll(reload(continued).state, [2], module);
   expect(state(hit).scenes?.AA?.melee?.phase).toBe('damage');
   const damage = submitRoll(hit.state, [5], module);
-  expect(state(damage).scenes?.AA?.melee).toMatchObject({ phase: 'absorb', remaining: 5 });
+  expect(state(damage).scenes?.AA?.melee).toMatchObject({ phase: 'absorb', remaining: 7 });
   const resolved = submitRoll(damage.state, [1], module);
-  expect(state(resolved).scenes?.AA?.melee?.fighters.enemy.health).toBe(13);
+  expect(state(resolved).scenes?.AA?.melee?.fighters.enemy.health).toBe(11);
   expect(module.gameLog?.(resolved.state)).toContainEqual(expect.objectContaining({
-    text: 'Possessed Scarecrow takes 2 damage (reduced).',
+    text: 'Possessed Scarecrow takes 4 damage (reduced).',
   }));
 });
 
@@ -105,7 +105,7 @@ test('an empty pistol explains the missing compatible ammo and leaves Equip Weap
 test.each([[1, 5], [10, 4]] as const)(
   'damage %i leaves a resistance-5 barrier at %i after a shot and reload', (damage, expected) => {
     const shot = shoot(start(true));
-    const hit = submitRoll(submitRoll(shot.state, [10], module).state, [1], module);
+    const hit = submitRoll(shot.state, [7], module);
     expect(state(hit).scenes?.AA?.melee).toMatchObject({ phase: 'damage', defense: 'Cover' });
     // A die of 9 plus the pistol's base damage yields 10. A direct zero-bonus fixture yields 1.
     const session = state(hit);

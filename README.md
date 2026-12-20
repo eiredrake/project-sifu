@@ -413,6 +413,9 @@ Applying restraints in play is deferred.
 
 ## Neighborhood Watch combat prompts
 
+Player attacks against adversaries hit on a total of 4 or more. A natural 10
+on the first attack die adds 2 damage before mitigation.
+
 A centered scene prompt holds the current combat actions, including incoming
 defenses and follow-up rolls. Message-only outcomes use Dice Result Duration
 and can be dismissed by tapping outside. Block resolves with hidden dice and

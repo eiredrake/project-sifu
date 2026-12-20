@@ -8,12 +8,12 @@ import type { NeighborhoodWatchState } from './state';
 
 afterEach(() => vi.restoreAllMocks());
 
-test('starter foes have TN 4 or 5 and the player keeps base 5', () => {
+test('starter foes use fixed TN 4 and the player keeps base 5', () => {
   const rat = encounterAdversary('rat')!;
   expect(rat).toMatchObject({ dexterity: 2, reaction: 3, health: 1, skills: { dodge: 0 } });
   expect(hitTarget(rat, 'Dodge', 'enemy')).toBe(4);
   expect(hitTarget(mugger, 'Dodge', 'enemy')).toBe(4);
-  expect(hitTarget(encounterAdversary('mugger')!, 'Dodge', 'enemy')).toBe(5);
+  expect(hitTarget(encounterAdversary('mugger')!, 'Dodge', 'enemy')).toBe(4);
   expect(hitTarget(mugger, 'Dodge', 'player')).toBe(7);
 });
 

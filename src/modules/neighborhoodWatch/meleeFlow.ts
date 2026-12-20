@@ -5,7 +5,7 @@ import { changeInventory } from './capacity';
 import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, defenses, playerAttackPhrase, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
+import { beginAttack, naturalTenDamageMessage, defenses, playerAttackPhrase, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
   migrateFight, mugger, rollFight, scarecrow, startFight, type CombatResult, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
@@ -141,17 +141,19 @@ export function openingAnnouncement(scene?: NeighborhoodWatchScene): string | un
 export function meleeScenePrompt(scene?: NeighborhoodWatchScene) {
   const fight = scene?.melee;
   if (!fight || !inMelee(scene)) return undefined;
+  const target = hitTarget(fight.fighters.enemy, fight.defense, 'enemy');
   if (fight.phase === 'turn') {
     const player = fight.fighters.player;
     return { title: 'It’s your turn!', unavailableActions: ['Stealth'],
-      facts: ['Health: ' + player.health, 'Weapon: ' + (player.weapon.catalogId ? player.weapon.name : 'Fists')],
+      facts: ['Health: ' + player.health, 'Weapon: ' + (player.weapon.catalogId ? player.weapon.name : 'Fists'), 'Hit TN ' + target],
       actionRows: [['melee:attack', 'melee:equip', 'melee:inventory'], ['melee:flee', 'Stealth']] };
   }
   if (fight.phase === 'initiative') return { title: fight.surprised === 'player'
     ? 'You are ambushed by ' + fight.fighters.enemy.name + '!' : 'Roll for Initiative' };
   if (fight.acting === 'player') {
     const attack = playerAttackPhrase(fight.fighters.player.weapon);
-    return { title: fight.phase === 'attack' ? attack + '…' : attack + '… hit!' };
+    return fight.phase === 'attack' ? { title: attack + '…', detail: 'Hit TN ' + target }
+      : { title: attack + '… hit!', ...(fight.naturalTenHit ? { detail: naturalTenDamageMessage } : {}) };
   }
   const announcement = incomingAttackAnnouncement(fight);
   if (fight.defense === 'Block' && (fight.phase === 'damage' || fight.phase === 'absorb')) {

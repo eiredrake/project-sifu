@@ -8,6 +8,9 @@ import type { Adversary, NPC } from '../../engine/character';
 import { neighborhoodTags as tags } from './tags';
 
 export const defenseBaseline = 5;
+const adversaryDefenseBase = 4;
+const naturalTenDamage = 2;
+export const naturalTenDamageMessage = '+' + naturalTenDamage + ' damage from a natural 10.';
 export type DamageType = 'slashing' | 'piercing' | 'blunt' | 'fire' | 'sound';
 export type Defense = 'Dodge' | 'Parry' | 'Block' | 'Cover';
 export type Side = 'player' | 'enemy';
@@ -72,6 +75,7 @@ export type Fight = {
   readonly defense?: Defense;
   readonly coverId?: string;
   readonly incomingAttack?: { readonly total: number; readonly dice: readonly number[] };
+  readonly naturalTenHit?: true;
   readonly remaining?: number;
   readonly damageReduced?: boolean;
   readonly escaped?: boolean;
@@ -226,7 +230,8 @@ export function defenses(defender: Fighter, attack: Weapon, cover?: CoverObject)
 
 /** Calculates the fixed hit threshold for the chosen defense. */
 export function hitTarget(defender: Fighter, defense?: Defense, side: Side = 'player'): number {
-  return (side === 'enemy' ? 2 : defenseBaseline) + defender.dexterity + (defense === 'Dodge' ? skill(defender, 'dodge')
+  if (side === 'enemy') return adversaryDefenseBase;
+  return defenseBaseline + defender.dexterity + (defense === 'Dodge' ? skill(defender, 'dodge')
     : defense === 'Parry' ? defenseSkill(defender) + (defender.masterMartialArtist ? 2 : 0) : 0);
 }
 
@@ -262,7 +267,7 @@ export function startFight(player: Fighter, enemy: Fighter, surprised?: Side): F
 /** Clears the previous attack and starts the next combatant’s turn. */
 function turn(fight: Fight, acting: Side): Fight {
   return { ...fight, acting, phase: acting === 'player' ? 'turn' : 'attack',
-    dice: [], remaining: undefined, damageReduced: undefined, defense: undefined, coverId: undefined, incomingAttack: undefined };
+    dice: [], naturalTenHit: undefined, remaining: undefined, damageReduced: undefined, defense: undefined, coverId: undefined, incomingAttack: undefined };
 }
 
 /** Announces the committed enemy attack before the dice UI receives its prompt. */
@@ -306,16 +311,15 @@ export function advanceTurn(fight: Fight, lines: readonly string[]): Step {
 
 /** Starts the chosen attack with an available defense fixed before rolling. */
 export function beginAttack(fight: Fight, defense?: Defense, cover?: CoverObject): Fight {
-  return { ...fight, phase: 'attack', defense, dice: [],
+  return { ...fight, phase: 'attack', defense, dice: [], naturalTenHit: undefined,
     coverId: defense === 'Cover' ? cover?.id : undefined };
 }
 
-/** Chooses an NPC's most difficult available defense to hit. */
+/** Chooses an available NPC defense, favoring cover against ranged attacks. */
 export function npcDefense(fight: Fight, cover?: CoverObject): Defense | undefined {
   const enemy = fight.fighters.enemy;
   if (fight.fighters.player.weapon.ranged && cover) return 'Cover';
-  return defenses(enemy, fight.fighters.player.weapon)
-    .sort((first, second) => hitTarget(enemy, second, 'enemy') - hitTarget(enemy, first, 'enemy'))[0];
+  return defenses(enemy, fight.fighters.player.weapon)[0];
 }
 
 export type CombatResult = { readonly title: string; readonly detail?: string };
@@ -339,16 +343,19 @@ function finishAttack(fight: Fight, damage: number, lines: readonly string[], re
   const verb = side === 'player' ? ' take ' : ' takes ';
   const outcome = [...lines, loss === 0 ? subject + ' took no damage.'
     : subject + verb + loss + ' damage' + (reduced ? ' (reduced).' : '.')];
-  const result = side === 'player'
+  const baseResult = side === 'player'
     ? fight.defense === 'Block'
       ? { title: 'Blocked!', detail: loss === 0 ? 'You successfully block the damage.'
         : 'You reduce the damage to ' + loss + '.' }
       : { title: loss === 0 ? 'You took no damage.' : 'You take ' + loss + ' damage.' }
     : { title: 'Hit!', detail: loss === 0 ? target.name + ' takes no damage.'
       : target.name + ' takes ' + loss + ' damage.' };
+  const result = fight.naturalTenHit && side === 'enemy'
+    ? { ...baseResult, detail: [baseResult.detail, naturalTenDamageMessage].filter(Boolean).join(' ') }
+    : baseResult;
   const logged = fight.defense === 'Block' && side === 'player'
     ? [...outcome, result.title + ' ' + result.detail] : outcome;
-  const next = health === 0 ? { fight: { ...updated, phase: 'finished' as const, dice: [] },
+  const next = health === 0 ? { fight: { ...updated, phase: 'finished' as const, dice: [], naturalTenHit: undefined },
     lines: [...logged, `${target.name} can no longer fight.`] } : advanceTurn(updated, logged);
   return { ...next, result };
 }
@@ -359,6 +366,10 @@ function resolveDamage(fight: Fight, total: number, lines: string[],
   const attacker = fight.fighters[fight.acting];
   const defender = fight.fighters[opponent(fight.acting)];
   const type = attacker.weapon.type;
+  if (fight.acting === 'player' && fight.naturalTenHit) {
+    total += naturalTenDamage;
+    lines.push(naturalTenDamageMessage);
+  }
   const attackSkill = canonicalSkillId(attacker.weapon.skill);
   if (attacker.martialArtist && [brawlingSkill, 'blades', 'clubs'].includes(attackSkill)) {
     total += 2;
@@ -394,7 +405,8 @@ function resolveDamage(fight: Fight, total: number, lines: string[],
 }
 
 /** Compares a completed attack to its fixed defense target. */
-function resolveHit(fight: Fight, total: number, math: string, objects?: readonly CoverObject[]): Step {
+function resolveHit(fight: Fight, total: number, math: string, objects?: readonly CoverObject[],
+  firstFace?: number): Step {
   const attacker = fight.fighters[fight.acting];
   const defender = fight.fighters[opponent(fight.acting)];
   const tn = hitTarget(defender, fight.defense, opponent(fight.acting));
@@ -408,7 +420,8 @@ function resolveHit(fight: Fight, total: number, math: string, objects?: readonl
       lines.push(attacker.name + ' deals ' + damage + ' ' + attacker.weapon.type + ' damage before mitigation.');
       return resolveDamage(fight, damage, lines, objects);
     }
-    return { fight: { ...fight, phase: 'damage' }, lines };
+    return { fight: { ...fight, phase: 'damage',
+      naturalTenHit: fight.acting === 'player' && firstFace === 10 ? true : undefined }, lines };
   }
   if (fight.acting === 'enemy' && fight.defense === 'Dodge') lines.push('You dodge the attack.');
   if (fight.acting === 'enemy' && fight.defense === 'Parry') lines.push('You parry the attack.');
@@ -462,7 +475,7 @@ export function rollFight(fight: Fight, face: number, objects?: readonly CoverOb
         return { fight: { ...next, phase: 'defend', incomingAttack: { total, dice } },
           lines: [attacker.name + ' attack roll: ' + math + '.'] };
       }
-      return resolveHit(next, total, math, objects);
+      return resolveHit(next, total, math, objects, dice[0]);
     case 'damage': return resolveDamage(next, total, [], objects);
     case 'absorb': {
       const remaining = fight.remaining ?? 0;

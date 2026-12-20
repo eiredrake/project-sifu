@@ -4,7 +4,7 @@ import { restoreSession, selectAction, startSession, submitForm } from '../../en
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule as module } from './module';
 import type { NeighborhoodWatchState } from './state';
-import { beginAttack, defineAdversary, fists, hitTarget, cheapKatana, rollFight, scarecrow, startFight, type Fighter } from './melee';
+import { beginAttack, defineAdversary, encounterAdversary, fists, hitTarget, cheapKatana, rollFight, scarecrow, startFight, type Fighter } from './melee';
 
 const barry: Fighter = {
   name: 'Barry', health: 10, strength: 3, dexterity: 3, reaction: 3, toughness: 2,
@@ -65,7 +65,8 @@ test.each(['player', 'enemy'] as const)('only round one skips the surprised %s',
   for (const playerWins of [true, false]) {
     const first = playerWins ? 'player' : 'enemy';
     const second = playerWins ? 'enemy' : 'player';
-    const initial = startFight({ ...barry, dexterity: 1, modifier: -2 }, scarecrow, surprised);
+    const initial = startFight({ ...barry, dexterity: 1, modifier: -2, skills: {} },
+      { ...scarecrow, modifier: -2 }, surprised);
     const opening = rollFight(rollFight(initial, playerWins ? 8 : 1).fight, playerWins ? 1 : 8);
     expect(opening.fight.order).toEqual([first, second]);
     expect(opening.fight.acting).not.toBe(surprised);
@@ -345,12 +346,24 @@ test('a player attack updates the same stage prompt to hit or miss', () => {
   const spawned = selectAction(discovered.state, 'melee:spawn:AA:0:opponent', module);
   const turn = submitRoll(submitRoll(spawned.state, [8], module).state, [1], module);
   expect(module.scenePrompt?.(turn.state)).toMatchObject({
-    title: 'It’s your turn!', facts: ['Health: 10', 'Weapon: Baseball Bat'],
+    title: 'It’s your turn!', facts: ['Health: 10', 'Weapon: Baseball Bat', 'Hit TN 4'],
     actionRows: [['melee:attack', 'melee:equip', 'melee:inventory'], ['melee:flee', 'Stealth']],
   });
   expect(turn.events).toContainEqual(expect.objectContaining({ actionId: 'melee:attack', startsRoll: true }));
   const attack = selectAction(turn.state, 'melee:attack', module);
-  expect(module.scenePrompt?.(attack.state)?.title).toBe('You swing with your Baseball Bat…');
+  expect(module.scenePrompt?.(attack.state)).toMatchObject({
+    title: 'You swing with your Baseball Bat…', detail: 'Hit TN 4',
+  });
+  const resumed = restoreSession(JSON.parse(JSON.stringify(attack)), module);
+  expect(module.scenePrompt?.(resumed.state)?.detail).toBe('Hit TN 4');
+  const firstTen = submitRoll(resumed.state, [10], module);
+  const secondTen = submitRoll(firstTen.state, [10], module);
+  const critical = submitRoll(secondTen.state, [2], module);
+  const beforeDamage = restoreSession(JSON.parse(JSON.stringify(critical)), module);
+  expect(module.scenePrompt?.(beforeDamage.state)?.detail).toBe('+2 damage from a natural 10.');
+  const damaged = submitRoll(beforeDamage.state, [1], module);
+  expect(module.gameLog?.(damaged.state)?.filter(({ text }) => text.includes('+2 damage from a natural 10')))
+    .toHaveLength(1);
   const hit = submitRoll(attack.state, [9], module);
   expect(module.scenePrompt?.(hit.state)?.title).toBe('You swing with your Baseball Bat… hit!');
   expect(hit.events).toContainEqual(expect.objectContaining({ type: 'rollRequested', label: 'Roll Damage' }));
@@ -358,4 +371,37 @@ test('a player attack updates the same stage prompt to hit or miss', () => {
   expect(miss.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
     toast: expect.objectContaining({ presentation: 'scene-result',
       message: 'You swing with your Baseball Bat… miss!' }) }));
+});
+
+test('all adversaries have hit TN 4, including the five-Health Cat', () => {
+  const cat = encounterAdversary('cat')!;
+  const player = { ...barry, weapon: fists, dexterity: 1, skills: {} };
+  expect(cat.health).toBe(5);
+  for (const enemy of [cat, scarecrow, { ...cat, dexterity: 10, skills: { dodge: 5 } }]) {
+    const attack = beginAttack(startFight(player, enemy), 'Dodge');
+    expect(hitTarget(enemy, 'Dodge', 'enemy')).toBe(4);
+    expect(rollFight(attack, 2).lines[0]).toContain('TN 4. Miss.');
+    expect(rollFight(attack, 3).lines[0]).toContain('TN 4. Hit.');
+  }
+});
+
+test('only the first attack die grants +2 before mitigation, and damage dice still explode', () => {
+  const player = { ...barry, strength: 1, weapon: fists };
+  const enemy = { ...scarecrow, resistances: { blunt: 1 } };
+  const attack = beginAttack(startFight(player, enemy), 'Dodge');
+  const critical = rollFight(rollFight(rollFight(attack, 10).fight, 10).fight, 2);
+  expect(critical.lines[0]).toContain('10 + 10 + 2');
+  const damage = rollFight(critical.fight, 2);
+  expect(damage.fight.remaining).toBe(4); // Strength 1 + die 2 + natural 10 bonus 2 − resistance 1.
+  expect(damage.lines).toEqual(['+2 damage from a natural 10.']);
+  const absorption = rollFight(damage.fight, 1);
+  expect(absorption.fight.fighters.enemy.health).toBe(14);
+  expect(absorption.lines).not.toContain('+2 damage from a natural 10.');
+
+  const ordinary = rollFight(attack, 2).fight;
+  const exploding = rollFight(ordinary, 10);
+  expect(exploding.continuation).toBe(true);
+  const normalDamage = rollFight(exploding.fight, 2);
+  expect(normalDamage.fight.remaining).toBe(12);
+  expect(normalDamage.lines).not.toContain('+2 damage from a natural 10.');
 });
