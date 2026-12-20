@@ -1,4 +1,5 @@
 import { changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage } from './world';
+import { buyFood, buyFoodAction, openStoreAction, shopkeeper, shopPrompt } from './store';
 import { adversaryInteraction } from './adversaryActions';
 import { rollPercentile, percentileValues } from './percentileTables';
 import { examineExtraGear, examineExtraGearPrefix, extraGearActionPrefix, extraGearField, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
@@ -6,7 +7,7 @@ import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices
 import { advanceTurn } from './melee';
 import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt } from './inventoryRows';
 import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
-import { equipmentRollId, itemTables, rollCatalogItem } from './itemTables';
+import { equipmentRollId, rollCatalogItem } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
@@ -189,7 +190,8 @@ function showSceneLog(
 }
 
 function sceneDescription(
-  scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string, time?: NeighborhoodTime,
+  scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
+  time: NeighborhoodTime | undefined, description = encounterDescription(scene),
 ): string {
   const weather = scene.indoors ? { label: 'Sheltered indoors', fahrenheit: scene.temperatureFahrenheit }
     : time?.weather ?? { label: scene.weather ?? 'Clear', fahrenheit: scene.temperatureFahrenheit,
@@ -202,7 +204,7 @@ function sceneDescription(
     ? `${Math.round((snowInches ?? 0) * 2.54)} cm` : `${snowInches ?? 0} inches`;
   return [
     `Current Location: ${name} Rename location\nTemperature: ${temperature}\nWeather: ${weather.label}`,
-    encounterDescription(scene),
+    description,
     snowInches ? `Snow lies ${depth} deep.` : '',
     scene.vehicle === brokenVehicle.id ? brokenVehicle.description :
       scene.vehicle === workingVehicle.id ? workingVehicle.description : '',
@@ -233,15 +235,21 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
   const objective = escortBrief(session);
   const endEscort = escortItem(session);
   const encounter = interactionPrompt(scene)?.actionableItem;
+  const merchant = shopkeeper(session);
+  const condition = session.world?.locations[scene.locationId]?.condition;
+  const storeDescription = scene.locationType !== 'Store' ? undefined
+    : condition === 'active' ? merchant ? 'Stocked shelves line the aisles. The shopkeeper waits behind the counter.'
+      : 'Stocked shelves line the aisles. The counter is unattended.'
+      : condition === 'ruined' ? 'Fire has gutted the store. Charred shelving lies across the floor.'
+        : 'The store is abandoned. A display has collapsed beside the checkout.';
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
-    text: [sceneDescription(scene, preferences, name, session.time),
+    text: [sceneDescription(scene, preferences, name, session.time, storeDescription),
       waterShortage(session) ? 'Water shortage: deliver Water before resting here.' : undefined,
       session.world?.locations[scene.locationId]?.survivors?.length
         ? 'Sheltering: ' + session.world.locations[scene.locationId]?.survivors?.join(', ') : undefined,
-      session.world?.locations[scene.locationId]?.condition
-        ? 'Status: ' + session.world.locations[scene.locationId]?.condition : undefined, objective,
+      scene.locationType !== 'Store' && condition ? 'Status: ' + condition : undefined, objective,
       encounter?.phrase].filter(Boolean).join('\n\n'),
-    actionableItems: [locationEdit(scene.locationId), ...(encounter ? [encounter] : []), ...(endEscort ? [endEscort] : []), ...visibleGear(scene).map(({ id, gearId }) => ({
+    actionableItems: [locationEdit(scene.locationId), ...(merchant ? [merchant] : []), ...(encounter ? [encounter] : []), ...(endEscort ? [endEscort] : []), ...visibleGear(scene).map(({ id, gearId }) => ({
       id, phrase: gearTable[gearId].name,
       actions: gearTable[gearId].isPortable ? ['examine', 'pick-up'] as const : ['examine'] as const,
     } as const))] };
@@ -257,13 +265,19 @@ function rationChances(type: LocationType) {
 function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly ModuleRequest[] {
   return [
     sceneText(scene, defaultUnits, locationName(session, scene.locationId), session),
-    ...(scene.searched || session.world?.locations[scene.locationId]?.condition === 'ruined' ||
-      (session.world?.locations[scene.locationId]?.condition === 'active' &&
-        ['House', 'Store', 'Hospital'].includes(scene.locationType)) ? [] :
+    ...(!canSearch(session, scene) ? [] :
       [{ type: 'offerAction' as const, actionId: 'search-scene', label: 'Search', dashboardIcon: '⌕' }]),
     ...(scene.dodgeResolved ? [] : [{ type: 'requestRoll' as const, actionId: 'dodge-car',
       label: 'Dodge', diceExpression: '1d10', mode: 'required' as const }]),
   ];
+}
+
+/** Checks whether exploration has any unresolved search in the current scene. */
+function canSearch(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): boolean {
+  if (scene.locationType === 'Store') return !scene.searched || scene.discoveryId === 'store-equipment';
+  const condition = session.world?.locations[scene.locationId]?.condition;
+  return !scene.searched && condition !== 'ruined' &&
+    !(condition === 'active' && ['House', 'Hospital'].includes(scene.locationType));
 }
 
 /** Lists currently open cardinal exits and identifies a usable arrival route. */
@@ -478,7 +492,8 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   if (place.condition !== 'active') return [];
   return place.type === 'Hospital' ? [offer('treat', 'Get treatment')]
     : place.type === 'Holy Place' ? [offer('restore', 'Restore Power')]
-      : place.type === 'Store' && (place.foodStock ?? 0) > 0 ? [{ type: 'offerAction', actionId: 'world:buy', label: 'Buy', description: 'Buy Food ($2)', dashboardIcon: 'cart' }] : [];
+      : shopkeeper(session) ? [{ type: 'offerAction', actionId: openStoreAction, label: 'Buy',
+        description: 'Buy Supplies', dashboardIcon: 'cart' }] : [];
 }
 
 /** Builds the current location heading and module-defined travel actions. */
@@ -500,9 +515,6 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...worldControls(session),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
-    ...(scene?.discoveryId === 'store-equipment' ? [{ type: 'requestRoll' as const,
-      actionId: equipmentRollId, label: 'Discover Equipment', diceExpression: itemTables.equipment.diceExpression,
-      mode: 'optional' as const }] : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
     ...combatControls(session, scene),
@@ -956,6 +968,12 @@ const moduleDefinition = {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
       : undefined;
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
+    if (request.type === 'performAction' && request.actionType === 'buy-supplies') {
+      if (!combatSession || request.state.pendingRoll ||
+          request.state.currentRoomId !== combatSession.currentLocationId ||
+          shopkeeper(combatSession)?.id !== request.itemId) throw new Error('That shopkeeper is unavailable.');
+      return [{ type: 'requestForm', form: shopPrompt(combatSession) }];
+    }
     if (request.type === 'performAction' && request.itemId.startsWith('adversary:')) {
       const offered = combatSession && activeScene && request.state.currentRoomId === activeScene.locationId
         ? adversaryInteraction(combatSession, activeScene, request.state.pendingRoll !== null)?.item : undefined;
@@ -1188,7 +1206,7 @@ const moduleDefinition = {
       const [group, check] = actionId?.split(':') ?? [];
       const rollLabel = actionId === openingStealthRollId && scene?.openingStealth
         ? 'Stealth (TN ' + scene.openingStealth.tn + ')'
-        : actionId === equipmentRollId ? 'Discover Equipment' : (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
+        : (actionId === 'reveal-location' || actionId === 'discover-location') ? 'Reveal Location'
         : actionId === 'dodge-car' ? 'Dodge' : actionId === 'search-scene' ? 'Search'
           : actionId === fleeRollId ? fleeRollLabel(scene?.fleeAttempt?.tn ?? legacyFleeTn)
             : group === 'road' && Object.hasOwn(roadRollLabels, check) ? roadRollLabels[check as RoadCheckId]
@@ -1220,8 +1238,10 @@ const moduleDefinition = {
         reaction === undefined;
       const session = migrateSavedMelee(migrateEquippedWeapon(migrated ? { ...existing, character: { ...existing.character,
         fields: characterFields(existing.character.fields) } } : existing));
-      const canceledRoll = isProtectedChild(session.scenes?.[session.currentLocationId]) &&
-        request.state.pendingRoll?.actionId.startsWith('melee:') ? request.state.pendingRoll.actionId : undefined;
+      const pendingAction = request.state.pendingRoll?.actionId;
+      const canceledRoll = pendingAction === equipmentRollId ||
+        (pendingAction?.startsWith('melee:') && isProtectedChild(session.scenes?.[session.currentLocationId]))
+        ? pendingAction : undefined;
       return [
         ...(canceledRoll ? [{ type: 'cancelRoll' as const, actionId: canceledRoll }] : []),
         ...(session !== existing ? [{ type: 'replaceModuleState' as const, moduleState: session }] : []),
@@ -1240,6 +1260,22 @@ const moduleDefinition = {
       return selectStart(session, `${column}${row}`);
     }
 
+    if (combatSession && 'state' in request && request.state.currentRoomId === combatSession.currentLocationId) {
+      if (request.type === 'actionSelected' && request.actionId === openStoreAction) {
+        return [{ type: 'requestForm', form: shopPrompt(combatSession) }];
+      }
+      if (request.type === 'actionSelected' && request.actionId === buyFoodAction) {
+        try {
+          const updated = buyFood(combatSession);
+          return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
+            { type: 'showToast', toast: { kind: 'success', message: 'You buy 1 Food.' } }];
+        } catch (error) {
+          if (!(error instanceof Error)) throw error;
+          return [...locationRequests(combatSession, false),
+            { type: 'showToast', toast: { kind: 'error', message: error.message } }];
+        }
+      }
+    }
     if (request.type === 'actionSelected' && combatSession &&
         (request.actionId.startsWith('mission:') || request.actionId.startsWith('world:'))) {
       const [verb, index] = request.actionId.slice('world:'.length).split(':');
@@ -1253,24 +1289,6 @@ const moduleDefinition = {
       else {
         if (!worldControls(combatSession).some((control) => control.type === 'offerAction' &&
             control.actionId === request.actionId)) throw new Error('That service is currently unavailable.');
-        if (verb === 'buy') {
-          let remaining = 2;
-          const inventory = combatSession.inventory.flatMap((stack) => {
-            if (stack.itemId !== 'money' || !remaining) return [stack];
-            const paid = Math.min(stack.quantity, remaining);
-            remaining -= paid;
-            return paid === stack.quantity ? [] : [{ ...stack, quantity: stack.quantity - paid }];
-          });
-          if (remaining) throw new Error('You need $2 to buy Food.');
-          const world = combatSession.world!;
-          const id = combatSession.currentLocationId;
-          const place = world.locations[id]!;
-          const bought = { ...combatSession, inventory: [...inventory, { itemId: 'food', quantity: 1 }],
-            world: { ...world, locations: { ...world.locations,
-              [id]: { ...place, foodStock: (place.foodStock ?? 0) - 1 } } } };
-          requireSpace(bought);
-          return [{ type: 'replaceModuleState', moduleState: bought }, ...locationRequests(bought)];
-        }
         const fields = combatSession.character.fields;
         const time = combatSession.time ?? startTime();
         next = { ...combatSession,
@@ -1287,7 +1305,7 @@ const moduleDefinition = {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const locationId = locationIds.find((id) => id === request.state.currentRoomId);
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
-      if (!session || !scene || (scene.searched && (!rationChances(scene.locationType) || scene.supplySearch))) return [];
+      if (!session || !scene || !canSearch(session, scene)) return [];
       return [{ type: 'requestRoll', actionId: 'search-scene', label: 'Search',
         diceExpression: '1d10', mode: 'required' }];
     }
@@ -1371,19 +1389,6 @@ const moduleDefinition = {
       ];
     }
 
-    if (request.type === 'rollCompleted' && request.actionId === equipmentRollId) {
-      const session = combatSession;
-      if (!session || !activeScene || activeScene.discoveryId !== 'store-equipment' ||
-          request.state.currentRoomId !== activeScene.locationId) return [];
-      const item = rollCatalogItem('equipment', () => request.faces[0]);
-      const scene = { ...activeScene, discoveryId: 'store-equipment-resolved',
-        visibleGear: [...(activeScene.visibleGear ?? []), ...(item ? [{
-          id: activeScene.locationId + ':equipment:' + item.id, gearId: item.id as GearInstance['gearId'],
-        }] : [])] };
-      const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: scene } };
-      return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false)];
-    }
-
     if (request.type === 'rollCompleted' &&
         (request.actionId === 'reveal-location' || request.actionId === 'discover-location')) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
@@ -1434,34 +1439,43 @@ const moduleDefinition = {
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       const face = request.faces[0];
       if (!session || !locationId || !scene || face === undefined) return [];
-      const chances = rationChances(scene.locationType);
-      if (request.actionId === 'search-scene' && chances && !scene.supplySearch) {
-        const water = rollPercentile(Math.random) <= chances.water;
-        const food = rollPercentile(Math.random) <= chances.food;
-        const supplySearch = { water: water ? 2 + Math.floor(Math.random() * 3) : 0,
-          food: food ? 2 + Math.floor(Math.random() * 3) : 0 };
-        const drops = (['water', 'food'] as const).flatMap((gearId) => supplySearch[gearId] > 0
-          ? [{ id: locationId + ':search:' + gearId, gearId, quantity: supplySearch[gearId] }] : []);
-        const message = drops.length ? 'You find ' + drops.map(({ quantity, gearId }) =>
-          quantity + ' ' + gearTable[gearId].name).join(' and ') + '.' : 'You find no Food or Water.';
-        const nextScene = { ...scene, searched: true, supplySearch,
+      if (request.actionId === 'search-scene' && canSearch(session, scene)) {
+        const chances = rationChances(scene.locationType);
+        let supplySearch = scene.supplySearch;
+        const drops: GearInstance[] = [];
+        const messages: string[] = [];
+        if (chances && !scene.searched && !supplySearch) {
+          const water = rollPercentile(Math.random) <= chances.water;
+          const food = rollPercentile(Math.random) <= chances.food;
+          supplySearch = { water: water ? 2 + Math.floor(Math.random() * 3) : 0,
+            food: food ? 2 + Math.floor(Math.random() * 3) : 0 };
+          for (const gearId of ['water', 'food'] as const) {
+            const quantity = supplySearch[gearId];
+            if (quantity > 0) drops.push({ id: locationId + ':search:' + gearId, gearId, quantity });
+          }
+          messages.push(drops.length ? 'You find ' + drops.map(({ quantity, gearId }) =>
+            quantity + ' ' + gearTable[gearId].name).join(' and ') + '.' : 'You find no Food or Water.');
+        } else if (!chances && face >= 4) {
+          messages.push(...[scene.hiddenLoot, scene.hiddenThreat].filter((text): text is string => Boolean(text)));
+        }
+
+        const pendingEquipment = scene.locationType === 'Store' && scene.discoveryId === 'store-equipment';
+        if (pendingEquipment) {
+          const item = rollCatalogItem('equipment', () => rollPercentile(Math.random));
+          if (item) {
+            drops.push({ id: locationId + ':equipment:' + item.id, gearId: item.id as GearInstance['gearId'] });
+            messages.push('You find ' + item.name + '.');
+          }
+        }
+        const message = messages.join(' ') || 'You find nothing concealed.';
+        const nextScene = { ...scene, searched: true,
+          ...(supplySearch ? { supplySearch } : { revealed: face >= 4 }),
+          ...(pendingEquipment ? { discoveryId: 'store-equipment-resolved' } : {}),
           visibleGear: [...visibleGear(scene), ...drops], log: [...sceneHistory(scene), message] };
         const updated = { ...session, scenes: { ...session.scenes, [locationId]: nextScene } };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
           { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
           ...(scene.log ? [logText(message)] : showSceneLog(nextScene))];
-      }
-      if (request.actionId === 'search-scene' && !scene.searched) {
-        const message = (face >= 4 ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean).join(' ') : '') ||
-          'You find nothing concealed.';
-        const nextScene = { ...scene, searched: true, revealed: face >= 4,
-          log: [...sceneHistory(scene), message] };
-        return [
-          { type: 'replaceModuleState', moduleState: { ...session, scenes: { ...session.scenes, [locationId]: nextScene } } },
-          ...locationRequests({ ...session, scenes: { ...session.scenes, [locationId]: nextScene } }, false),
-          { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
-          ...(scene.log ? [logText(message)] : showSceneLog(nextScene)),
-        ];
       }
       if (request.actionId === 'dodge-car' && !scene.dodgeResolved) {
         const fields = characterFields(session.character.fields);

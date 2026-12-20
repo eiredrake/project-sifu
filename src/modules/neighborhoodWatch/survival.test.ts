@@ -45,6 +45,13 @@ test.each([true, false])('block five handles water on first discovery and reload
     character: { fields: { health: hasWater ? 10 : 9 } },
   });
   const reloaded = restoreSession(JSON.parse(JSON.stringify(arrived)), module);
+  const strip = module.gameViews?.condition?.(reloaded.state);
+  expect(strip?.meters).toContainEqual(expect.objectContaining({ label: 'Health', current: hasWater ? 10 : 9,
+    maximum: 10 }));
+  expect(strip?.statuses).toContainEqual(expect.objectContaining({
+    id: 'water', text: hasWater ? 'Water in 5 blocks' : 'Thirsty',
+    ...(!hasWater ? { state: 'warning' } : {}),
+  }));
   expect(reloaded).toEqual(arrived);
   const discovered = submitRoll(reloaded.state, [53], module);
   expect(stateOf(discovered).scenes?.BA?.log).toContainEqual(expect.objectContaining({ emphasis }));
@@ -104,4 +111,21 @@ test('a blocked move consumes nothing, and zero Health prevents spawning a fight
   expect(restored.state).toEqual(arrived.state);
   const spawned = selectAction(restored.state, 'melee:spawn:BA:0:opponent', module);
   expect(spawned.state).toEqual(restored.state);
+});
+
+test('the condition strip follows travel timing and saved pool changes', () => {
+  const initial = start();
+  const state = stateOf(initial);
+  const condition = module.gameViews?.condition;
+  const next = selectAction(initial.state, 'travel:BA', module);
+  expect(condition?.(initial.state)?.statuses[1]).toMatchObject({ text: 'Water in 5 blocks' });
+  expect(condition?.(next.state)?.statuses[1]).toMatchObject({ text: 'Water in 4 blocks' });
+  const changed = { ...initial.state, moduleState: { ...state, blocksTraveled: 4,
+    character: { ...state.character, fields: { ...state.character.fields, power: 6, sanity: 3, sanityMax: 8 } },
+  } };
+  expect(condition?.(changed)?.statuses[1]).toMatchObject({ text: 'Water due', state: 'due' });
+  expect(condition?.(changed)?.meters).toEqual(expect.arrayContaining([
+    expect.objectContaining({ label: 'Power', current: 6, maximum: 10 }),
+    expect.objectContaining({ label: 'Sanity', current: 3, maximum: 8 }),
+  ]));
 });

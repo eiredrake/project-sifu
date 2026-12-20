@@ -5,7 +5,6 @@ import { withCreationPoints } from './creationTestFixtures';
 import { carryingCapacity, changeInventory, stackReference } from './capacity';
 import { wornImmunities } from './wornProtection';
 import { beginAttack, mugger, rollFight, startFight } from './melee';
-import { startRoll } from '../../engine/startRoll';
 import { submitRoll } from '../../engine/submitRoll';
 import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { findGear, gearTable } from './gear';
@@ -89,7 +88,7 @@ test('every Equipment roll is covered exactly once with its authored weight', ()
   expect(gearTable.handcuffs.restraint).toEqual({ requiresHumanoid: true, excludesSpectral: true });
 });
 
-test('Store equipment accepts manual d100 results and preserves the item across reload', () => {
+test('Store Search uses the d100 Equipment table and preserves the item across reload', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
   try {
     const draft = startSession(module);
@@ -97,14 +96,10 @@ test('Store equipment accepts manual d100 results and preserves the item across 
     const picked = selectAction(created.state, 'AA', module);
     const entered = selectAction(picked.state, 'begin', module);
     const store = submitRoll(entered.state, [53], module);
-    const offer = store.events.find((event) => event.type === 'rollOffered');
-    if (!offer) throw new Error('Expected an Equipment offer.');
-    const pending = startRoll(store.state, offer);
-    module.gameViews?.validate(pending);
-    for (const invalid of [0, 100.5, 101]) {
-      expect(() => submitRoll(pending, [invalid], module)).toThrow(RangeError);
-    }
-    const generated = submitRoll(pending, [100], module);
+    expect(store.events.some((event) => event.type === 'rollOffered')).toBe(false);
+    const pending = selectAction(store.state, 'search-scene', module);
+    module.gameViews?.validate(pending.state);
+    const generated = submitRoll(pending.state, [7], module);
     const saved = restoreSession(JSON.parse(JSON.stringify(generated)), module);
     expect(saved.state.moduleState).toMatchObject({
       scenes: { AA: { visibleGear: [{ id: 'AA:equipment:handcuffs', gearId: 'handcuffs' }] } },

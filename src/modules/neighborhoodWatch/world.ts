@@ -4,6 +4,7 @@ import { generateScene } from './sceneTables';
 import { locationRanges, type LocationType } from './locationTypes';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 import { sceneHistory } from './sceneHistory';
+import { storeFoodStock } from './store';
 import { requireSpace } from './capacity';
 
 type Condition = 'active' | 'abandoned' | 'ruined';
@@ -99,7 +100,7 @@ export function visitWorld(session: NeighborhoodWatchState, random = Math.random
   let place: Place = { type, name: session.locationNames?.[id] ?? type, ...prior,
     condition: prior?.condition ?? (random() < .5 ? 'active' : 'abandoned'), visitedDay: day };
   if (place.condition === 'active' && type === 'Store' && place.foodStock === undefined) {
-    place = { ...place, foodStock: 4 };
+    place = { ...place, foodStock: storeFoodStock };
   }
   let nextScene = scene;
   if (prior?.visitedDay === undefined && !place.safehouse && type === 'House') {

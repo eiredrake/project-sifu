@@ -1,3 +1,4 @@
+import type { ConditionStripModel } from './controls/conditionStrip/conditionModel';
 import type { ModuleForm } from './moduleForm';
 import type { RatingModel } from './controls/rating/ratingModel';
 import type { GameState } from './gameState';
@@ -41,6 +42,7 @@ export type GameViews = {
   readonly validate: (state: GameState) => void;
   readonly character: (state: GameState) => (GameView & Pick<CharacterProfile, 'name'> &
     Partial<Omit<CharacterProfile, 'name'>> & { readonly gallery?: readonly string[] }) | null;
+  readonly condition?: (state: GameState) => ConditionStripModel | undefined;
   readonly map: (state: GameState) => GameView;
   readonly renameCharacter: (state: GameState, name: string) => GameState;
   /** Image data available during character creation, before the full sheet is available. */

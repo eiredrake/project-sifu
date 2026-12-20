@@ -168,6 +168,10 @@ refunds the draft purchase price. Food and Water cost $2 each and stack with
 the kit rations. Use the Starter Kit dropdown to change kits.
 The starting prices live in the module's starter-kit configuration.
 
+In Neighborhood Watch stores, Search reveals any concealed equipment and
+available supplies. At operating stores, use Buy on the Dashboard or Buy
+Supplies from the shopkeeper to see the same stock and prices.
+
 ## Neighborhood Watch item catalog
 
 Neighborhood Watch defines weighted d100 tables for consumables, equipment,
@@ -210,6 +214,10 @@ dialog’s contents scroll independently of its Close button. The Game Log shows
 entries across locations.
 Required Neighborhood Watch location-event rolls show their narration in the
 Scene Prompt, including after a save resumes.
+
+The Neighborhood Watch Dashboard shows current and maximum Health, Power,
+and Sanity, plus Food and Water timing. A ration is due on the next move.
+A missed ration shows Hungry or Thirsty until that ration is consumed again.
 
 The Scene Log shows only the current location. New entries retain their recording order
 across reloads, and older entries without cross-location ordering retain their original

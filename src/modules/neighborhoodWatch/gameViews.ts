@@ -1,3 +1,4 @@
+import { rationStatuses } from './survival';
 import { isNeighborhoodWorld } from './world';
 import { isCoverList } from './cover';
 import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
@@ -176,6 +177,9 @@ function readState(state: GameState): NeighborhoodWatchState {
         session.escort.origin === session.escort.destination ||
         typeof session.escort.itemId !== 'string' || !session.escort.itemId.trim() ||
         typeof session.escort.name !== 'string' || !session.escort.name.trim())) ||
+      (session.missedRations !== undefined && (!Array.isArray(session.missedRations) ||
+        !session.missedRations.every((id) => id === 'food' || id === 'water') ||
+        new Set(session.missedRations).size !== session.missedRations.length)) ||
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.logOrder !== undefined && (!Array.isArray(session.logOrder) ||
@@ -285,6 +289,20 @@ export function characterDetails(session: NeighborhoodWatchState) {
 export const gameViews: GameViews = {
   validate(state) {
     readState(state);
+  },
+  condition(state) {
+    const session = readState(state);
+    if (!session.isCharacterCreated) return undefined;
+    const fields = session.character.fields;
+    const pools = [
+      { id: 'health', label: 'Health', icon: 'heart', tone: 'red' },
+      { id: 'power', label: 'Power', icon: 'bolt', tone: 'gold' },
+      { id: 'sanity', label: 'Sanity', icon: 'mind', tone: 'teal' },
+    ] as const;
+    return {
+      meters: pools.map((pool) => ({ ...pool, current: fields[pool.id], maximum: poolMaximum(fields, pool.id) })),
+      statuses: rationStatuses(session),
+    };
   },
   character(state) {
     const session = migrateEquippedWeapon(readState(state));

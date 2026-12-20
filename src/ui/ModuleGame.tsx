@@ -22,6 +22,7 @@ import { GameOverDialog } from './GameOverDialog';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
 import { ActionButton } from '../engine/controls/actionButton/ActionButton';
+import { ConditionStrip } from '../engine/controls/conditionStrip/ConditionStrip';
 import { offeredDirection, DirectionGrid } from '../engine/controls/directionGrid/directionGrid';
 import { AdversaryRow } from './EntityProfile';
 import { faPersonRunning } from '@fortawesome/free-solid-svg-icons/faPersonRunning';
@@ -165,6 +166,7 @@ export function ModuleGame({
   const pending = state.pendingRoll;
   const owner = pending?.owner ?? gameModule.pendingRollOwner?.(state) ?? 'player';
   const views = gameModule.gameViews;
+  const condition = state.currentRoomId !== null ? views?.condition?.(state) : undefined;
   const draftImages = form?.panels?.some(({ layout }) => layout === 'character-images')
     ? views?.characterImages?.(state) : undefined;
   const logViewport = useRef<HTMLDivElement>(null);
@@ -590,6 +592,7 @@ export function ModuleGame({
       {!scenePrompt && !form && !map && currentRoomId !== null && !gameOver && (
         <section className="module-content exploration-dashboard" aria-label="Dashboard">
           <h2>Dashboard</h2>
+          {condition && <ConditionStrip model={condition} />}
           <div className="dashboard-layout">
             {!pending && actions.some(offeredDirection) && <DirectionGrid disabled={areControlsDisabled}
               exits={actions.flatMap((action) => {

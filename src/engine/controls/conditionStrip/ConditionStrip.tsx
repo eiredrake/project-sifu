@@ -1,0 +1,36 @@
+import { faBolt } from '@fortawesome/free-solid-svg-icons/faBolt';
+import { faBrain } from '@fortawesome/free-solid-svg-icons/faBrain';
+import { faDroplet } from '@fortawesome/free-solid-svg-icons/faDroplet';
+import { faHeart } from '@fortawesome/free-solid-svg-icons/faHeart';
+import { faUtensils } from '@fortawesome/free-solid-svg-icons/faUtensils';
+import { MenuIcon } from '../../../ui/MenuIcon';
+import type { ConditionStripModel } from './conditionModel';
+import './conditionStrip.css';
+
+const icons = { heart: faHeart, bolt: faBolt, mind: faBrain, utensils: faUtensils, droplet: faDroplet };
+
+/** Shows module-owned conditions without applying gameplay rules. */
+export function ConditionStrip({ model }: { model: ConditionStripModel }) {
+  return <div className="condition-strip" role="group" aria-label="Character condition">
+    <div className="condition-meters">
+      {model.meters.map(({ id, label, icon, tone, current, maximum }) => {
+        const value = Math.min(maximum, Math.max(0, current));
+        return <div key={id} className="condition-pool" data-tone={tone}>
+          <div className="condition-pool-label">
+            <MenuIcon definition={icons[icon]} />
+            <span>{label}</span><strong>{current}/{maximum}</strong>
+          </div>
+          <div className="condition-meter" role="meter" aria-label={label}
+            aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={value}
+            aria-valuetext={current + ' out of ' + maximum}>
+            <span style={{ inlineSize: (maximum > 0 ? 100 * value / maximum : 0) + '%' }} />
+          </div>
+        </div>;
+      })}
+    </div>
+    <div className="condition-statuses" aria-live="polite">
+      {model.statuses.map(({ id, text, icon, state }) =>
+        <span key={id} data-state={state}><MenuIcon definition={icons[icon]} />{text}</span>)}
+    </div>
+  </div>;
+}

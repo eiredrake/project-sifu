@@ -1,0 +1,52 @@
+.condition-strip {
+  margin-block-end: .65rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--condition-border, var(--border));
+  border-radius: .45rem;
+  background: var(--condition-surface, var(--surface-raised));
+  color: var(--condition-text, var(--text));
+}
+
+.condition-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .5rem .8rem;
+}
+
+.condition-pool-label, .condition-statuses, .condition-statuses > span {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.condition-pool-label { flex-wrap: wrap; }
+.condition-pool-label strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+
+.condition-strip svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  fill: var(--condition-icon-color, currentColor);
+}
+
+.condition-meter {
+  block-size: .25rem;
+  margin-block-start: .3rem;
+  border-radius: 1rem;
+  background: var(--condition-track, var(--border));
+  overflow: hidden;
+}
+
+.condition-meter > span { display: block; block-size: 100%; border-radius: inherit; }
+.condition-pool[data-tone="red"] .condition-meter > span { background: var(--condition-red, #d4515a); }
+.condition-pool[data-tone="gold"] .condition-meter > span { background: var(--condition-gold, #d4a537); }
+.condition-pool[data-tone="teal"] .condition-meter > span { background: var(--condition-teal, #329f99); }
+
+.condition-statuses {
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin-block-start: .5rem;
+}
+
+.condition-statuses > span[data-state] { font-weight: 700; }
+.condition-statuses > span[data-state="warning"] { color: var(--condition-warning, var(--accent)); }
