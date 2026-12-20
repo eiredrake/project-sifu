@@ -1,4 +1,3 @@
-import type { ActionableItem } from '../../engine/actionableItems';
 import type { ModuleForm } from '../../engine/moduleForm';
 import { requireSpace } from './capacity';
 import { inMelee } from './meleeFlow';
@@ -10,19 +9,13 @@ export const openStoreAction = 'world:buy';
 export const buyFoodAction = 'world:buy-food';
 
 /** Returns an operating shop that can currently serve the player. */
-function storeAtPlayer(session: NeighborhoodWatchState) {
+export function storeAtPlayer(session: NeighborhoodWatchState) {
   const id = session.currentLocationId;
   const place = session.world?.locations[id];
   const scene = session.scenes?.[id];
   if (place?.type !== 'Store' || place.condition !== 'active' || place.safehouse || place.danger ||
       inMelee(scene) || (scene?.encounter && !scene.melee)) return undefined;
   return place;
-}
-
-/** Identifies the shopkeeper as the same merchant offered by the Dashboard. */
-export function shopkeeper(session: NeighborhoodWatchState): ActionableItem | undefined {
-  if (!storeAtPlayer(session)) return undefined;
-  return { id: 'shopkeeper:' + session.currentLocationId, phrase: 'shopkeeper', actions: ['buy-supplies'] };
 }
 
 /** Shows the shop's current stock and prices using the shared choice prompt. */

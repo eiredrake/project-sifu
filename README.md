@@ -168,9 +168,11 @@ refunds the draft purchase price. Food and Water cost $2 each and stack with
 the kit rations. Use the Starter Kit dropdown to change kits.
 The starting prices live in the module's starter-kit configuration.
 
-In Neighborhood Watch stores, Search reveals any concealed equipment and
-available supplies. At operating stores, use Buy on the Dashboard or Buy
-Supplies from the shopkeeper to see the same stock and prices.
+In Neighborhood Watch, talk to a shopkeeper, resident, staff member, or
+caretaker to ask about access. Their emergency-radio mission grants permission
+to search a designated supply area. Store sale stock stays in the shop.
+Abandoned stores use the ordinary Search rules. At operating stores, Buy on
+the Dashboard and Buy Supplies from the shopkeeper open the same shop.
 
 ## Neighborhood Watch item catalog
 

@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { performAction, restoreSession, selectAction } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule as module } from './module';
+import { mugger, startFight } from './melee';
+import { visitWorld } from './world';
 import { generateScene } from './sceneTables';
 import { createInitialState, type NeighborhoodWatchState } from './state';
 import { validateSnapshot } from '../../ui/gameSaves';
@@ -20,18 +22,19 @@ function savedStore(condition: 'active' | 'abandoned'): NeighborhoodWatchState {
   };
 }
 
-test('an operating bodega restores its room brief, offers Search, and shares one shop', () => {
+test('an operating bodega restores its room brief, locks Search, and shares one shop', () => {
   const saved = { state: { currentRoomId: 'BA', pendingRoll: null, moduleState: savedStore('active') }, events: [] };
   const loaded = restoreSession(saved, module);
   expect(loaded.events).toContainEqual(expect.objectContaining({ type: 'textOutput', target: 'locationDescription',
     text: expect.stringContaining('Stocked shelves'),
-    actionableItems: expect.arrayContaining([expect.objectContaining({ id: 'shopkeeper:BA', actions: ['buy-supplies'] })]),
+    actionableItems: expect.arrayContaining([expect.objectContaining({ id: 'occupant:BA', actions: ['talk-to', 'buy-supplies'] })]),
   }));
   const description = loaded.events.find((event) => event.type === 'textOutput' && event.target === 'locationDescription');
   expect(description).not.toMatchObject({ text: expect.stringMatching(/collapsed|Status: active/) });
-  expect(loaded.events).toContainEqual(expect.objectContaining({ type: 'actionOffered', actionId: 'search-scene' }));
+  expect(loaded.events).not.toContainEqual(expect.objectContaining({ type: 'actionOffered', actionId: 'search-scene' }));
+  expect(description).toMatchObject({ text: expect.stringContaining('hasn’t given you permission to search') });
   expect(loaded.events).not.toContainEqual(expect.objectContaining({ actionId: 'discover-equipment' }));
-  const merchant = performAction(loaded.state, 'shopkeeper:BA', 'buy-supplies', module);
+  const merchant = performAction(loaded.state, 'occupant:BA', 'buy-supplies', module);
   const dashboard = selectAction(loaded.state, 'world:buy', module);
   expect(merchant).toEqual(dashboard);
   expect(dashboard.state).toEqual(loaded.state);
@@ -57,7 +60,7 @@ test('a legacy Equipment prompt becomes an abandoned store Search and pays out o
   expect(loaded.events).toContainEqual(expect.objectContaining({ target: 'locationDescription',
     text: expect.stringContaining('A display has collapsed') }));
   expect(loaded.events).not.toContainEqual(expect.objectContaining({ actionId: 'world:buy' }));
-  expect(() => performAction(loaded.state, 'shopkeeper:BA', 'buy-supplies', module)).toThrow('unavailable');
+  expect(() => performAction(loaded.state, 'occupant:BA', 'buy-supplies', module)).toThrow('unavailable');
   const pending = selectAction(loaded.state, 'search-scene', module);
   const resumed = restoreSession(JSON.parse(JSON.stringify(pending)), module);
   vi.spyOn(Math, 'random').mockReturnValue(.99);
@@ -77,4 +80,87 @@ test('a legacy Equipment prompt becomes an abandoned store Search and pays out o
   expect(revisit.state.currentRoomId).toBe('BA');
   expect(selectAction(revisit.state, 'search-scene', module).events).toEqual([]);
   expect(revisit.state.moduleState).toMatchObject({ scenes: { BA: { visibleGear: [] } } });
+});
+
+
+test('a fresh visit assigns occupants to operating buildings', () => {
+  for (const [type, role] of [
+    ['Store', 'shopkeeper'], ['House', 'resident'], ['Hospital', 'staff member'], ['Holy Place', 'caretaker'],
+  ] as const) {
+    const session = savedStore('active');
+    const name = type === 'Store' ? 'Bodega' : type;
+    const entered = visitWorld({ ...session, discoveredLocations: { BA: type },
+      scenes: { BA: generateScene('BA', type, () => 0) },
+      world: { locations: { BA: { name, type } }, missions: {} },
+    }, () => 0);
+    const view = restoreSession({ state: { currentRoomId: 'BA', pendingRoll: null,
+      moduleState: entered }, events: [] }, module);
+    expect(view.events).toContainEqual(expect.objectContaining({ target: 'locationDescription',
+      text: expect.stringContaining('the ' + role), actionableItems: expect.arrayContaining([
+        expect.objectContaining({ id: 'occupant:BA', actions: expect.arrayContaining(['talk-to']) }),
+      ]) }));
+    expect(view.state.moduleState).toMatchObject({ world: { locations: { BA: {
+      occupant: { name: expect.any(String) },
+    } } } });
+  }
+});
+
+test('a saved shopkeeper locks old Search actions until the battery quest grants access', () => {
+  const initial = savedStore('active');
+  const saved = { state: { currentRoomId: 'BA', pendingRoll: { actionId: 'search-scene', diceExpression: '1d10' },
+    moduleState: { ...initial, inventory: [...initial.inventory, { itemId: 'batteries', quantity: 1 }] },
+  }, events: [] };
+  const loaded = restoreSession(saved, module);
+  expect(loaded.state.pendingRoll).toBeNull();
+  const random = vi.spyOn(Math, 'random').mockReturnValue(.99);
+  const blocked = selectAction(loaded.state, 'search-scene', module);
+  expect(blocked.state).toEqual(loaded.state);
+  expect(blocked.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ message: 'The shopkeeper hasn’t given you permission to search.' }) }));
+  expect(random).not.toHaveBeenCalled();
+  const talk = performAction(loaded.state, 'occupant:BA', 'talk-to', module);
+  expect(talk.events).toContainEqual(expect.objectContaining({ type: 'formRequested',
+    form: expect.objectContaining({ fields: expect.arrayContaining([
+      expect.objectContaining({ action: { id: 'mission:accept:access:BA', label: 'Accept' } }),
+    ]) }),
+  }));
+  const accepted = selectAction(loaded.state, 'mission:accept:access:BA', module);
+  const complete = selectAction(accepted.state, 'mission:complete:access:BA', module);
+  const reopened = restoreSession(JSON.parse(JSON.stringify(complete)), module);
+  expect(reopened.state.moduleState).toMatchObject({ world: {
+    missions: { 'access:BA': { status: 'complete' } },
+    locations: { BA: { occupant: { name: 'Luis Vega', searchAllowed: true }, foodStock: 4 } },
+  } });
+  expect(reopened.events).toContainEqual(expect.objectContaining({ type: 'actionOffered', actionId: 'search-scene' }));
+  const pending = selectAction(reopened.state, 'search-scene', module);
+  const searched = submitRoll(pending.state, [7], module);
+  expect(random).toHaveBeenCalledTimes(1);
+  const result = restoreSession(JSON.parse(JSON.stringify(searched)), module);
+  expect(result.state.moduleState).toMatchObject({ scenes: { BA: { searched: true,
+    visibleGear: [{ id: 'BA:equipment:handcuffs', gearId: 'handcuffs' }],
+  } }, world: { locations: { BA: { foodStock: 4 } } } });
+  expect(selectAction(result.state, 'search-scene', module).events).toEqual([]);
+  expect(() => selectAction(result.state, 'mission:complete:access:BA', module)).toThrow('unavailable');
+});
+
+
+test('defeating the controlling looters opens Search, while unrelated defeats leave permission locked', () => {
+  const initial = savedStore('active');
+  const fight = startFight(mugger, mugger);
+  const defeated = { ...fight, phase: 'finished' as const,
+    fighters: { ...fight.fighters, enemy: { ...fight.fighters.enemy, health: 0 } } };
+  for (const id of ['looters', 'mugger']) {
+    const session = { ...initial,
+      world: { ...initial.world!, locations: { BA: {
+        ...initial.world!.locations.BA!, danger: 'Looters',
+      } } },
+      scenes: { BA: { ...initial.scenes!.BA!, encounter: {
+        kind: 'npc' as const, id, statBlockId: id,
+      }, melee: defeated } },
+    };
+    const loaded = restoreSession({ state: { currentRoomId: 'BA', pendingRoll: null,
+      moduleState: session }, events: [] }, module);
+    const search = selectAction(loaded.state, 'search-scene', module);
+    expect(search.state.pendingRoll?.actionId).toBe(id === 'looters' ? 'search-scene' : undefined);
+  }
 });
