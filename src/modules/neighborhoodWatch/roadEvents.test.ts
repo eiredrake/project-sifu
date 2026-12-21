@@ -110,3 +110,31 @@ test('missing combat profiles reroll the same branch and never leak their narrat
   expect(quiet.encounter).toBeUndefined();
   expect(unsupported).toHaveBeenCalledTimes(6);
 });
+
+
+test('the room brief describes a burst pipe even after taking the detour and resuming', () => {
+  const road = discover(2);
+  const outcome = selectAction(road.state, 'road:detour', module);
+  for (const result of [road, restoreSession(JSON.parse(JSON.stringify(outcome)), module)]) {
+    expect(result.events).toContainEqual(expect.objectContaining({
+      target: 'locationDescription', text: expect.stringContaining('A burst pipe sends cloudy water across the street.'),
+    }));
+  }
+});
+
+test('a persistent roadblock stays in the room brief until its exit is cleared', () => {
+  const road = discover(4);
+  expect(road.events).toContainEqual(expect.objectContaining({
+    target: 'locationDescription', text: expect.stringContaining('East exit blocked: Rubble.'),
+  }));
+  const session = road.state.moduleState as import('./state').NeighborhoodWatchState;
+  const edge = session.exits?.['AA:BA'];
+  if (!edge) throw new Error('Expected a rubble obstruction.');
+  const clearedState = { ...road.state, moduleState: { ...session,
+    exits: { ...session.exits, 'AA:BA': { ...edge, cleared: true } },
+  } };
+  const restored = restoreSession({ state: clearedState, events: road.events }, module);
+  const description = restored.events.find((event) => event.type === 'textOutput' &&
+    event.target === 'locationDescription');
+  expect(description).not.toMatchObject({ text: expect.stringContaining('East exit blocked') });
+});

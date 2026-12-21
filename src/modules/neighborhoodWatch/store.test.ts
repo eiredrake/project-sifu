@@ -164,3 +164,33 @@ test('defeating the controlling looters opens Search, while unrelated defeats le
     expect(search.state.pendingRoll?.actionId).toBe(id === 'looters' ? 'search-scene' : undefined);
   }
 });
+
+
+test('a holy place explains personal Power recovery before the caretaker’s errand', () => {
+  const session = savedStore('active');
+  const loaded = restoreSession({ state: { currentRoomId: 'BA', pendingRoll: null, moduleState: {
+    ...session, discoveredLocations: { BA: 'Holy Place' }, locationNames: {},
+    scenes: { BA: generateScene('BA', 'Holy Place', () => 0) },
+    world: { locations: { BA: { name: 'Holy Place', type: 'Holy Place', condition: 'active' } }, missions: {} },
+    character: { ...session.character, fields: { ...session.character.fields, power: 7, powerMax: 12 } },
+  } }, events: [] }, module);
+  expect(loaded.events).toContainEqual(expect.objectContaining({
+    target: 'locationDescription', text: expect.stringContaining('You can replenish your Power Pool here.'),
+  }));
+  expect(loaded.events).toContainEqual(expect.objectContaining({
+    actionId: 'world:restore', label: 'Replenish Power Pool',
+  }));
+  const dialogue = performAction(loaded.state, 'occupant:BA', 'talk-to', module);
+  const prompt = dialogue.events.find((event) => event.type === 'formRequested');
+  expect(prompt?.form.fields.slice(0, 2).map(({ id }) => id)).toEqual(['power-recovery', 'request']);
+  const recovered = selectAction(loaded.state, 'world:restore', module);
+  expect(recovered.state.moduleState).toMatchObject({ character: { fields: { power: 12 } } });
+  expect(recovered.events).toContainEqual(expect.objectContaining({
+    toast: expect.objectContaining({ message: 'Your Power Pool is replenished (12/12).' }),
+  }));
+  const full = selectAction(recovered.state, 'world:restore', module);
+  expect(full.state).toEqual(recovered.state);
+  expect(full.events).toContainEqual(expect.objectContaining({
+    toast: expect.objectContaining({ message: 'Your Power Pool is already full (12/12).' }),
+  }));
+});

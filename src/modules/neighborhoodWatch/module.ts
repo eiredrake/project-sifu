@@ -22,7 +22,7 @@ import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHi
 import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
   validateCreationTraits, type CreationTrait } from './creationTraits';
 import { randomizeCharacter, randomizeCharacterAction } from './randomCharacter';
-import { changeCreationOption, creationActionPrefix, finalizePools, poolField } from './creationOptions';
+import { changeCreationOption, creationActionPrefix, finalizePools, poolField, poolMaximum } from './creationOptions';
 import { changeRating, customizationRatings, InsufficientCustomizationPoints, ratingActionPrefix } from './customization';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
@@ -231,7 +231,32 @@ function encounterDescription(scene: NeighborhoodWatchScene): string {
   return scene.discoveryId ? scene.description : 'The road curves past a low embankment.';
 }
 
+const powerRecoveryDescription = 'You can replenish your Power Pool here.';
+
+/** Checks whether the current holy place offers character Power recovery. */
+function offersPowerRecovery(session: NeighborhoodWatchState): boolean {
+  const place = session.world?.locations[session.currentLocationId];
+  const scene = session.scenes?.[session.currentLocationId];
+  return place?.type === 'Holy Place' && place.condition === 'active' && !place.safehouse &&
+    !place.danger && !inMelee(scene) && (!scene?.encounter || Boolean(scene.melee));
+}
+
 const defaultUnits: ModulePreferences = { measurements: 'us', temperature: 'fahrenheit' };
+
+/** Describes ongoing scene hazards and the exits that are still obstructed. */
+function visibleHazards(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly string[] {
+  const road = scene.roadEvent;
+  const alley = scene.alleyEvent;
+  const eventText = road?.id === 'plumbing-problems' ? roadEventNarration(road.id)
+    : road && !road.resolved && road.id !== 'vehicle-breakdown' ? roadEventNarration(road.id)
+      : alley && !alley.resolved ? alleyEventNarration(alley.id) : undefined;
+  const blockedExits = exitsFor(scene.locationId).flatMap(({ direction, target }) => {
+    const obstruction = session.exits?.[connectionKey(scene.locationId, target)];
+    return obstruction && !obstruction.cleared
+      ? [direction + ' exit blocked: ' + obstruction.reason + '.'] : [];
+  });
+  return [...(!scene.dodgeResolved ? [carWarning] : []), ...(eventText ? [eventText] : []), ...blockedExits];
+}
 
 function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
   session: NeighborhoodWatchState): ModuleRequest {
@@ -249,12 +274,14 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
         : 'The store is abandoned. A display has collapsed beside the checkout.';
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
     text: [sceneDescription(scene, preferences, name, session.time, storeDescription),
+      ...visibleHazards(scene, session),
       waterShortage(session) ? 'Water shortage: deliver Water before resting here.' : undefined,
       session.world?.locations[scene.locationId]?.survivors?.length
         ? 'Sheltering: ' + session.world.locations[scene.locationId]?.survivors?.join(', ') : undefined,
       scene.locationType !== 'Store' && condition ? 'Status: ' + condition : undefined, objective,
       occupant ? occupant.person.name + ', the ' + occupant.profile.role +
         (occupant.profile.role === 'shopkeeper' ? ', waits behind the counter.' : ', is here.') : undefined,
+      offersPowerRecovery(session) ? powerRecoveryDescription : undefined,
       lock,
       encounter?.phrase].filter(Boolean).join('\n\n'),
     actionableItems: [locationEdit(scene.locationId), ...(person ? [person] : []), ...(encounter ? [encounter] : []), ...(endEscort ? [endEscort] : []), ...visibleGear(scene).map(({ id, gearId }) => ({
@@ -499,7 +526,7 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   const scene = session.scenes?.[session.currentLocationId];
   if (!place || place.danger || (scene?.encounter && !scene.melee)) return [];
   const worldIcons: Readonly<Record<string, string>> = { rest: '🛏', claim: '🏠', treat: '⚕', restore: '⚡' };
-  const offer = (id: string, label: string): ModuleRequest =>
+  const offer = (id: string, label: string): Extract<ModuleRequest, { type: 'offerAction' }> =>
     ({ type: 'offerAction', actionId: 'world:' + id, label, dashboardIcon: worldIcons[id] });
   if (place.safehouse === 'open') return [...(waterShortage(session) ? [] : [offer('rest', 'Rest')]),
     { type: 'offerAction', actionId: 'stash', label: 'Stash', dashboardIcon: '📦', choices: [
@@ -514,7 +541,8 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   }
   if (place.condition !== 'active') return [];
   return place.type === 'Hospital' ? [offer('treat', 'Get treatment')]
-    : place.type === 'Holy Place' ? [offer('restore', 'Restore Power')]
+    : offersPowerRecovery(session) ? [{ ...offer('restore', 'Replenish Power Pool'),
+        description: 'Replenish your personal Power Pool' }]
       : storeAtPlayer(session) ? [{ type: 'offerAction', actionId: openStoreAction, label: 'Buy',
         description: 'Buy Supplies', dashboardIcon: 'cart' }] : [];
 }
@@ -1011,6 +1039,8 @@ const moduleDefinition = {
         : 'Bring me a battery for the emergency radio and you can search ' + profile.area + '.';
       return [{ type: 'requestForm', form: { id: person.id, title: person.name,
         presentation: 'prompt', submitLabel: '', fields: [
+          ...(profile.role === 'caretaker' && offersPowerRecovery(combatSession)
+            ? [{ kind: 'display' as const, id: 'power-recovery', label: '', value: powerRecoveryDescription }] : []),
           { kind: 'display', id: 'request', label: '', value: message },
           ...(mission?.actions ?? []).map((action) => ({ id: action.id, label: action.label,
             kind: 'choice' as const, description: '', preview: '', action })),
@@ -1343,6 +1373,17 @@ const moduleDefinition = {
         if (!worldControls(combatSession).some((control) => control.type === 'offerAction' &&
             control.actionId === request.actionId)) throw new Error('That service is currently unavailable.');
         const fields = combatSession.character.fields;
+        if (verb === 'restore') {
+          const maximum = poolMaximum(fields, 'power');
+          const restored = fields.power < maximum;
+          const updated = restored ? { ...combatSession, character: { ...combatSession.character,
+            fields: { ...fields, power: maximum } } } : combatSession;
+          const message = restored ? 'Your Power Pool is replenished (' + maximum + '/' + maximum + ').'
+            : 'Your Power Pool is already full (' + fields.power + '/' + maximum + ').';
+          return [...(restored ? [{ type: 'replaceModuleState' as const, moduleState: updated }] : []),
+            ...locationRequests(updated, false),
+            { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } }];
+        }
         const time = combatSession.time ?? startTime();
         next = { ...combatSession,
           ...(verb === 'rest' ? { time: changeWeather({ ...time, day: time.day + 1, moves: 0 }) } : {}),
