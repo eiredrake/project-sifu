@@ -1,8 +1,10 @@
+import { buyStoreItem, shopPrompt } from './store';
+import { rollSearchLoot } from './searchLoot';
 import { expect, test, vi } from 'vitest';
 import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { neighborhoodWatchModule as module } from './module';
 import { createInitialState, type NeighborhoodWatchState } from './state';
-import { changeMission, establishHome, journal, receives, visitWorld } from './world';
+import { changeMission, establishHome, journal, receives, safehouseConstruction, safehouseCount, visitWorld } from './world';
 import { generateScene } from './sceneTables';
 import { submitRoll } from '../../engine/submitRoll';
 import { locationIds, type LocationId } from './map';
@@ -76,26 +78,66 @@ test('a later Store visit can change conditions without restoring collected loot
   expect(visitWorld(looted, () => 0).scenes?.BA?.encounter?.id).toBe('looters');
 });
 
-test('claim and repair preserve materials until all requirements are met', () => {
+test('construction survives reload and spends materials only after a slot and tools are available', () => {
   const base = establishHome(createInitialState('Barry'));
   const scene = generateScene('BA', 'House', () => 0);
+  const materials = { itemId: 'building-materials', quantity: safehouseConstruction.quantity };
   const ready: NeighborhoodWatchState = { ...base, isCharacterCreated: true, currentLocationId: 'BA',
-    inventory: [{ itemId: 'repair-supplies', quantity: 1 }],
+    inventory: [materials],
     discoveredLocations: { ...base.discoveredLocations, BA: 'House' },
     scenes: { ...base.scenes, BA: scene }, world: { ...base.world!, locations: { ...base.world!.locations,
+      AA: { ...base.world!.locations.AA!, stash: [materials], survivors: ['Resident'] },
+      BC: { type: 'House', name: 'Second safehouse', condition: 'active', safehouse: 'open' },
+      BD: { type: 'House', name: 'Third safehouse', condition: 'active', safehouse: 'open' },
       BA: { type: 'House', name: 'Abandoned House', condition: 'abandoned' },
     } } };
   const claimed = selectAction({ currentRoomId: 'BA', pendingRoll: null, moduleState: ready }, 'world:claim', module);
-  expect(() => selectAction(claimed.state, 'mission:complete:claim:BA', module)).toThrow('Mechanical 1');
-  const session = claimed.state.moduleState as NeighborhoodWatchState;
-  const skilled = { ...claimed.state, moduleState: { ...session, character: { ...session.character,
-    fields: { ...session.character.fields, skills: [{ id: 'mechanical', rating: 1 }] },
-  } } };
-  const done = selectAction(skilled, 'mission:complete:claim:BA', module);
+  expect(claimed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ message: 'Construction started. 3 of 3 safehouses established.' }) }));
+  const restored = restoreSession(JSON.parse(JSON.stringify(claimed)), module);
+  const awaiting = restored.state.moduleState as NeighborhoodWatchState;
+  expect(awaiting.world?.missions['claim:BA'].status).toBe('accepted');
+  expect(safehouseCount(awaiting)).toBe('3 of 3 safehouses established.');
+  expect(() => selectAction(restored.state, 'mission:complete:claim:BA', module)).toThrow('3 of 3');
+  expect(awaiting.inventory).toEqual([materials]);
+
+  const atHome = { ...restored.state, currentRoomId: 'AA', moduleState: { ...awaiting, currentLocationId: 'AA' as const } };
+  const confirm = selectAction(atHome, 'world:abandon', module);
+  expect(confirm.events).toContainEqual(expect.objectContaining({
+    type: 'formRequested', form: expect.objectContaining({ title: 'Abandon Home?' }),
+  }));
+  expect(selectAction(confirm.state, 'world:cancel-abandon', module).state).toEqual(atHome);
+  const abandoned = selectAction(confirm.state, 'world:confirm-abandon:AA', module);
+  const resumed = restoreSession(JSON.parse(JSON.stringify(abandoned)), module).state.moduleState as NeighborhoodWatchState;
+  expect(resumed.world?.locations.AA).toMatchObject({ stash: [materials], survivors: ['Resident'] });
+  expect(resumed.world?.missions['repair:AA']).toEqual(awaiting.world?.missions['repair:AA']);
+  expect(resumed.world?.locations.AA?.safehouse).toBeUndefined();
+  expect(safehouseCount(resumed)).toBe('2 of 3 safehouses established.');
+
+  const project = { ...restored.state, moduleState: { ...resumed, currentLocationId: 'BA' as const } };
+  expect(() => selectAction(project, 'mission:complete:claim:BA', module)).toThrow('Homeowner’s Tools');
+  const tools = { itemId: 'homeowners-tools', quantity: 1 };
+  const supplied = { ...project, moduleState: { ...project.moduleState, inventory: [materials, tools] } };
+  const done = selectAction(supplied, 'mission:complete:claim:BA', module);
   const reloaded = restoreSession(JSON.parse(JSON.stringify(done)), module).state.moduleState as NeighborhoodWatchState;
   expect(reloaded.world?.locations.BA?.safehouse).toBe('open');
-  expect(reloaded.inventory).toEqual([]);
+  expect(safehouseCount(reloaded)).toBe('3 of 3 safehouses established.');
+  expect(reloaded.inventory).toEqual([tools]);
   expect(reloaded.character.fields.xp).toBe(2);
+  expect(reloaded.scenes?.BA?.log).toContain('You’ve set up a safehouse here. 3 of 3 safehouses established.');
+});
+
+test('hardware stores sell construction materials and abandoned buildings can yield them', () => {
+  const base = establishHome(createInitialState('Barry'));
+  const place = { type: 'Store', name: 'Hardware store', condition: 'active' } as const;
+  const shopper: NeighborhoodWatchState = { ...base, currentLocationId: 'AC', inventory: [{ itemId: 'money', quantity: 3 }],
+    world: { ...base.world!, locations: { ...base.world!.locations, AC: place } } };
+  expect(shopPrompt(shopper).fields).toContainEqual(expect.objectContaining({ id: 'materials' }));
+  const bought = buyStoreItem(shopper, 'building-materials');
+  expect(bought.inventory).toEqual([{ itemId: 'building-materials', quantity: 1 }]);
+  expect(bought.world?.locations.AC?.materialStock).toBe(11);
+  expect(rollSearchLoot('Store', false, 0, () => 0, 'hardware')).toEqual({ gearId: 'building-materials', quantity: 3 });
+  expect(rollSearchLoot('Garage', false, 0, () => .5, 'abandoned').gearId).toBe('building-materials');
 });
 
 test('a survivor reaches the starting safehouse and pays the escort reward once', () => {
@@ -175,8 +217,9 @@ test('a renamed starting safehouse gives resident work while Search remains unav
   expect(restored.events).not.toContainEqual(expect.objectContaining({ actionId: 'search-scene' }));
   const talk = performAction(restored.state, 'occupant:AA', 'talk-to', module);
   const dialogue = talk.events.find((event) => event.type === 'formRequested');
+  expect(dialogue?.form.promptIcon).toBe('speech');
   expect(dialogue?.form.fields).toEqual(expect.arrayContaining([
-    expect.objectContaining({ action: expect.objectContaining({ id: 'mission:accept:repair:AA' }) }),
+    expect.objectContaining({ action: expect.objectContaining({ id: 'mission:accept:repair:AA', label: 'Accept' }) }),
     expect.objectContaining({ action: expect.objectContaining({ id: 'mission:accept:food:AA' }) }),
   ]));
   expect(JSON.stringify(dialogue)).not.toMatch(/permission|access:AA|ammo:AA/);
@@ -192,6 +235,10 @@ test('a renamed starting safehouse gives resident work while Search remains unav
   let next = restored;
   for (const kind of ['repair', 'food']) {
     const accepted = selectAction(next.state, 'mission:accept:' + kind + ':AA', module);
+    expect(accepted.events).toContainEqual(expect.objectContaining({
+      type: 'toastRequested',
+      toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining('Ruth Ellis says') }),
+    }));
     const completed = selectAction(accepted.state, 'mission:complete:' + kind + ':AA', module);
     next = restoreSession(JSON.parse(JSON.stringify(completed)), module);
     expect(next.events).not.toContainEqual(expect.objectContaining({ actionId: 'search-scene' }));

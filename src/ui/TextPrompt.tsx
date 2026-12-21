@@ -1,5 +1,7 @@
 import { ImageViewer } from '../engine/controls/image/image';
 import { useEffect, useRef, useState } from 'react';
+import { faCommentDots } from '@fortawesome/free-solid-svg-icons/faCommentDots';
+import { MenuIcon } from './MenuIcon';
 import type { ModuleForm } from '../engine/moduleForm';
 
 /** Displays a module text prompt with native modal keyboard and focus behavior. */
@@ -31,7 +33,9 @@ export function TextPrompt({ form, disabled, onCancel, onSave, onChoice, error }
       event.preventDefault();
       if (!disabled) onSave(new FormData(event.currentTarget));
     }}>
-      <legend>{form.title}</legend>
+      <legend>{form.promptIcon === 'speech' && <span className="dialog-heading-icon">
+        <MenuIcon definition={faCommentDots} />
+      </span>}{form.title}</legend>
       {form.fields.map((field) => field.kind === 'display'
         ? <p key={field.id}>{field.label && <strong>{field.label} </strong>}{field.value}</p>
         : field.kind === 'choice' && onChoice

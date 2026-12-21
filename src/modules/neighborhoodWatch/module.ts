@@ -1,6 +1,6 @@
 import { activeConditions } from './conditions';
-import { changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage, residentMissions } from './world';
-import { buyFood, buyFoodAction, openStoreAction, shopPrompt, storeAtPlayer } from './store';
+import { abandonSafehouse, canClaimBuilding, safehouseCount, safehouseEstablished, changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage, residentMissions } from './world';
+import { buyStoreItem, buyFoodAction, buyMaterialsAction, isHardwareStore, openStoreAction, shopPrompt, storeAtPlayer } from './store';
 import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl, startingSafehouse } from './occupants';
 import { adversaryInteraction } from './adversaryActions';
 import { percentileValues } from './percentileTables';
@@ -268,7 +268,8 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
   const person = occupantItem(session, Boolean(storeAtPlayer(session)));
   const lock = scene.locationId !== startingSafehouse(session) && searchOutstanding(scene)
     ? searchRestriction(session, scene) : undefined;
-  const condition = session.world?.locations[scene.locationId]?.condition;
+  const place = session.world?.locations[scene.locationId];
+  const condition = place?.condition;
   const storeDescription = scene.locationType !== 'Store' ? undefined
     : condition === 'active' ? (occupant ? 'Stocked shelves line the aisles.'
       : 'Stocked shelves line the aisles. The counter is unattended.')
@@ -276,6 +277,9 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
         : 'The store is abandoned. A display has collapsed beside the checkout.';
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
     text: [sceneDescription(scene, preferences, name, session.time, storeDescription),
+      place?.safehouse === 'open' ? 'Established safehouse. ' + safehouseCount(session)
+        : place?.safehouse === 'claimed' ? 'Safehouse construction is underway.' : undefined,
+      isHardwareStore(session) && condition !== 'ruined' ? 'This hardware store carries tools and building supplies.' : undefined,
       ...visibleHazards(scene, session),
       waterShortage(session) ? 'Water shortage: deliver Water before resting here.' : undefined,
       session.world?.locations[scene.locationId]?.survivors?.length
@@ -529,18 +533,19 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   const place = session.world?.locations[session.currentLocationId];
   const scene = session.scenes?.[session.currentLocationId];
   if (!place || place.danger || (scene?.encounter && !scene.melee)) return [];
-  const worldIcons: Readonly<Record<string, string>> = { rest: '🛏', claim: '🏠', treat: '⚕', restore: '⚡' };
+  const worldIcons: Readonly<Record<string, string>> = { rest: '🛏', claim: '🏠', abandon: '🚪', treat: '⚕', restore: '⚡' };
   const offer = (id: string, label: string): Extract<ModuleRequest, { type: 'offerAction' }> =>
     ({ type: 'offerAction', actionId: 'world:' + id, label, dashboardIcon: worldIcons[id] });
-  if (place.safehouse === 'open') return [...(waterShortage(session) ? [] : [offer('rest', 'Rest')]),
+  if (place.safehouse === 'open') return [offer('abandon', 'Abandon Safehouse'), ...(waterShortage(session) ? [] : [offer('rest', 'Rest')]),
     { type: 'offerAction', actionId: 'stash', label: 'Stash', dashboardIcon: '📦', choices: [
       ...session.inventory.map((stack, index) => ({ actionId: 'world:store:' + index,
         label: 'Store ' + (findGear(stack.itemId)?.name ?? stack.itemId) + ' ×' + stack.quantity })),
       ...(place.stash ?? []).map((stack, index) => ({ actionId: 'world:take:' + index,
         label: 'Take ' + (findGear(stack.itemId)?.name ?? stack.itemId) + ' ×' + stack.quantity })),
     ] }];
-  if (place.safehouse) return [];
-  if (place.condition === 'abandoned' && ['House', 'Store', 'Garage', 'Hospital', 'Holy Place'].includes(place.type)) {
+  if (place.safehouse === 'claimed') return [{ type: 'offerAction',
+    actionId: 'mission:complete:claim:' + session.currentLocationId, label: 'Finish Construction', dashboardIcon: '🏠' }];
+  if (canClaimBuilding(place)) {
     return [offer('claim', 'Claim building')];
   }
   if (place.condition !== 'active') return [];
@@ -1044,19 +1049,21 @@ const moduleDefinition = {
       const mission = atSafehouse ? undefined
         : journal(combatSession).find(({ id }) => id === 'access:' + combatSession.currentLocationId);
       const { person, profile } = occupant;
-      const message = atSafehouse ? (tasks.length ? 'Here’s what we need at the safehouse.' : 'We’re all set for now.')
+      const message = atSafehouse ? (tasks.length
+        ? person.name + ' asks you for help taking care of the safehouse and the people inside.'
+        : person.name + ' says the safehouse is all set for now.')
         : person.searchAllowed ? 'You have permission to search ' + profile.area + '.'
         : 'Bring me a battery for the emergency radio and you can search ' + profile.area + '.';
-      return [{ type: 'requestForm', form: { id: person.id, title: person.name,
+      return [{ type: 'requestForm', form: { id: person.id, title: person.name, promptIcon: 'speech',
         presentation: 'prompt', submitLabel: '', fields: [
           ...(profile.role === 'caretaker' && offersPowerRecovery(combatSession)
             ? [{ kind: 'display' as const, id: 'power-recovery', label: '', value: powerRecoveryDescription }] : []),
-          { kind: 'display', id: 'request', label: '', value: message },
+          ...(message ? [{ kind: 'display' as const, id: 'request', label: '', value: message }] : []),
           ...tasks.flatMap((task) => [
             { kind: 'display' as const, id: task.id, label: task.title, value: task.description },
             ...(task.actions ?? []).map((action) => ({ id: action.id, label: action.label,
               kind: 'choice' as const, description: '', preview: '',
-              action: { ...action, label: action.label + ' — ' + task.title } })),
+              action })),
           ]),
           ...(mission?.actions ?? []).map((action) => ({ id: action.id, label: action.label,
             kind: 'choice' as const, description: '', preview: '', action })),
@@ -1363,11 +1370,13 @@ const moduleDefinition = {
       if (request.type === 'actionSelected' && request.actionId === openStoreAction) {
         return [{ type: 'requestForm', form: shopPrompt(combatSession) }];
       }
-      if (request.type === 'actionSelected' && request.actionId === buyFoodAction) {
+      if (request.type === 'actionSelected' &&
+          (request.actionId === buyFoodAction || request.actionId === buyMaterialsAction)) {
+        const food = request.actionId === buyFoodAction;
         try {
-          const updated = buyFood(combatSession);
+          const updated = buyStoreItem(combatSession, food ? 'food' : 'building-materials');
           return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
-            { type: 'showToast', toast: { kind: 'success', message: 'You buy 1 Food.' } }];
+            { type: 'showToast', toast: { kind: 'success', message: food ? 'You buy 1 Food.' : 'You buy 1 Building Materials.' } }];
         } catch (error) {
           if (!(error instanceof Error)) throw error;
           return [...locationRequests(combatSession, false),
@@ -1379,11 +1388,63 @@ const moduleDefinition = {
         (request.actionId.startsWith('mission:') || request.actionId.startsWith('world:'))) {
       const [verb, index] = request.actionId.slice('world:'.length).split(':');
       let next: NeighborhoodWatchState;
-      if (request.actionId.startsWith('mission:')) next = changeMission(combatSession, request.actionId);
-      else if (verb === 'claim') {
+      const construction = request.actionId.startsWith('mission:complete:claim:');
+      if (construction || ['claim', 'abandon', 'confirm-abandon'].includes(verb)) {
+        if (request.state.pendingRoll || inMelee(activeScene) || request.state.currentRoomId !== combatSession.currentLocationId) {
+          throw new Error('That safehouse action is currently unavailable.');
+        }
+      }
+      if (verb === 'abandon') {
+        if (!worldControls(combatSession).some((control) =>
+          control.type === 'offerAction' && control.actionId === request.actionId)) {
+          throw new Error('There is no established safehouse here.');
+        }
+        const id = combatSession.currentLocationId;
+        return [{ type: 'requestForm', form: { id: 'abandon:' + id,
+          title: 'Abandon ' + locationName(combatSession, id) + '?', presentation: 'prompt', submitLabel: '', fields: [
+            { kind: 'display', id: 'consequences', label: '', value: 'This frees a safehouse slot. Occupants, supplies, and quest progress stay here. The stash is available again if you reestablish the safehouse. Spent materials will not be refunded.' },
+            { kind: 'choice', id: 'confirm', label: 'Abandon Safehouse', description: '', preview: '',
+              action: { id: 'world:confirm-abandon:' + id, label: 'Abandon Safehouse' } },
+            { kind: 'choice', id: 'cancel', label: 'Cancel', description: '', preview: '',
+              action: { id: 'world:cancel-abandon', label: 'Cancel' } },
+          ] } }];
+      }
+      if (verb === 'cancel-abandon') return [];
+      if (verb === 'confirm-abandon') {
+        if (index !== combatSession.currentLocationId) throw new Error('That safehouse is no longer here.');
+        next = abandonSafehouse(combatSession);
+        const message = 'You abandon ' + locationName(combatSession, combatSession.currentLocationId) +
+          '. ' + safehouseCount(next);
+        next = logSurvival(next, [message]);
+        return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next),
+          { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } }];
+      }
+      if (request.actionId.startsWith('mission:')) {
+        next = changeMission(combatSession, request.actionId);
+        if (construction) {
+          const message = safehouseEstablished + ' ' + safehouseCount(next);
+          next = logSurvival(next, [message]);
+          return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next),
+            { type: 'showToast', toast: { kind: 'success', presentation: 'scene-result', message } }];
+        }
+        const resident = currentOccupant(combatSession);
+        if (resident && request.actionId.startsWith('mission:accept:') &&
+            residentMissions(combatSession).some((mission) =>
+              mission.actions?.some(({ id }) => id === request.actionId))) {
+          const message = resident.person.name + ' says, “Thank you for taking this on. It means a lot to us.”';
+          next = logSurvival(next, [message]);
+          return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next),
+            { type: 'showToast', toast: { kind: 'success', presentation: 'scene-result', message } }];
+        }
+      } else if (verb === 'claim') {
         if (!worldControls(combatSession).some((control) => control.type === 'offerAction' &&
             control.actionId === request.actionId)) throw new Error('This building cannot be claimed.');
         next = claimBuilding(combatSession);
+        const quest = journal(next).find(({ id }) => id === 'claim:' + next.currentLocationId);
+        const message = 'Construction started. ' + safehouseCount(next);
+        next = logSurvival(next, [message]);
+        return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next),
+          { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message, detail: quest?.description } }];
       } else if (verb === 'store' || verb === 'take') next = moveStash(combatSession, verb, Number(index));
       else {
         const controls = verb === 'wait' ? locationRequests(combatSession, false) : worldControls(combatSession);
@@ -1565,7 +1626,11 @@ const moduleDefinition = {
         const permission = currentOccupant(session);
         const authorized = permission?.person.searchAllowed ? permission.profile.area : undefined;
         const margin = face - searchTarget;
-        const loot = margin >= 0 ? rollSearchLoot(scene.locationType, Boolean(authorized), margin, Math.random)
+        const loot = margin >= 0 ? rollSearchLoot(scene.locationType, Boolean(authorized), margin, Math.random,
+          session.world?.locations[locationId]?.condition === 'abandoned'
+            ? (isHardwareStore(session) ? 'hardware'
+              : session.world.locations[locationId]?.name === 'Bodega' ? undefined : 'abandoned')
+            : undefined)
           : undefined;
         const drop = loot && { id: locationId + ':search:loot', ...loot };
         const collected = collectSearchSupplies(session, drop ? [drop] : []);

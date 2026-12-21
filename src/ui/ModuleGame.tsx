@@ -33,6 +33,8 @@ import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
 import { clearOnScreenDice, rollOnScreen } from './rollOnScreen';
 import { faCartShopping } from '@fortawesome/free-solid-svg-icons/faCartShopping';
+import { MissionJournal } from './MissionJournal';
+import { faHandshake } from '@fortawesome/free-solid-svg-icons/faHandshake';
 import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe';
 import { faBoxOpen } from '@fortawesome/free-solid-svg-icons/faBoxOpen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
@@ -153,6 +155,7 @@ export function ModuleGame({
   const [rollInput, setRollInput] = useState('');
   const [prompt, setPrompt] = useState<ModuleForm>();
   const [promptError, setPromptError] = useState('');
+  const [showQuestLog, setShowQuestLog] = useState(false);
   const [playError, setPlayError] = useState('');
   const [isRolling, setIsRolling] = useState(false);
   const [isManual, setIsManual] = useState(false);
@@ -617,6 +620,8 @@ export function ModuleGame({
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
                 {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={openMap} />}
+                {gameModule.missions && <ActionButton label="Quest Log" icon={<MenuIcon definition={faHandshake} />}
+                  showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={() => setShowQuestLog(true)} />}
                 {!pending && actions.filter((action) => !offeredDirection(action) && action.placement !== 'encounter')
                   .map((action) => renderAction(action, true))}
               </div>
@@ -664,6 +669,10 @@ export function ModuleGame({
       </ScenePrompt> : !hideRollingPrompt && (map || currentRoomId === null) && actionControls}
       </>}
       </LiveMapLayout>
+      {showQuestLog && gameModule.missions && <MissionJournal missions={gameModule.missions(state)}
+        disabled={areControlsDisabled} notice={playError}
+        onAction={(id) => { setShowQuestLog(false); handleAction(id); }}
+        onClose={() => setShowQuestLog(false)} />}
       {gameOver && !sceneResult && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}
         disabled={disabled || isRolling} error={playError} onRespawn={() => {
           setSettledRoll(null);

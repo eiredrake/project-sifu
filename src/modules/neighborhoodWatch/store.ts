@@ -7,6 +7,16 @@ export const storeFoodStock = 4;
 const foodPrice = 2;
 export const openStoreAction = 'world:buy';
 export const buyFoodAction = 'world:buy-food';
+export const buyMaterialsAction = 'world:buy-materials';
+const materialStock = 12;
+const materialPrice = 3;
+
+export function isHardwareStore(session: NeighborhoodWatchState): boolean {
+  const id = session.currentLocationId;
+  const place = session.world?.locations[id];
+  return place?.type === 'Store' && place.name !== 'Bodega' &&
+    (id.charCodeAt(0) + id.charCodeAt(1)) % 3 === 0;
+}
 
 /** Returns an operating shop that can currently serve the player. */
 export function storeAtPlayer(session: NeighborhoodWatchState) {
@@ -23,6 +33,7 @@ export function shopPrompt(session: NeighborhoodWatchState): ModuleForm {
   const place = storeAtPlayer(session);
   if (!place) throw new Error('The shop is currently unavailable.');
   const stock = place.foodStock ?? storeFoodStock;
+  const materials = isHardwareStore(session) ? place.materialStock ?? materialStock : 0;
   const funds = session.inventory.reduce((sum, stack) => sum + (stack.itemId === 'money' ? stack.quantity : 0), 0);
   return { id: openStoreAction, title: place.name + ' Supplies', presentation: 'prompt', submitLabel: '',
     fields: [
@@ -30,28 +41,37 @@ export function shopPrompt(session: NeighborhoodWatchState): ModuleForm {
       ...(stock > 0 ? [{ kind: 'choice' as const, id: 'food', label: 'Food', description: 'One ration',
         preview: '$' + foodPrice, action: { id: buyFoodAction, label: 'Buy Food ($' + foodPrice + ')',
           disabled: funds < foodPrice } }] : []),
+      ...(isHardwareStore(session) ? [{ kind: 'display' as const, id: 'materials-stock', label: '',
+        value: 'Building Materials in stock: ' + materials }] : []),
+      ...(materials > 0 ? [{ kind: 'choice' as const, id: 'materials', label: 'Building Materials', description: 'One unit',
+        preview: '$' + materialPrice, action: { id: buyMaterialsAction,
+          label: 'Buy Building Materials ($' + materialPrice + ')', disabled: funds < materialPrice } }] : []),
     ] };
 }
 
-/** Buys one ration and saves its payment, inventory, and stock together. */
-export function buyFood(session: NeighborhoodWatchState): NeighborhoodWatchState {
+/** Buys one unit and saves its payment, inventory, and stock together. */
+export function buyStoreItem(session: NeighborhoodWatchState, itemId: 'food' | 'building-materials'): NeighborhoodWatchState {
   const place = storeAtPlayer(session);
-  const stock = place?.foodStock ?? storeFoodStock;
+  const food = itemId === 'food';
+  const stock = food ? place?.foodStock ?? storeFoodStock
+    : isHardwareStore(session) ? place?.materialStock ?? materialStock : 0;
+  const price = food ? foodPrice : materialPrice;
+  const label = food ? 'Food' : 'Building Materials';
   const world = session.world;
-  if (!place || !world || stock <= 0) throw new Error('Food is currently unavailable.');
-  let remaining = foodPrice;
+  if (!place || !world || stock <= 0) throw new Error(label + ' is currently unavailable.');
+  let remaining = price;
   const inventory = session.inventory.flatMap((stack) => {
     if (stack.itemId !== 'money' || !remaining) return [stack];
     const paid = Math.min(stack.quantity, remaining);
     remaining -= paid;
     return paid === stack.quantity ? [] : [{ ...stack, quantity: stack.quantity - paid }];
   });
-  if (remaining) throw new Error('You need $' + foodPrice + ' to buy Food.');
-  const firstFood = inventory.findIndex(({ itemId }) => itemId === 'food');
-  if (firstFood < 0) inventory.push({ itemId: 'food', quantity: 1 });
-  else inventory[firstFood] = { ...inventory[firstFood], quantity: inventory[firstFood].quantity + 1 };
+  if (remaining) throw new Error('You need $' + price + ' to buy ' + label + '.');
+  const index = inventory.findIndex((stack) => stack.itemId === itemId);
+  if (index < 0) inventory.push({ itemId, quantity: 1 });
+  else inventory[index] = { ...inventory[index], quantity: inventory[index].quantity + 1 };
   const bought = { ...session, inventory, world: { ...world, locations: { ...world.locations,
-    [session.currentLocationId]: { ...place, foodStock: stock - 1 },
+    [session.currentLocationId]: { ...place, ...(food ? { foodStock: stock - 1 } : { materialStock: stock - 1 }) },
   } } };
   requireSpace(bought);
   return bought;

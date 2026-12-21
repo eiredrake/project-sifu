@@ -30,6 +30,16 @@ const locationLoot = {
   Hospital: table('search-hospital', [[45, 'first-aid-supplies'], [35, 'bandages'], [20, 'medicine']]),
 } satisfies Record<LocationType, ReturnType<typeof table>>;
 
+const hardwareLoot = table('search-hardware-store',
+  [[65, 'building-materials', 3], [25, 'homeowners-tools'], [10, 'repair-supplies']]);
+const abandonedBuildingLoot: Partial<Record<LocationType, ReturnType<typeof table>>> = {
+  Store: table('search-abandoned-store', [[30, 'food', 2], [30, 'water', 2], [25, 'batteries'], [15, 'building-materials']]),
+  House: table('search-abandoned-house', [[35, 'food', 2], [30, 'water', 2], [20, 'bandages'], [15, 'building-materials']]),
+  Garage: table('search-abandoned-garage', [[35, 'fuel'], [35, 'building-materials'], [30, 'homeowners-tools']]),
+  'Holy Place': table('search-abandoned-holy-place', [[40, 'bandages'], [35, 'water'], [25, 'building-materials']]),
+  Hospital: table('search-abandoned-hospital', [[45, 'first-aid-supplies'], [35, 'bandages'], [10, 'medicine'], [10, 'building-materials']]),
+};
+
 const authorizedLoot: Partial<Record<LocationType, ReturnType<typeof table>>> = {
   Store: table('search-store-back-room', [[45, 'flashlight'], [40, 'repair-supplies'], [15, 'handcuffs']]),
   House: table('search-house-hall-closet', [[55, 'repair-supplies'], [45, 'bandages']]),
@@ -38,8 +48,10 @@ const authorizedLoot: Partial<Record<LocationType, ReturnType<typeof table>>> = 
 };
 
 /** Rolls once on the permitted table and adds one unit to stackable finds on a large success. */
-export function rollSearchLoot(type: LocationType, authorized: boolean, margin: number, random: () => number): Loot {
-  const source = authorized ? authorizedLoot[type] : locationLoot[type];
+export function rollSearchLoot(type: LocationType, authorized: boolean, margin: number, random: () => number,
+  site?: 'hardware' | 'abandoned'): Loot {
+  const source = authorized ? authorizedLoot[type] : site === 'hardware' ? hardwareLoot
+    : (site === 'abandoned' ? abandonedBuildingLoot[type] : undefined) ?? locationLoot[type];
   if (!source) throw new Error('No Search Loot table is defined for that area.');
   const loot = source.roll(random);
   return margin >= 5 && gearTable[loot.gearId].stackRule

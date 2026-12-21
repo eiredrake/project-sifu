@@ -101,6 +101,8 @@ export const gearTable = {
   'antitoxin': item('antitoxin', 'Antitoxin', 'consumable', 'A sealed dose of antitoxin.'),
   'fuel': item('fuel', 'Fuel', 'consumable', 'A capped container of fuel.'),
   'batteries': item('batteries', 'Batteries', 'consumable', 'A set of spare batteries.', { tags: [tags.battery] }),
+  'building-materials': item('building-materials', 'Building Materials', 'consumable',
+    'Lumber, hardware, and other supplies for securing a building.'),
   'repair-supplies': item('repair-supplies', 'Repair Supplies', 'consumable', 'Fasteners, tape, and small patching materials.'),
   'hygiene-supplies': item('hygiene-supplies', 'Hygiene Supplies', 'consumable', 'Basic supplies for washing and cleaning.'),
   'lockpicks': item('lockpicks', 'Lockpicks', 'equipment', 'A small set of picks and tension tools.'),

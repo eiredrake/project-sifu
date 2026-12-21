@@ -15,9 +15,11 @@ export type Place = {
   readonly condition?: Condition;
   readonly visitedDay?: number;
   readonly safehouse?: 'claimed' | 'open';
+  readonly formerSafehouse?: boolean;
   readonly danger?: string;
   readonly stash?: readonly CarriedStack[];
   readonly foodStock?: number;
+  readonly materialStock?: number;
   readonly occupant?: Occupant;
   readonly survivors?: readonly string[];
 };
@@ -32,13 +34,33 @@ export type NeighborhoodWorld = {
   readonly locations: Readonly<Partial<Record<LocationId, Place>>>;
   readonly missions: Readonly<Record<string, SavedMission>>;
 };
+export const safehouseConstruction = {
+  limit: 3,
+  materialId: 'building-materials',
+  quantity: 3,
+  toolId: 'homeowners-tools',
+} as const;
+const constructionRequirements = 'Bring Homeowner’s Tools and ' + safehouseConstruction.quantity + ' Building Materials';
+export const safehouseEstablished = 'You’ve set up a safehouse here.';
+
+/** Counts completed claims, including the starting safehouse. */
+export function safehouseCount(session: NeighborhoodWatchState): string {
+  const count = establishedCount(session);
+  return count + ' of ' + safehouseConstruction.limit + ' safehouses established.';
+}
+
+function establishedCount(session: NeighborhoodWatchState): number {
+  return Object.values(session.world?.locations ?? {}).filter((place) => place?.safehouse === 'open').length;
+}
+
 const jobs = {
   food: { name: 'Stock the safehouse', item: 'food', quantity: 2, objective: 'Deliver 2 Food', xp: 1 },
   ammo: { name: 'Resupply ammunition', item: 'pistol-ammunition', quantity: 3,
     objective: 'Deliver 3 rounds of Pistol Ammunition', xp: 1 },
   water: { name: 'Bring drinking water', item: 'water', quantity: 2, objective: 'Deliver 2 Water', xp: 1 },
   repair: { name: 'Secure the entrance', item: 'repair-supplies', quantity: 1, objective: 'Repair the entrance with Mechanical 1 and 1 Repair Supplies', xp: 2 },
-  claim: { name: 'Establish a safehouse', item: 'repair-supplies', quantity: 1, objective: 'Open the building with Mechanical 1 and 1 Repair Supplies', xp: 2 },
+  claim: { name: 'Establish a safehouse', item: safehouseConstruction.materialId,
+    quantity: safehouseConstruction.quantity, objective: constructionRequirements, xp: 2 },
   access: { name: 'Power the emergency radio', item: 'batteries', quantity: 1,
     objective: 'Deliver a battery for permission to search the supply area', xp: 1 },
   escort: { name: 'Bring a survivor home', item: '', quantity: 0, objective: 'Escort a survivor to the safehouse', xp: 2 },
@@ -52,12 +74,14 @@ export function isNeighborhoodWorld(value: unknown): value is NeighborhoodWorld 
   if (!locations || typeof locations !== 'object' || Array.isArray(locations) ||
       !missions || typeof missions !== 'object' || Array.isArray(missions)) return false;
   return (startingSafehouseId === undefined || (typeof startingSafehouseId === 'string' &&
-    /^[A-J]{2}$/.test(startingSafehouseId) && locations[startingSafehouseId]?.safehouse === 'open')) &&
+    /^[A-J]{2}$/.test(startingSafehouseId) && Boolean(locations[startingSafehouseId]))) &&
     Object.entries(locations).every(([id, place]) => /^[A-J]{2}$/.test(id) && place &&
     locationRanges.some(([, , type]) => type === place.type) && typeof place.name === 'string' &&
     (place.occupant === undefined || (place.occupant?.id === 'occupant:' + id &&
       typeof place.occupant.name === 'string' && place.occupant.name.trim().length > 0 &&
       (place.occupant.searchAllowed === undefined || typeof place.occupant.searchAllowed === 'boolean'))) &&
+    (place.materialStock === undefined || (Number.isSafeInteger(place.materialStock) && place.materialStock >= 0)) &&
+    (place.formerSafehouse === undefined || typeof place.formerSafehouse === 'boolean') &&
     (place.safehouse === undefined || place.safehouse === 'open' || place.safehouse === 'claimed') &&
     (place.condition === undefined || ['active', 'abandoned', 'ruined'].includes(place.condition)) &&
     (place.stash === undefined || (Array.isArray(place.stash) && place.stash.every((stack) =>
@@ -184,7 +208,7 @@ export function journal(session: NeighborhoodWatchState): readonly Mission[] {
       actions: !accessAvailable ? [] : saved.status === 'offered' || saved.status === 'deferred'
         ? [action('accept', 'Accept'), action('defer', 'Later'), action('decline', 'Decline')]
         : saved.status === 'accepted' && session.currentLocationId === saved.home && job.item
-          ? [action('complete', job === jobs.repair || job === jobs.claim ? 'Repair' : 'Deliver')] : [],
+          ? [action('complete', kind === 'claim' ? 'Finish Construction' : kind === 'repair' ? 'Repair' : 'Deliver')] : [],
     };
   });
 }
@@ -210,12 +234,25 @@ export function changeMission(session: NeighborhoodWatchState, action: string): 
     return { ...session, world: { ...world, missions: { ...world.missions, [id]: { ...saved, status } } } };
   }
   const job = jobs[kind as Job];
+  if (kind === 'claim') {
+    const place = world.locations[saved.home];
+    if (place?.safehouse !== 'claimed' || (!place.formerSafehouse && place.condition !== 'abandoned') || place.danger) {
+      throw new Error('Construction is unavailable at this location.');
+    }
+    if (establishedCount(session) >= safehouseConstruction.limit) {
+      throw new Error(safehouseCount(session) + ' Abandon a safehouse to free a slot.');
+    }
+    if (!session.inventory.some(({ itemId, quantity }) =>
+      itemId === safehouseConstruction.toolId && quantity > 0)) {
+      throw new Error('You need Homeowner’s Tools to finish construction.');
+    }
+  }
   if (session.inventory.reduce((sum, stack) => sum + (stack.itemId === job.item ? stack.quantity : 0), 0) < job.quantity) {
-    throw new Error('You do not have the required supplies.');
+    throw new Error(kind === 'claim' ? constructionRequirements + '.' : 'You do not have the required supplies.');
   }
   const mechanical = (session.character.fields.skills ?? []).some((skill) =>
     typeof skill !== 'string' && skill.id === 'mechanical' && skill.rating >= 1);
-  if ((kind === 'claim' || kind === 'repair') && !mechanical) {
+  if (kind === 'repair' && !mechanical) {
     throw new Error('Repair requires Mechanical 1.');
   }
   let remaining = job.quantity;
@@ -251,24 +288,36 @@ function completeJob(session: NeighborhoodWatchState, id: string, saved: SavedMi
   };
 }
 
+export function canClaimBuilding(place: Place): boolean {
+  return !place.safehouse && !place.danger && (place.formerSafehouse === true ||
+    (place.condition === 'abandoned' && ['House', 'Garage', 'Store', 'Holy Place', 'Hospital'].includes(place.type)));
+}
+
 /** Opens a claim mission for the current abandoned building. */
 export function claimBuilding(session: NeighborhoodWatchState): NeighborhoodWatchState {
   const world = session.world;
   const home = session.currentLocationId;
   const place = world?.locations[home];
-  if (!world || !place || place.safehouse || place.condition !== 'abandoned' ||
-      !['House', 'Garage', 'Store', 'Holy Place', 'Hospital'].includes(place.type)) {
+  if (!world || !place || !canClaimBuilding(place)) {
     throw new Error('This building cannot be claimed.');
   }
   return { ...session, world: { ...world, locations: { ...world.locations, [home]: { ...place, safehouse: 'claimed' } },
     missions: { ...world.missions, ['claim:' + home]: { status: 'accepted', home } } } };
 }
 
+/** Releases the current claim and retains the location’s existing records. */
+export function abandonSafehouse(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  const { world, currentLocationId: id } = session;
+  const place = world?.locations[id];
+  if (!world || place?.safehouse !== 'open') throw new Error('There is no established safehouse here.');
+  return { ...session, world: { ...world, locations: { ...world.locations, [id]: { ...place, safehouse: undefined, formerSafehouse: true } } } };
+}
+
 /** Settles an accepted escort mission when the survivor reaches their safehouse. */
 export function settleEscort(session: NeighborhoodWatchState, origin: LocationId): NeighborhoodWatchState {
   const entry = Object.entries(session.world?.missions ?? {}).find(([id, mission]) =>
     id === 'escort:' + session.currentLocationId + ':' + origin && mission.status === 'accepted');
-  if (!entry) return session;
+  if (!entry || session.world?.locations[session.currentLocationId]?.safehouse !== 'open') return session;
   const next = completeJob(session, entry[0], entry[1]);
   const world = next.world!;
   const home = next.currentLocationId;

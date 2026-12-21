@@ -152,7 +152,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             </button>}
             {active && library.opened?.gameModule.missions && <button type="button" className="menu-entry"
               aria-haspopup="dialog" onClick={() => runAction(() => setShowMissions(true))}>
-              Missions
+              Quest Log
             </button>}
           </nav>
         )}

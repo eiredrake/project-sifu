@@ -43,6 +43,7 @@ export type ModuleForm = {
     readonly rows: readonly (readonly string[])[];
   }[];
   readonly presentation?: 'prompt';
+  readonly promptIcon?: 'speech';
   readonly image?: { readonly source: string; readonly alt: string };
   readonly id: string;
   readonly title: string;
