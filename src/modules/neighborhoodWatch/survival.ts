@@ -60,6 +60,21 @@ export function logSurvival(session: NeighborhoodWatchState, entries: readonly S
   } } : { ...session, arrivalLog: [...(session.arrivalLog ?? []), ...entries] };
 }
 
+/** Clears a ration shortage and restarts its clock at the current simulated time. */
+function satisfyRation(session: NeighborhoodWatchState, ration: Ration): NeighborhoodWatchState {
+  const missed = missedRations(session);
+  missed.delete(ration.itemId);
+  const clock = survivalClock(session);
+  return { ...session, survival: { ...clock, [ration.clock]: clock.elapsed }, missedRations: [...missed] };
+}
+
+/** Consumes a ration directly from a discovery only if its need is already unmet. */
+export function consumeFoundRation(session: NeighborhoodWatchState, itemId: string) {
+  const ration = rations.find((entry) => entry.itemId === itemId);
+  if (!ration || !missedRations(session).has(ration.itemId)) return undefined;
+  return { session: satisfyRation(session, ration), message: ration.use };
+}
+
 /** Consumes one carried ration and restarts only its own interval. */
 export function useRation(session: NeighborhoodWatchState, index: number): NeighborhoodWatchState {
   const stack = session.inventory[index];
@@ -67,11 +82,8 @@ export function useRation(session: NeighborhoodWatchState, index: number): Neigh
   if (!stack || !ration) throw new Error('That ration stack is no longer available.');
   const inventory = [...session.inventory];
   consume(inventory, index);
-  const missed = missedRations(session);
-  missed.delete(ration.itemId);
-  const clock = survivalClock(session);
-  return logSurvival({ ...session, inventory, survival: { ...clock, [ration.clock]: clock.elapsed },
-    missedRations: [...missed] }, [{ text: ration.use, emphasis: 'highlight' }]);
+  return logSurvival(satisfyRation({ ...session, inventory }, ration),
+    [{ text: ration.use, emphasis: 'highlight' }]);
 }
 
 /** Describes the three increasing need meters without changing the game. */

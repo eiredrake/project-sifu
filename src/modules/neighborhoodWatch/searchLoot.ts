@@ -1,4 +1,7 @@
-import { gearTable, type GearId } from './gear';
+import { carryingCapacity } from './capacity';
+import { consumeFoundRation } from './survival';
+import type { NeighborhoodWatchState } from './state';
+import { gearTable, type GearId, type GearInstance } from './gear';
 import type { LocationType } from './locationTypes';
 import { percentileValues } from './percentileTables';
 
@@ -41,4 +44,42 @@ export function rollSearchLoot(type: LocationType, authorized: boolean, margin: 
   const loot = source.roll(random);
   return margin >= 5 && gearTable[loot.gearId].stackRule
     ? { ...loot, quantity: loot.quantity + 1 } : loot;
+}
+
+
+/** Consumes needed rations and collects the largest portion the pack can hold. */
+export function collectSearchSupplies(session: NeighborhoodWatchState, finds: readonly GearInstance[]) {
+  const remaining: GearInstance[] = [];
+  const messages: string[] = [];
+  let updated = session;
+  for (const item of finds) {
+    const itemId = item.gearId;
+    if (gearTable[itemId].stackRule !== 'ration') {
+      remaining.push(item);
+      continue;
+    }
+    const consumed = consumeFoundRation(updated, itemId);
+    if (consumed) {
+      updated = consumed.session;
+      messages.push(consumed.message);
+    }
+    const available = (item.quantity ?? 1) - Number(Boolean(consumed));
+    const stack = updated.inventory.findIndex((entry) => entry.itemId === itemId);
+    let taken = available;
+    for (; taken > 0; taken -= 1) {
+      const inventory = [...updated.inventory];
+      if (stack < 0) inventory.push({ itemId, quantity: taken, instanceId: item.id + ':auto' });
+      else inventory[stack] = { ...inventory[stack], quantity: inventory[stack].quantity + taken };
+      if (carryingCapacity({ ...updated, inventory }).excess > 0) continue;
+      updated = { ...updated, inventory };
+      break;
+    }
+    const left = available - taken;
+    if (taken) messages.push('You pick up ' + taken + ' × ' + gearTable[itemId].name + '.');
+    if (left) {
+      remaining.push({ ...item, quantity: left });
+      messages.push('You leave ' + left + ' × ' + gearTable[itemId].name + ' here.');
+    }
+  }
+  return { session: updated, remaining, messages };
 }

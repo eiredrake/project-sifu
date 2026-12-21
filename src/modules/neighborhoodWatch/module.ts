@@ -16,7 +16,7 @@ import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
 import { chooseInteraction, escortBrief, escortItem, finishEscort, interactionPrompt,
   isProtectedChild } from './encounterInteractions';
-import { rollSearchLoot, searchTarget } from './searchLoot';
+import { collectSearchSupplies, rollSearchLoot, searchTarget } from './searchLoot';
 import { advanceSurvival, logSurvival, survivalBalance, travelTo } from './survival';
 import type { SceneLogEntry } from './state';
 import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHistory';
@@ -1555,15 +1555,17 @@ const moduleDefinition = {
         const loot = margin >= 0 ? rollSearchLoot(scene.locationType, Boolean(authorized), margin, Math.random)
           : undefined;
         const drop = loot && { id: locationId + ':search:loot', ...loot };
+        const collected = collectSearchSupplies(session, drop ? [drop] : []);
         const message = loot ? [
           'You find ' + (loot.quantity > 1 ? loot.quantity + ' × ' : '') + gearTable[loot.gearId].name +
             (authorized ? ' in ' + authorized : '') + '.',
+          ...collected.messages,
           ...(!authorized ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean) : []),
         ].join(' ') : 'You don’t find anything.';
         const nextScene = { ...scene, searched: true, revealed: Boolean(loot),
-          visibleGear: [...visibleGear(scene), ...(drop ? [drop] : [])],
+          visibleGear: [...visibleGear(scene), ...collected.remaining],
           log: [...sceneHistory(scene), message] };
-        const updated = { ...session, scenes: { ...session.scenes, [locationId]: nextScene } };
+        const updated = { ...collected.session, scenes: { ...collected.session.scenes, [locationId]: nextScene } };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
           { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
           ...(scene.log ? [logText(message)] : showSceneLog(nextScene))];

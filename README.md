@@ -453,7 +453,9 @@ weapon above the combat controls. Adversaries use a defense base of 2
 and players use 5. New characters start with three Food and three Water.
 Search spends one attempt on a d10 roll against TN 4. A success rolls once
 on the location or authorized area's weighted loot table. Beating the TN by
-5 adds one unit to a stackable find.
+5 adds one unit to a stackable find. Found Food and Water fill the pack
+as space allows. If hungry or thirsty, the character consumes one matching
+ration from the find first. Excess stays in the scene.
 
 The exploration Dashboard groups exits, Search, Inventory, and View Map.
 Settings offers Text and Icons modes. The Scene Log starts collapsed and keeps its

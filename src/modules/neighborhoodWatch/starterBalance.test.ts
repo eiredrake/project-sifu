@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
+import { carryingCapacity } from './capacity';
+import { collectSearchSupplies } from './searchLoot';
 import { withCreationPoints } from './creationTestFixtures';
 import { encounterAdversary, hitTarget, mugger } from './melee';
 import { neighborhoodWatchModule as module } from './module';
@@ -38,12 +40,11 @@ test.each([[4, 2], [8, 2], [9, 3], [10, 3]] as const)(
     expect(random).toHaveBeenCalledTimes(1);
     const restored = restoreSession(JSON.parse(JSON.stringify(done)), module);
     expect(restored.state.moduleState).toMatchObject({ scenes: { AA: {
-      searched: true, visibleGear: [{ id: 'AA:search:loot', gearId: 'food', quantity }],
-    } } });
+      searched: true, visibleGear: [],
+    } }, inventory: expect.arrayContaining([{ itemId: 'food', quantity: 3 + quantity }]) });
     expect(random).toHaveBeenCalledTimes(1);
     expect(restored.events.some((event) => event.type === 'actionOffered' && event.actionId === 'search-scene')).toBe(false);
-    const afterPickup = performAction(restored.state, 'AA:search:loot', 'pick-up', module);
-    const away = selectAction(afterPickup.state, 'travel:BA', module);
+    const away = selectAction(restored.state, 'travel:BA', module);
     const next = submitRoll(away.state, [53], module);
     const back = selectAction(next.state, 'travel:AA', module);
     expect((back.state.moduleState as NeighborhoodWatchState).scenes?.AA?.visibleGear).toEqual([]);
@@ -68,4 +69,54 @@ test('a quiet Park offers Search once and sends a no-find result to the prompt a
   expect(module.gameLog?.(result.state)).toContainEqual(expect.objectContaining({ text: 'You don’t find anything.' }));
   const restored = restoreSession(JSON.parse(JSON.stringify(result)), module);
   expect(selectAction(restored.state, 'search-scene', module).state.pendingRoll).toBeNull();
+});
+
+
+test.each([false, true])('Search packs a partial find or drinks directly from the find when full (dry: %s)',
+  (dry) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const draft = startSession(module);
+    const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Tester' }, module);
+    const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+    const house = submitRoll(entered.state, [33], module);
+    const original = house.state.moduleState as NeighborhoodWatchState;
+    const filled: NeighborhoodWatchState = { ...original, blocksTraveled: 5,
+      inventory: dry ? [{ itemId: 'batteries', quantity: 10 }]
+        : [{ itemId: 'batteries', quantity: 9 }, { itemId: 'food', quantity: 4 }],
+      missedRations: dry ? ['water'] : [],
+    };
+    expect(carryingCapacity(filled).available).toBe(0);
+    const pending = selectAction({ ...house.state, moduleState: filled }, 'search-scene', module);
+    vi.mocked(Math.random).mockReturnValue(dry ? .40 : 0);
+    const result = submitRoll(pending.state, [9], module);
+    const resumed = restoreSession(JSON.parse(JSON.stringify(result)), module);
+    const state = resumed.state.moduleState as NeighborhoodWatchState;
+    expect(state.scenes?.AA?.visibleGear).toEqual([
+      { id: 'AA:search:loot', gearId: dry ? 'water' : 'food', quantity: 2 },
+    ]);
+    expect(state.inventory).toEqual(dry ? filled.inventory
+      : [{ itemId: 'batteries', quantity: 9 }, { itemId: 'food', quantity: 5 }]);
+    if (dry) {
+      expect(module.gameViews?.condition?.(resumed.state)?.needs?.[1]).toMatchObject({ current: 0 });
+      expect(state.survival?.lastDrink).toBe(5);
+      expect(state.character.fields.health).toBe(filled.character.fields.health);
+    }
+    const detail = dry ? 'You drink 1 Water. You leave 2 × Water here.'
+      : 'You pick up 1 × Food. You leave 2 × Food here.';
+    expect(result.events).toContainEqual(expect.objectContaining({
+      toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining(detail) }),
+    }));
+    expect(module.gameLog?.(resumed.state).filter(({ text }) => text.includes(detail))).toHaveLength(1);
+    expect(selectAction(resumed.state, 'search-scene', module).events).toEqual([]);
+  });
+
+test('a find with both ration types consumes each matching unmet need first', () => {
+  const session = startSession(module).state.moduleState as NeighborhoodWatchState;
+  const found = collectSearchSupplies({ ...session, inventory: [], missedRations: ['food', 'water'] }, [
+    { id: 'food', gearId: 'food' }, { id: 'water', gearId: 'water' },
+  ]);
+  expect(found.session.missedRations).toEqual([]);
+  expect(found.session.inventory).toEqual([]);
+  expect(found.remaining).toEqual([]);
+  expect(found.messages).toEqual(['You eat 1 Food.', 'You drink 1 Water.']);
 });
