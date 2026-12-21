@@ -1,4 +1,5 @@
-import { rationStatuses } from './survival';
+import { activeConditions } from './conditions';
+import { survivalMeters } from './survival';
 import { isNeighborhoodWorld } from './world';
 import { isCoverList } from './cover';
 import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
@@ -177,6 +178,12 @@ function readState(state: GameState): NeighborhoodWatchState {
         session.escort.origin === session.escort.destination ||
         typeof session.escort.itemId !== 'string' || !session.escort.itemId.trim() ||
         typeof session.escort.name !== 'string' || !session.escort.name.trim())) ||
+      (session.survival !== undefined && (!isRecord(session.survival) ||
+        !['elapsed', 'lastMeal', 'lastDrink', 'exhaustion'].every((key) => {
+          const value = (session.survival as Record<string, unknown>)[key];
+          return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+        }) || Number(session.survival.lastMeal) > Number(session.survival.elapsed) ||
+        Number(session.survival.lastDrink) > Number(session.survival.elapsed))) ||
       [session.lastManualDrinkBlock, session.lastManualMealBlock].some((block) =>
         block !== undefined && (typeof block !== 'number' || !Number.isSafeInteger(block) ||
           block < 0 || block > (typeof session.blocksTraveled === 'number' ? session.blocksTraveled : 0))) ||
@@ -302,16 +309,10 @@ export const gameViews: GameViews = {
       { id: 'power', label: 'Power', icon: 'bolt', tone: 'gold' },
       { id: 'sanity', label: 'Sanity', icon: 'mind', tone: 'teal' },
     ] as const;
-    const recorded = new Set(fields.conditions?.map((condition) => condition.toLowerCase()));
-    const badges = [
-      ...((fields.wounds ?? 0) > 0 ? [{ id: 'wounded', label: 'Wounded', icon: 'bandage' as const }] : []),
-      ...(recorded.has('diseased') ? [{ id: 'diseased', label: 'Diseased', icon: 'virus' as const }] : []),
-      ...(recorded.has('poisoned') ? [{ id: 'poisoned', label: 'Poisoned', icon: 'skull' as const }] : []),
-    ];
     return {
-      badges,
+      badges: activeConditions(fields),
       meters: pools.map((pool) => ({ ...pool, current: fields[pool.id], maximum: poolMaximum(fields, pool.id) })),
-      statuses: rationStatuses(session),
+      needs: survivalMeters(session),
     };
   },
   character(state) {

@@ -1,3 +1,4 @@
+import { activeConditions } from './conditions';
 import { changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage } from './world';
 import { buyFood, buyFoodAction, openStoreAction, shopPrompt, storeAtPlayer } from './store';
 import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl } from './occupants';
@@ -16,7 +17,7 @@ import { traitCheckBonus } from './traitChecks';
 import { chooseInteraction, escortBrief, escortItem, finishEscort, interactionPrompt,
   isProtectedChild } from './encounterInteractions';
 import { rollSearchLoot, searchTarget } from './searchLoot';
-import { travelTo } from './survival';
+import { advanceSurvival, logSurvival, survivalBalance, travelTo } from './survival';
 import type { SceneLogEntry } from './state';
 import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHistory';
 import { changeTrait, traitActionPrefix, traitLists, unspentPointsMessage,
@@ -565,6 +566,8 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...worldControls(session),
+    ...(scene ? [{ type: 'offerAction' as const, actionId: 'world:wait',
+      label: 'Wait', dashboardIcon: '⌛' }] : []),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
@@ -1370,7 +1373,8 @@ const moduleDefinition = {
         next = claimBuilding(combatSession);
       } else if (verb === 'store' || verb === 'take') next = moveStash(combatSession, verb, Number(index));
       else {
-        if (!worldControls(combatSession).some((control) => control.type === 'offerAction' &&
+        const controls = verb === 'wait' ? locationRequests(combatSession, false) : worldControls(combatSession);
+        if (!controls.some((control) => control.type === 'offerAction' &&
             control.actionId === request.actionId)) throw new Error('That service is currently unavailable.');
         const fields = combatSession.character.fields;
         if (verb === 'restore') {
@@ -1384,13 +1388,22 @@ const moduleDefinition = {
             ...locationRequests(updated, false),
             { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } }];
         }
-        const time = combatSession.time ?? startTime();
-        next = { ...combatSession,
-          ...(verb === 'rest' ? { time: changeWeather({ ...time, day: time.day + 1, moves: 0 }) } : {}),
-          character: { ...combatSession.character, fields: { ...fields,
-          ...(verb === 'treat' ? { health: fields.healthMax ?? 10, wounds: 0 }
-            : { power: fields.powerMax ?? 10 }),
-        } } };
+        if (verb === 'rest' || verb === 'wait') {
+          const resting = verb === 'rest';
+          const advanced = advanceSurvival(combatSession, resting ? survivalBalance.restTicks : 1, resting);
+          const advancedFields = advanced.session.character.fields;
+          const entries = [resting ? 'You rest in the safehouse.' : 'You wait for a while.', ...advanced.entries];
+          const recovered = resting && advancedFields.health > 0 ? { ...advanced.session,
+            character: { ...advanced.session.character,
+              fields: { ...advancedFields, power: poolMaximum(advancedFields, 'power') } },
+          } : advanced.session;
+          next = logSurvival(recovered, entries);
+          return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next, false),
+            ...entries.map((entry) => logText(entry))];
+        }
+        next = { ...combatSession, character: { ...combatSession.character,
+          fields: { ...fields, health: poolMaximum(fields, 'health'), wounds: 0 },
+        } };
       }
       return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next)];
     }
@@ -1652,6 +1665,37 @@ const moduleDefinition = {
   },
 } satisfies GameModule;
 
+/** Adds newly acquired conditions to the gameplay outcome and the saved Scene Log. */
+function reportNewConditions(previous: NeighborhoodWatchState, responses: readonly ModuleRequest[]): readonly ModuleRequest[] {
+  const replacement = [...responses].reverse().find(({ type }) => type === 'replaceModuleState');
+  if (replacement?.type !== 'replaceModuleState') return responses;
+  const next = replacement.moduleState as NeighborhoodWatchState;
+  const before = new Set(activeConditions(previous.character.fields).map(({ id }) => id));
+  const labels = activeConditions(next.character.fields).filter(({ id }) => !before.has(id)).map(({ label }) => label);
+  if (!labels.length) return responses;
+
+  const message = 'Condition acquired: ' + labels.join(', ') + '.';
+  const id = next.currentLocationId;
+  const scene = next.scenes?.[id];
+  const moduleState = scene ? { ...next, scenes: { ...next.scenes,
+    [id]: { ...scene, log: [...sceneHistory(scene), message] },
+  } } : { ...next, arrivalLog: [...(next.arrivalLog ?? []), message] };
+  const outcome = responses.find((response) => response.type === 'showToast' &&
+    response.toast.presentation === 'scene-result');
+  const updated = responses.map((response): ModuleRequest => {
+    if (response === replacement) return { ...replacement, moduleState };
+    if (response === outcome && response.type === 'showToast') {
+      return { ...response, toast: { ...response.toast,
+        detail: [response.toast.detail, message].filter(Boolean).join(' ') } };
+    }
+    return response;
+  });
+  const roomEntry = updated.findIndex(({ type }) => type === 'enterRoom');
+  const feedback: ModuleRequest[] = [logText(message), ...(outcome ? [] : [eventResult(message, false)])];
+  updated.splice(roomEntry < 0 ? updated.length : roomEntry, 0, ...feedback);
+  return updated;
+}
+
 /** Creates a module instance with an authored catalog. The bundled catalog is empty. */
 export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] = []): GameModule {
   validateCreationTraits(catalog);
@@ -1671,10 +1715,14 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
         ? showSceneLog(undefined, [...visits, sceneHistory(scene)], previous.arrivalLog)
         : showSceneLog(scene, visits, previous.arrivalLog);
     }
-    const responses = moduleDefinition.handleRequest(request, catalog);
+    const requested = moduleDefinition.handleRequest(request, catalog);
+    const responses = previous && request.type !== 'sessionRestored'
+      ? reportNewConditions(previous, requested) : requested;
     const output: ModuleRequest[] = [];
     const poolLog: ModuleRequest[] = [];
-    const shortage = responses.some((response) => response.type === 'enterRoom');
+    const enteredRoom = responses.some((response) => response.type === 'enterRoom');
+    const shortage = enteredRoom || (request.type === 'actionSelected' &&
+      ['world:wait', 'world:rest'].includes(request.actionId));
     const sanityCause = request.type === 'rollCompleted' && request.actionId === 'alley:sanity'
       ? 'Phobia: Shadows' : 'Phobia: Supernatural Events';
     for (const response of responses) {
@@ -1703,7 +1751,7 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
       }
     }
     const changed = responses.some(({ type }) => type === 'replaceModuleState');
-    const rescued = changed && previous && !previous.gameOver && !shortage ? finishEscort(previous) : undefined;
+    const rescued = changed && previous && !previous.gameOver && !enteredRoom ? finishEscort(previous) : undefined;
     if (!rescued) return [...output, ...poolLog];
     const completed = previous?.escort ? settleEscort(rescued.session, previous.escort.origin) : rescued.session;
     const scene = completed.scenes?.[completed.currentLocationId];

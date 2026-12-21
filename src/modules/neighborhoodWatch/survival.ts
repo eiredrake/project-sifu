@@ -7,8 +7,8 @@ import type { NeighborhoodWatchState, SceneLogEntry } from './state';
 import { advanceTime, startTime } from './weather';
 
 const rations = [
-  { itemId: 'water', interval: 5, label: 'Water', icon: 'droplet', warning: 'Thirsty', use: 'You drink 1 Water.' },
-  { itemId: 'food', interval: 10, label: 'Food', icon: 'utensils', warning: 'Hungry', use: 'You eat 1 Food.' },
+  { itemId: 'water', interval: 5, label: 'Thirst', icon: 'droplet', tone: 'teal', clock: 'lastDrink', use: 'You drink 1 Water.' },
+  { itemId: 'food', interval: 10, label: 'Hunger', icon: 'utensils', tone: 'gold', clock: 'lastMeal', use: 'You eat 1 Food.' },
 ] as const;
 
 type Ration = typeof rations[number];
@@ -34,10 +34,30 @@ function missedRations(session: NeighborhoodWatchState): Set<Ration['itemId']> {
   return missed;
 }
 
-/** Counts elapsed blocks from the last manual use of this ration. */
-function rationBlocks(session: NeighborhoodWatchState, ration: Ration, blocks: number): number {
-  const lastUse = ration.itemId === 'water' ? session.lastManualDrinkBlock : session.lastManualMealBlock;
-  return blocks - (lastUse ?? 0);
+export const survivalBalance = { exhaustionPerTick: 1, exhaustionLimit: 12, restRecovery: 8, restTicks: 4 } as const;
+
+/** Adapts legacy movement and ration markers until a game next advances survival time. */
+function survivalClock(session: NeighborhoodWatchState) {
+  return session.survival ?? {
+    elapsed: session.blocksTraveled ?? 0, exhaustion: 0,
+    lastMeal: session.lastManualMealBlock ?? 0, lastDrink: session.lastManualDrinkBlock ?? 0,
+  };
+}
+
+/** Consumes one unit from a known available stack. */
+function consume(inventory: NeighborhoodWatchState['inventory'][number][], index: number): void {
+  const stack = inventory[index];
+  if (stack.quantity === 1) inventory.splice(index, 1);
+  else inventory[index] = { ...stack, quantity: stack.quantity - 1 };
+}
+
+/** Adds new survival messages to the current visit, including an unrevealed area. */
+export function logSurvival(session: NeighborhoodWatchState, entries: readonly SceneLogEntry[]): NeighborhoodWatchState {
+  const id = session.currentLocationId;
+  const scene = session.scenes?.[id];
+  return scene ? { ...session, scenes: { ...session.scenes,
+    [id]: { ...scene, log: [...sceneHistory(scene), ...entries] },
+  } } : { ...session, arrivalLog: [...(session.arrivalLog ?? []), ...entries] };
 }
 
 /** Consumes one carried ration and restarts only its own interval. */
@@ -46,67 +66,75 @@ export function useRation(session: NeighborhoodWatchState, index: number): Neigh
   const ration = rations.find(({ itemId }) => itemId === stack?.itemId);
   if (!stack || !ration) throw new Error('That ration stack is no longer available.');
   const inventory = [...session.inventory];
-  if (stack.quantity === 1) inventory.splice(index, 1);
-  else inventory[index] = { ...stack, quantity: stack.quantity - 1 };
+  consume(inventory, index);
   const missed = missedRations(session);
   missed.delete(ration.itemId);
-  const id = session.currentLocationId;
-  const scene = session.scenes?.[id];
-  const entry = { text: ration.use, emphasis: 'highlight' as const };
-  const block = session.blocksTraveled ?? 0;
-  return { ...session, inventory,
-    ...(ration.itemId === 'water' ? { lastManualDrinkBlock: block } : { lastManualMealBlock: block }),
-    missedRations: [...missed],
-    ...(scene ? { scenes: { ...session.scenes, [id]: { ...scene, log: [...sceneHistory(scene), entry] } } }
-      : { arrivalLog: [...(session.arrivalLog ?? []), entry] }),
-  };
+  const clock = survivalClock(session);
+  return logSurvival({ ...session, inventory, survival: { ...clock, [ration.clock]: clock.elapsed },
+    missedRations: [...missed] }, [{ text: ration.use, emphasis: 'highlight' }]);
 }
 
-/** Describes ration timing and the latest missed requirements for display. */
-export function rationStatuses(session: NeighborhoodWatchState): ConditionStripModel['statuses'] {
+/** Describes the three increasing need meters without changing the game. */
+export function survivalMeters(session: NeighborhoodWatchState): NonNullable<ConditionStripModel['needs']> {
   const missed = missedRations(session);
-  return [...rations].reverse().map((ration) => {
-    const { itemId: id, label, icon, warning } = ration;
-    const interval = rationInterval(session, ration);
-    const remaining = interval - rationBlocks(session, ration, session.blocksTraveled ?? 0) % interval;
-    if (missed.has(id)) return { id, icon, text: warning, state: 'warning' };
-    if (remaining === 1) return { id, icon, text: label + ' due', state: 'due' };
-    return { id, icon, text: label + ' in ' + remaining + ' blocks' };
-  });
+  const clock = survivalClock(session);
+  return [
+    ...[...rations].reverse().map((ration) => {
+      const { itemId: id, label, icon, tone } = ration;
+      const maximum = rationInterval(session, ration);
+      return { id, label, icon, tone, maximum,
+        current: missed.has(id) ? maximum : Math.min(maximum, clock.elapsed - clock[ration.clock]) };
+    }),
+    { id: 'exhaustion', label: 'Exhaustion', icon: 'moon', tone: 'red',
+      current: Math.min(clock.exhaustion, survivalBalance.exhaustionLimit), maximum: survivalBalance.exhaustionLimit },
+  ];
+}
+
+/** Advances simulated time and applies rations as each interval becomes due. */
+export function advanceSurvival(session: NeighborhoodWatchState, ticks: number, rest = false): {
+  session: NeighborhoodWatchState; entries: readonly SceneLogEntry[];
+} {
+  const clock = { ...survivalClock(session) };
+  const inventory = [...session.inventory];
+  const entries: SceneLogEntry[] = [];
+  const fields = session.character.fields;
+  let health = fields.health;
+  let time = session.time ?? startTime(() => 0);
+  const missed = missedRations(session);
+  for (let tick = 0; tick < ticks && health > 0; tick += 1) {
+    clock.elapsed += 1;
+    time = advanceTime(time);
+    if (!rest) clock.exhaustion = Math.min(survivalBalance.exhaustionLimit,
+      clock.exhaustion + survivalBalance.exhaustionPerTick);
+    for (const ration of rations) {
+      if ((clock.elapsed - clock[ration.clock]) % rationInterval(session, ration) !== 0) continue;
+      const index = inventory.findIndex(({ itemId }) => itemId === ration.itemId);
+      if (index >= 0) {
+        consume(inventory, index);
+        clock[ration.clock] = clock.elapsed;
+        missed.delete(ration.itemId);
+        entries.push({ text: ration.use, emphasis: 'highlight' });
+      } else {
+        missed.add(ration.itemId);
+        const lostHealth = health > 0;
+        health = Math.max(0, health - 1);
+        entries.push({ text: 'You’re out of ' + ration.itemId +
+          (lostHealth ? '. You lose 1 Health.' : '.'), emphasis: 'warning' });
+      }
+    }
+  }
+  if (rest) clock.exhaustion = Math.max(0, clock.exhaustion - survivalBalance.restRecovery);
+  return { entries, session: { ...session, time, inventory, survival: clock,
+    missedRations: [...missed], character: { ...session.character, fields: { ...fields, health } } } };
 }
 
 /** Commits one successful block of travel and the rations due on arrival. */
 export function travelTo(session: NeighborhoodWatchState, destination: LocationId): readonly ModuleRequest[] {
-  const blocksTraveled = (session.blocksTraveled ?? 0) + 1;
-  const inventory = [...session.inventory];
-  const arrivalLog: SceneLogEntry[] = [];
-  const fields = session.character.fields;
-  let health = fields.health;
-  const missed = missedRations(session);
-  for (const ration of rations) {
-    const interval = rationInterval(session, ration);
-    if (rationBlocks(session, ration, blocksTraveled) % interval !== 0) continue;
-    const index = inventory.findIndex(({ itemId, quantity }) => itemId === ration.itemId && quantity > 0);
-    if (index >= 0) {
-      const stack = inventory[index];
-      if (stack.quantity === 1) inventory.splice(index, 1);
-      else inventory[index] = { ...stack, quantity: stack.quantity - 1 };
-      missed.delete(ration.itemId);
-      arrivalLog.push({ text: ration.use, emphasis: 'highlight' });
-      continue;
-    }
-    missed.add(ration.itemId);
-    const lostHealth = health > 0;
-    health = Math.max(0, health - 1);
-    arrivalLog.push({ text: 'You’re out of ' + ration.itemId +
-      (lostHealth ? '. You lose 1 Health.' : '.'), emphasis: 'warning' });
-  }
+  const advanced = advanceSurvival(session, 1);
   return [
-    { type: 'replaceModuleState', moduleState: { ...session, currentLocationId: destination,
-      previousLocationId: session.currentLocationId,
-      time: advanceTime(session.time ?? startTime(() => 0)), blocksTraveled, inventory, arrivalLog,
-      missedRations: [...missed],
-      character: { ...session.character, fields: { ...fields, health } } } },
+    { type: 'replaceModuleState', moduleState: { ...advanced.session, currentLocationId: destination,
+      previousLocationId: session.currentLocationId, blocksTraveled: (session.blocksTraveled ?? 0) + 1,
+      arrivalLog: advanced.entries } },
     { type: 'enterRoom', roomId: destination },
   ];
 }

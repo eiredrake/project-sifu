@@ -86,7 +86,11 @@ test('cable failure leaves you on the near side and another route remains usable
   const failed = submitRoll(check.state, [1], module);
   expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
     toast: expect.objectContaining({ presentation: 'scene-result',
-      message: 'The cable shocks you. Take a 1-point wound and lose 1 Health.' }) }));
+      message: 'The cable shocks you. Take a 1-point wound and lose 1 Health.',
+      detail: 'Condition acquired: Wounded.' }) }));
+  expect(module.gameLog?.(failed.state)).toContainEqual(expect.objectContaining({
+    text: 'Condition acquired: Wounded.',
+  }));
   expect(failed.state.currentRoomId).toBe('AA');
   expect(failed.state.moduleState).toMatchObject({
     character: { fields: { health: 9, wounds: 1 } },

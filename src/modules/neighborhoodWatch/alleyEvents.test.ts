@@ -124,7 +124,8 @@ test('the Dashboard shows active conditions immediately and restores them from t
   const badges = module.gameViews?.condition;
   expect(badges?.(failed.state)?.badges?.map(({ label }) => label)).toEqual(['Diseased']);
   expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
-    toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining('diseased') }),
+    toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining('diseased'),
+      detail: 'Condition acquired: Diseased.' }),
   }));
   expect(module.gameLog?.(failed.state)).toContainEqual(expect.objectContaining({
     text: expect.stringContaining('diseased'),

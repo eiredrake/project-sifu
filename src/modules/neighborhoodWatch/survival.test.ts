@@ -48,10 +48,7 @@ test.each([true, false])('block five handles water on first discovery and reload
   const strip = module.gameViews?.condition?.(reloaded.state);
   expect(strip?.meters).toContainEqual(expect.objectContaining({ label: 'Health', current: hasWater ? 10 : 9,
     maximum: 10 }));
-  expect(strip?.statuses).toContainEqual(expect.objectContaining({
-    id: 'water', text: hasWater ? 'Water in 5 blocks' : 'Thirsty',
-    ...(!hasWater ? { state: 'warning' } : {}),
-  }));
+  expect(strip?.needs?.[1]).toMatchObject({ label: 'Thirst', current: hasWater ? 0 : 5, maximum: 5 });
   expect(reloaded).toEqual(arrived);
   const discovered = submitRoll(reloaded.state, [53], module);
   expect(stateOf(discovered).scenes?.BA?.log).toContainEqual(expect.objectContaining({ emphasis }));
@@ -118,12 +115,12 @@ test('the condition strip follows travel timing and saved pool changes', () => {
   const state = stateOf(initial);
   const condition = module.gameViews?.condition;
   const next = selectAction(initial.state, 'travel:BA', module);
-  expect(condition?.(initial.state)?.statuses[1]).toMatchObject({ text: 'Water in 5 blocks' });
-  expect(condition?.(next.state)?.statuses[1]).toMatchObject({ text: 'Water in 4 blocks' });
+  expect(condition?.(initial.state)?.needs?.[1]).toMatchObject({ current: 0, maximum: 5 });
+  expect(condition?.(next.state)?.needs?.[1]).toMatchObject({ current: 1, maximum: 5 });
   const changed = { ...initial.state, moduleState: { ...state, blocksTraveled: 4,
     character: { ...state.character, fields: { ...state.character.fields, power: 6, sanity: 3, sanityMax: 8 } },
   } };
-  expect(condition?.(changed)?.statuses[1]).toMatchObject({ text: 'Water due', state: 'due' });
+  expect(condition?.(changed)?.needs?.[1]).toMatchObject({ current: 4, maximum: 5 });
   expect(condition?.(changed)?.meters).toEqual(expect.arrayContaining([
     expect.objectContaining({ label: 'Power', current: 6, maximum: 10 }),
     expect.objectContaining({ label: 'Sanity', current: 3, maximum: 8 }),
@@ -144,12 +141,12 @@ test.each([false, true])('using Water rehydrates once and restarts its countdown
   const drunk = selectAction(state, action, module);
   const reloaded = restoreSession(JSON.parse(JSON.stringify(drunk)), module);
   expect(stateOf(reloaded).inventory).toContainEqual({ itemId: 'water', quantity: 1 });
-  expect(module.gameViews?.condition?.(reloaded.state)?.statuses[1]).toMatchObject({ text: 'Water in 5 blocks' });
+  expect(module.gameViews?.condition?.(reloaded.state)?.needs?.[1]).toMatchObject({ current: 0, maximum: 5 });
   expect(module.gameLog?.(reloaded.state).filter(({ text }) => text === 'You drink 1 Water.')).toHaveLength(1);
   expect(() => selectAction(reloaded.state, action, module)).toThrow('has changed');
   const next = selectAction(reloaded.state, 'travel:BA', module);
   expect(stateOf(next).inventory).toContainEqual({ itemId: 'water', quantity: 1 });
-  expect(module.gameViews?.condition?.(next.state)?.statuses[1]).toMatchObject({ text: 'Water in 4 blocks' });
+  expect(module.gameViews?.condition?.(next.state)?.needs?.[1]).toMatchObject({ current: 1, maximum: 5 });
 });
 
 
@@ -165,10 +162,47 @@ test('eating or drinking early resets only that ration timer', () => {
     return restoreSession(JSON.parse(JSON.stringify(changed)), module);
   };
   const meal = use('Food');
-  expect(module.gameViews?.condition?.(meal.state)?.statuses.map(({ text }) => text))
-    .toEqual(['Food in 10 blocks', 'Water in 3 blocks']);
+  expect(module.gameViews?.condition?.(meal.state)?.needs?.map(({ current }) => current))
+    .toEqual([0, 2, 0]);
   expect(module.gameLog?.(meal.state).filter(({ text }) => text === 'You eat 1 Food.')).toHaveLength(1);
   const drink = use('Water');
-  expect(module.gameViews?.condition?.(drink.state)?.statuses.map(({ text }) => text))
-    .toEqual(['Food in 8 blocks', 'Water in 5 blocks']);
+  expect(module.gameViews?.condition?.(drink.state)?.needs?.map(({ current }) => current))
+    .toEqual([2, 0, 0]);
+});
+
+
+test('waiting adds exhaustion and resting advances rations only at an established safehouse', () => {
+  const initial = start();
+  const session = stateOf(initial);
+  expect(initial.events).toContainEqual(expect.objectContaining({ actionId: 'world:wait' }));
+  expect(() => selectAction(initial.state, 'world:rest', module)).toThrow('unavailable');
+  const place = { type: 'Store' as const, name: 'Safehouse', condition: 'active' as const };
+  const state = { ...initial.state, moduleState: { ...session, world: { missions: {},
+    locations: { AA: { ...place, safehouse: 'open' as const } },
+  } } };
+  const first = selectAction(state, 'world:wait', module);
+  const waited = selectAction(first.state, 'world:wait', module);
+  expect(stateOf(waited)).toMatchObject({ blocksTraveled: 0,
+    survival: { elapsed: 2, exhaustion: 2, lastMeal: 0, lastDrink: 0 } });
+  const rested = selectAction(waited.state, 'world:rest', module);
+  const reloaded = restoreSession(JSON.parse(JSON.stringify(rested)), module);
+  expect(stateOf(reloaded)).toMatchObject({ blocksTraveled: 0,
+    survival: { elapsed: 6, exhaustion: 0, lastMeal: 0, lastDrink: 5 },
+    time: { day: 2, moves: 2 }, inventory: expect.arrayContaining([{ itemId: 'water', quantity: 2 }]),
+  });
+  expect(module.gameViews?.condition?.(reloaded.state)?.needs?.map(({ current }) => current))
+    .toEqual([6, 1, 0]);
+  expect(module.gameLog?.(reloaded.state)).toContainEqual(expect.objectContaining({ text: 'You drink 1 Water.' }));
+});
+
+test('thirst stays full after a missed requirement while time continues to pass', () => {
+  const initial = start();
+  const session = stateOf(initial);
+  const dry = { ...initial.state, moduleState: { ...session, blocksTraveled: 4,
+    inventory: session.inventory.filter(({ itemId }) => itemId !== 'water'),
+  } };
+  const thirsty = selectAction(dry, 'world:wait', module);
+  const waited = selectAction(thirsty.state, 'world:wait', module);
+  expect(module.gameViews?.condition?.(waited.state)?.needs?.[1]).toMatchObject({ current: 5, maximum: 5 });
+  expect(stateOf(waited).character.fields.health).toBe(9);
 });

@@ -217,11 +217,12 @@ entries across locations.
 Required Neighborhood Watch location-event rolls show their narration in the
 Scene Prompt, including after a save resumes.
 
-The Neighborhood Watch Dashboard shows current and maximum Health, Power,
-and Sanity, plus Food and Water timing and active condition badges. A ration is due on the next move.
-A missed ration shows Hungry or Thirsty until that ration is consumed again.
-Use Food or Water in Inventory to consume one ration immediately and restart
-its countdown. Rations are otherwise consumed automatically when due.
+The Neighborhood Watch Dashboard shows Health, Power, Sanity, and active
+conditions. Hunger, Thirst, and Exhaustion fill as in-game time advances.
+Move or choose Wait to advance time. Use Food or Water in Inventory to reset
+its meter immediately, or let the game consume it automatically when due.
+At an established safehouse, Rest advances time and reduces Exhaustion.
+Food and Water still come due during rest.
 
 The Scene Log shows only the current location. New entries retain their recording order
 across reloads, and older entries without cross-location ordering retain their original
