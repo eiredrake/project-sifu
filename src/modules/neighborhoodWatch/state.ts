@@ -121,6 +121,8 @@ export type NeighborhoodWatchState = {
   readonly currentLocationId: LocationId;
   readonly world?: NeighborhoodWorld;
   readonly blocksTraveled?: number;
+  readonly lastManualDrinkBlock?: number;
+  readonly lastManualMealBlock?: number;
   readonly missedRations?: readonly ('food' | 'water')[];
   readonly previousLocationId?: LocationId;
   readonly escort?: { readonly origin: LocationId; readonly destination: LocationId;

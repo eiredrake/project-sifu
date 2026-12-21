@@ -42,7 +42,7 @@ export function ScenePrompt({ title, detail, facts, result, durationSeconds, onD
       onClick={() => result ? onDismiss(result.id) : onDismissChoices?.()} />}
     <section className="scene-prompt" aria-label="Scene prompt" style={style}>
       <div aria-live="polite" aria-atomic="true">
-        {result?.channel && <p><MenuIcon definition={result.channel === 'radio' ? faWalkieTalkie : faPhone} />{' '}
+        {result?.channel && <p className="scene-prompt-channel"><MenuIcon definition={result.channel === 'radio' ? faWalkieTalkie : faPhone} />{' '}
           {result.channel === 'radio' ? 'Radio transmission' : 'Cellphone call'}</p>}
         <h2>{result?.message ?? title}</h2>
         {(result ? result.detail : detail) && <p>{result ? result.detail : detail}</p>}

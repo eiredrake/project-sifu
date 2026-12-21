@@ -128,6 +128,7 @@ export function respawn(session: NeighborhoodWatchState):
   const sanityMax = fields.purchasedSanityMax ?? poolMaximum(fields, 'sanity');
   const restored = restoreStarterKit(session);
   return { destination, session: relocate({ ...restored, gameOver: undefined, missedRations: [],
+    lastManualDrinkBlock: undefined, lastManualMealBlock: undefined,
     character: { ...restored.character, fields: { ...fields, health: poolMaximum(fields, 'health'),
       power: poolMaximum(fields, 'power'), purchasedSanityMax: sanityMax, sanityMax, sanity: sanityMax,
       insanityBanes: [] } } }, destination, 'You respawn with your original starter loadout.') };

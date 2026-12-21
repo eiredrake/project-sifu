@@ -2,10 +2,12 @@ import type { InventoryCommand, InventoryRow } from '../../engine/gameViews';
 import type { ModuleForm } from '../../engine/moduleForm';
 import { carryingCapacity, inventoryActionPrefix, requireSpace } from './capacity';
 import { equipmentSlot, findGear } from './gear';
+import { useRation } from './survival';
 import { stackName, stackReference } from './inventoryStack';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 import { isCarriedWeapon, weaponEquipPrefix, weaponRenamePrefix } from './weaponEquipment';
 
+export const useInventoryPrefix = 'inventory:use:';
 export const examineInventoryPrefix = 'inventory:examine:';
 export const discardInventoryPrefix = 'inventory:confirm-discard:';
 
@@ -31,6 +33,8 @@ export function inventoryRows(session: NeighborhoodWatchState, fighting: boolean
             : equipmentSlot(stack.itemId) ? [equip('Equip', inventoryActionPrefix + 'equip:' + ref)] : []),
         ...(weapon ? [equip('Rename', weaponRenamePrefix + ref,
           'Rename ' + name + (isEquipped ? ' (equipped)' : ''))] : []),
+        ...(!fighting && !isEquipped && !isWorn && (stack.itemId === 'water' || stack.itemId === 'food')
+          ? [equip('Use', useInventoryPrefix + ref)] : []),
         ...(!fighting ? [equip('Discard', discardInventoryPrefix + ref, 'Discard ' + name + ' ×' + stack.quantity)] : []),
       ],
     };
@@ -49,6 +53,13 @@ function targetStack(session: NeighborhoodWatchState, reference: string) {
     throw new Error('That inventory item has changed. Open its actions again.');
   }
   return { stack, key, slot, index };
+}
+
+/** Uses the current carried stack and rejects stale references. */
+export function useInventoryItem(session: NeighborhoodWatchState, id: string): NeighborhoodWatchState {
+  const { index } = targetStack(session, id.slice(useInventoryPrefix.length));
+  if (index < 0) throw new Error('That item cannot be used.');
+  return useRation(session, index);
 }
 
 /** Presents an item's read-only details in the shared inventory prompt. */

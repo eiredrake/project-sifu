@@ -1,5 +1,5 @@
 import type { ConditionStripModel } from '../../engine/controls/conditionStrip/conditionModel';
-import { readGameLog } from './sceneHistory';
+import { readGameLog, sceneHistory } from './sceneHistory';
 import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { LocationId } from './map';
@@ -34,13 +34,41 @@ function missedRations(session: NeighborhoodWatchState): Set<Ration['itemId']> {
   return missed;
 }
 
+/** Counts elapsed blocks from the last manual use of this ration. */
+function rationBlocks(session: NeighborhoodWatchState, ration: Ration, blocks: number): number {
+  const lastUse = ration.itemId === 'water' ? session.lastManualDrinkBlock : session.lastManualMealBlock;
+  return blocks - (lastUse ?? 0);
+}
+
+/** Consumes one carried ration and restarts only its own interval. */
+export function useRation(session: NeighborhoodWatchState, index: number): NeighborhoodWatchState {
+  const stack = session.inventory[index];
+  const ration = rations.find(({ itemId }) => itemId === stack?.itemId);
+  if (!stack || !ration) throw new Error('That ration stack is no longer available.');
+  const inventory = [...session.inventory];
+  if (stack.quantity === 1) inventory.splice(index, 1);
+  else inventory[index] = { ...stack, quantity: stack.quantity - 1 };
+  const missed = missedRations(session);
+  missed.delete(ration.itemId);
+  const id = session.currentLocationId;
+  const scene = session.scenes?.[id];
+  const entry = { text: ration.use, emphasis: 'highlight' as const };
+  const block = session.blocksTraveled ?? 0;
+  return { ...session, inventory,
+    ...(ration.itemId === 'water' ? { lastManualDrinkBlock: block } : { lastManualMealBlock: block }),
+    missedRations: [...missed],
+    ...(scene ? { scenes: { ...session.scenes, [id]: { ...scene, log: [...sceneHistory(scene), entry] } } }
+      : { arrivalLog: [...(session.arrivalLog ?? []), entry] }),
+  };
+}
+
 /** Describes ration timing and the latest missed requirements for display. */
 export function rationStatuses(session: NeighborhoodWatchState): ConditionStripModel['statuses'] {
   const missed = missedRations(session);
   return [...rations].reverse().map((ration) => {
     const { itemId: id, label, icon, warning } = ration;
     const interval = rationInterval(session, ration);
-    const remaining = interval - (session.blocksTraveled ?? 0) % interval;
+    const remaining = interval - rationBlocks(session, ration, session.blocksTraveled ?? 0) % interval;
     if (missed.has(id)) return { id, icon, text: warning, state: 'warning' };
     if (remaining === 1) return { id, icon, text: label + ' due', state: 'due' };
     return { id, icon, text: label + ' in ' + remaining + ' blocks' };
@@ -57,7 +85,7 @@ export function travelTo(session: NeighborhoodWatchState, destination: LocationI
   const missed = missedRations(session);
   for (const ration of rations) {
     const interval = rationInterval(session, ration);
-    if (blocksTraveled % interval !== 0) continue;
+    if (rationBlocks(session, ration, blocksTraveled) % interval !== 0) continue;
     const index = inventory.findIndex(({ itemId, quantity }) => itemId === ration.itemId && quantity > 0);
     if (index >= 0) {
       const stack = inventory[index];

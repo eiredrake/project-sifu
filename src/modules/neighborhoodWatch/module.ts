@@ -6,7 +6,8 @@ import { rollPercentile, percentileValues } from './percentileTables';
 import { examineExtraGear, examineExtraGearPrefix, extraGearActionPrefix, extraGearField, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
-import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt } from './inventoryRows';
+import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt,
+  useInventoryItem, useInventoryPrefix } from './inventoryRows';
 import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
 import { equipmentRollId, rollCatalogItem } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
@@ -1125,6 +1126,14 @@ const moduleDefinition = {
           !(request.type === 'performAction' && request.actionType === 'edit')) {
         throw new Error('Finish the fight before exploring.');
       }
+    }
+    if (request.type === 'actionSelected' && request.actionId.startsWith(useInventoryPrefix)) {
+      if (!combatSession || request.state.currentRoomId === null || combatSession.gameOver) {
+        throw new Error('Enter a location before using supplies.');
+      }
+      const updated = useInventoryItem(combatSession, request.actionId);
+      const entry = updated.scenes?.[updated.currentLocationId]?.log?.at(-1) ?? updated.arrivalLog?.at(-1);
+      return [{ type: 'replaceModuleState', moduleState: updated }, ...(entry ? [logText(entry)] : [])];
     }
     if (request.type === 'actionSelected' && request.actionId.startsWith(inventoryActionPrefix)) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;

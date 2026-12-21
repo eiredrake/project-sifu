@@ -34,6 +34,13 @@
   margin: 0.5rem 0 0;
 }
 
+.scene-prompt-channel svg {
+  inline-size: 1em;
+  block-size: 1em;
+  vertical-align: -.125em;
+  fill: currentColor;
+}
+
 .scene-prompt .roll-controls {
   display: flex;
   flex-wrap: wrap;

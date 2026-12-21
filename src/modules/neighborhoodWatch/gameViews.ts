@@ -177,6 +177,9 @@ function readState(state: GameState): NeighborhoodWatchState {
         session.escort.origin === session.escort.destination ||
         typeof session.escort.itemId !== 'string' || !session.escort.itemId.trim() ||
         typeof session.escort.name !== 'string' || !session.escort.name.trim())) ||
+      [session.lastManualDrinkBlock, session.lastManualMealBlock].some((block) =>
+        block !== undefined && (typeof block !== 'number' || !Number.isSafeInteger(block) ||
+          block < 0 || block > (typeof session.blocksTraveled === 'number' ? session.blocksTraveled : 0))) ||
       (session.missedRations !== undefined && (!Array.isArray(session.missedRations) ||
         !session.missedRations.every((id) => id === 'food' || id === 'water') ||
         new Set(session.missedRations).size !== session.missedRations.length)) ||

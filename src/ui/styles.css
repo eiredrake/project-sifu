@@ -1197,4 +1197,6 @@ main:has([data-dice-visible="true"]) #dice-tray {
 
 .encounter-sentence { margin: 0; }
 .encounter-sentence .narration-action { text-decoration: underline; }
+.encounter-actions svg,
+.encounter-sentence .narration-item-options button svg { fill: currentColor; }
 .encounter-sentence .narration-item-options button svg { width: 1em; height: 1em; vertical-align: -.1em; }

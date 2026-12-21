@@ -129,3 +129,46 @@ test('the condition strip follows travel timing and saved pool changes', () => {
     expect.objectContaining({ label: 'Sanity', current: 3, maximum: 8 }),
   ]));
 });
+
+
+test.each([false, true])('using Water rehydrates once and restarts its countdown, thirsty: %s', (thirsty) => {
+  const initial = start();
+  const session = stateOf(initial);
+  const state = { ...initial.state, moduleState: { ...session, blocksTraveled: 4,
+    missedRations: thirsty ? ['water'] : [],
+    inventory: session.inventory.map((stack) => stack.itemId === 'water' ? { ...stack, quantity: 2 } : stack),
+  } };
+  const water = module.gameViews?.character(state)?.inventoryRows?.find(({ name }) => name === 'Water');
+  const action = water?.commands.find(({ kind }) => kind === 'Use')?.id;
+  if (!action) throw new Error('Water needs a Use command.');
+  const drunk = selectAction(state, action, module);
+  const reloaded = restoreSession(JSON.parse(JSON.stringify(drunk)), module);
+  expect(stateOf(reloaded).inventory).toContainEqual({ itemId: 'water', quantity: 1 });
+  expect(module.gameViews?.condition?.(reloaded.state)?.statuses[1]).toMatchObject({ text: 'Water in 5 blocks' });
+  expect(module.gameLog?.(reloaded.state).filter(({ text }) => text === 'You drink 1 Water.')).toHaveLength(1);
+  expect(() => selectAction(reloaded.state, action, module)).toThrow('has changed');
+  const next = selectAction(reloaded.state, 'travel:BA', module);
+  expect(stateOf(next).inventory).toContainEqual({ itemId: 'water', quantity: 1 });
+  expect(module.gameViews?.condition?.(next.state)?.statuses[1]).toMatchObject({ text: 'Water in 4 blocks' });
+});
+
+
+test('eating or drinking early resets only that ration timer', () => {
+  const initial = start();
+  const session = stateOf(initial);
+  const state = { ...initial.state, moduleState: { ...session, blocksTraveled: 2 } };
+  const use = (id: 'Food' | 'Water') => {
+    const row = module.gameViews?.character(state)?.inventoryRows?.find(({ name }) => name === id);
+    const command = row?.commands.find(({ kind }) => kind === 'Use');
+    if (!command) throw new Error(id + ' needs a Use command.');
+    const changed = selectAction(state, command.id, module);
+    return restoreSession(JSON.parse(JSON.stringify(changed)), module);
+  };
+  const meal = use('Food');
+  expect(module.gameViews?.condition?.(meal.state)?.statuses.map(({ text }) => text))
+    .toEqual(['Food in 10 blocks', 'Water in 3 blocks']);
+  expect(module.gameLog?.(meal.state).filter(({ text }) => text === 'You eat 1 Food.')).toHaveLength(1);
+  const drink = use('Water');
+  expect(module.gameViews?.condition?.(drink.state)?.statuses.map(({ text }) => text))
+    .toEqual(['Food in 8 blocks', 'Water in 5 blocks']);
+});

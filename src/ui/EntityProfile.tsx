@@ -8,6 +8,7 @@ import type { GameViews } from '../engine/gameViews';
 import { isImageReference } from '../engine/characterImages';
 import { ImageViewer } from '../engine/controls/image/image';
 import { ActionButton } from '../engine/controls/actionButton/ActionButton';
+import { AttackIcon } from './AttackIcon';
 import { MenuIcon } from './MenuIcon';
 
 /** Renders an encounter's compact status, artwork action, and available choices. */
@@ -23,7 +24,7 @@ export function AdversaryRow({ encounter, showLabels, disabled, onAction, childr
   const interaction = encounter.interaction;
   /** Reuses the exact same icon in both encounter surfaces. */
   function icon(action: ItemActionType) {
-    if (action === 'attack') return <span aria-hidden="true">🪓</span>;
+    if (action === 'attack') return <AttackIcon />;
     return <MenuIcon definition={action === 'flee' ? faPersonRunning : action === 'stealth' ? faMask : faEye} />;
   }
   return <section className="entity-profile" aria-label={encounter.name}>

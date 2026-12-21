@@ -220,6 +220,8 @@ Scene Prompt, including after a save resumes.
 The Neighborhood Watch Dashboard shows current and maximum Health, Power,
 and Sanity, plus Food and Water timing. A ration is due on the next move.
 A missed ration shows Hungry or Thirsty until that ration is consumed again.
+Use Food or Water in Inventory to consume one ration immediately and restart
+its countdown. Rations are otherwise consumed automatically when due.
 
 The Scene Log shows only the current location. New entries retain their recording order
 across reloads, and older entries without cross-location ordering retain their original
@@ -445,6 +447,6 @@ The first completed House or Store Search rolls Food and Water independently
 and leaves any discovered supplies in the scene for pickup.
 
 The exploration Dashboard groups exits, Search, Inventory, and View Map.
-Settings offers Text and Icons modes. The current visit's Scene Log starts
-collapsed. Search results appear in a Scene Prompt and are recorded in
+Settings offers Text and Icons modes. The Scene Log starts collapsed and keeps its
+open or closed state as you travel. Search results appear in a Scene Prompt and are recorded in
 the log.

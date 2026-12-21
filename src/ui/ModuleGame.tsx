@@ -37,6 +37,7 @@ import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe';
 import { faBoxOpen } from '@fortawesome/free-solid-svg-icons/faBoxOpen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
+import { AttackIcon } from './AttackIcon';
 import { MenuIcon } from './MenuIcon';
 
 type ActionOffer = Extract<EngineEvent, { type: 'actionOffered' }>;
@@ -169,6 +170,7 @@ export function ModuleGame({
   const condition = state.currentRoomId !== null ? views?.condition?.(state) : undefined;
   const draftImages = form?.panels?.some(({ layout }) => layout === 'character-images')
     ? views?.characterImages?.(state) : undefined;
+  const [isSceneLogOpen, setIsSceneLogOpen] = useState(false);
   const logViewport = useRef<HTMLDivElement>(null);
   const latestDivider = sceneLog.reduce((last, entry, index) => entry.logDivider ? index : last, -1);
   const currentRoomId = state.currentRoomId;
@@ -458,7 +460,7 @@ export function ModuleGame({
       actionImage, actionSymbol, opens } = action;
     const activate = opens === 'inventory' && onOpenInventory ? onOpenInventory : () => handleAction(actionId);
     const status = icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />;
-    const symbol = actionSymbol === 'combat' ? <span aria-hidden="true">🪓</span>
+    const symbol = actionSymbol === 'combat' ? <AttackIcon />
       : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : faBoxOpen} />;
     const graphic = dashboardIcon === 'cart' ? <MenuIcon definition={faCartShopping} />
       : symbol ?? (dashboardIcon && <span aria-hidden="true">{dashboardIcon}</span>);
@@ -622,10 +624,12 @@ export function ModuleGame({
           {!rollOffer && playError && <p role="alert">{playError}</p>}
         </section>
       )}
-      {currentRoomId !== null && !map && <details key={currentRoomId} className="module-content scene-log"
+      {currentRoomId !== null && !map && <details className="module-content scene-log" open={isSceneLogOpen}
         onToggle={(event) => {
+          const { open } = event.currentTarget;
+          setIsSceneLogOpen(open);
           const viewport = logViewport.current;
-          if (event.currentTarget.open && viewport) viewport.scrollTop = viewport.scrollHeight;
+          if (open && viewport) viewport.scrollTop = viewport.scrollHeight;
         }}>
         <summary>Scene Log</summary>
         <div className="scene-log-viewport" ref={logViewport} tabIndex={0}
