@@ -1,7 +1,7 @@
 import { activeConditions } from './conditions';
-import { changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage } from './world';
+import { changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage, residentMissions } from './world';
 import { buyFood, buyFoodAction, openStoreAction, shopPrompt, storeAtPlayer } from './store';
-import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl } from './occupants';
+import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl, startingSafehouse } from './occupants';
 import { adversaryInteraction } from './adversaryActions';
 import { percentileValues } from './percentileTables';
 import { examineExtraGear, examineExtraGearPrefix, extraGearActionPrefix, extraGearField, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
@@ -266,7 +266,8 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
   const encounter = interactionPrompt(scene)?.actionableItem;
   const occupant = currentOccupant(session);
   const person = occupantItem(session, Boolean(storeAtPlayer(session)));
-  const lock = searchOutstanding(scene) ? searchRestriction(session, scene) : undefined;
+  const lock = scene.locationId !== startingSafehouse(session) && searchOutstanding(scene)
+    ? searchRestriction(session, scene) : undefined;
   const condition = session.world?.locations[scene.locationId]?.condition;
   const storeDescription = scene.locationType !== 'Store' ? undefined
     : condition === 'active' ? (occupant ? 'Stocked shelves line the aisles.'
@@ -312,7 +313,7 @@ function searchRestriction(session: NeighborhoodWatchState, scene: NeighborhoodW
   const profile = occupantProfile(scene.locationType);
   if (place?.condition !== 'active' || !profile) return undefined;
   if (place.danger) return 'The location is still under threat. You cannot search it safely.';
-  if (!place.occupant?.searchAllowed && (!place.safehouse || place.name === 'Home')) {
+  if (!place.occupant?.searchAllowed && !place.safehouse) {
     return 'The ' + profile.role + ' hasn’t given you permission to search.';
   }
   return undefined;
@@ -320,13 +321,15 @@ function searchRestriction(session: NeighborhoodWatchState, scene: NeighborhoodW
 
 /** Uses the same access rule for both the Dashboard and dispatched Search actions. */
 function canSearch(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): boolean {
-  return searchOutstanding(scene) && !searchRestriction(session, scene) &&
+  return scene.locationId !== startingSafehouse(session) && searchOutstanding(scene) &&
+    !searchRestriction(session, scene) &&
     (scene.locationType === 'Store' || session.world?.locations[scene.locationId]?.condition !== 'ruined');
 }
 
 /** Explains why Search was refused without changing the scene or drawing loot. */
 function blockedSearch(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): readonly ModuleRequest[] {
-  const message = searchOutstanding(scene) ? searchRestriction(session, scene) : undefined;
+  const message = scene.locationId === startingSafehouse(session) ? 'Search is unavailable at your starting safehouse.'
+    : searchOutstanding(scene) ? searchRestriction(session, scene) : undefined;
   return message ? [...locationRequests(session, false),
     { type: 'showToast', toast: { kind: 'warning', message } }] : [];
 }
@@ -1036,15 +1039,25 @@ const moduleDefinition = {
       if (request.actionType === 'buy-supplies') {
         return [{ type: 'requestForm', form: shopPrompt(combatSession) }];
       }
-      const mission = journal(combatSession).find(({ id }) => id === 'access:' + combatSession.currentLocationId);
+      const atSafehouse = Boolean(combatSession.world?.locations[combatSession.currentLocationId]?.safehouse);
+      const tasks = atSafehouse ? residentMissions(combatSession) : [];
+      const mission = atSafehouse ? undefined
+        : journal(combatSession).find(({ id }) => id === 'access:' + combatSession.currentLocationId);
       const { person, profile } = occupant;
-      const message = person.searchAllowed ? 'You have permission to search ' + profile.area + '.'
+      const message = atSafehouse ? (tasks.length ? 'Here’s what we need at the safehouse.' : 'We’re all set for now.')
+        : person.searchAllowed ? 'You have permission to search ' + profile.area + '.'
         : 'Bring me a battery for the emergency radio and you can search ' + profile.area + '.';
       return [{ type: 'requestForm', form: { id: person.id, title: person.name,
         presentation: 'prompt', submitLabel: '', fields: [
           ...(profile.role === 'caretaker' && offersPowerRecovery(combatSession)
             ? [{ kind: 'display' as const, id: 'power-recovery', label: '', value: powerRecoveryDescription }] : []),
           { kind: 'display', id: 'request', label: '', value: message },
+          ...tasks.flatMap((task) => [
+            { kind: 'display' as const, id: task.id, label: task.title, value: task.description },
+            ...(task.actions ?? []).map((action) => ({ id: action.id, label: action.label,
+              kind: 'choice' as const, description: '', preview: '',
+              action: { ...action, label: action.label + ' — ' + task.title } })),
+          ]),
           ...(mission?.actions ?? []).map((action) => ({ id: action.id, label: action.label,
             kind: 'choice' as const, description: '', preview: '', action })),
         ] } }];

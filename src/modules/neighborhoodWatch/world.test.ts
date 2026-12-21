@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { neighborhoodWatchModule as module } from './module';
 import { createInitialState, type NeighborhoodWatchState } from './state';
@@ -136,4 +136,72 @@ test('a threatened safehouse keeps both map badges and the current position mark
     expect.objectContaining({ tooltip: 'Bodega · Store' }),
     expect.objectContaining({ id: 'BA', tooltip: 'Unexplored', muted: true }),
   ]));
+});
+
+
+test('a renamed starting safehouse gives resident work while Search remains unavailable', () => {
+  const initial = establishHome(createInitialState('Barry'));
+  const world = initial.world!;
+  const place = world.locations.AA!;
+  const oldSession: NeighborhoodWatchState = {
+    ...initial, isCharacterCreated: true, locationNames: { AA: 'The Burrow' },
+    inventory: [{ itemId: 'food', quantity: 2 }, { itemId: 'repair-supplies', quantity: 1 },
+      { itemId: 'batteries', quantity: 1 }],
+    character: { ...initial.character, fields: { ...initial.character.fields,
+      skills: [{ id: 'mechanical', rating: 1 }],
+    } },
+    world: { ...world, startingSafehouseId: undefined,
+      locations: { ...world.locations, AA: { ...place, name: 'The Burrow',
+        occupant: { id: 'occupant:AA', name: 'Ruth Ellis', searchAllowed: true },
+      } },
+      missions: { ...world.missions, 'access:AA': { home: 'AA', status: 'accepted' },
+        'ammo:AA': { home: 'AA', status: 'offered' },
+      },
+    },
+  };
+  const saved = { state: { currentRoomId: 'AA', pendingRoll: { actionId: 'search-scene', diceExpression: '1d10' },
+    moduleState: oldSession }, events: [] };
+  const restored = restoreSession(saved, module);
+  expect(restored.state.pendingRoll).toBeNull();
+  expect(restored.state.moduleState).toMatchObject({ world: { startingSafehouseId: 'AA',
+    locations: { AA: { occupant: { searchAllowed: false } } },
+    missions: { 'ammo:AA': { status: 'expired' }, 'access:AA': { status: 'expired' } },
+  } });
+  expect(restored.events).toContainEqual(expect.objectContaining({ target: 'locationDescription',
+    text: expect.stringContaining('Ruth Ellis, the resident'),
+  }));
+  expect(restored.events).not.toContainEqual(expect.objectContaining({ target: 'locationDescription',
+    text: expect.stringMatching(/permission to search/) }));
+  expect(restored.events).not.toContainEqual(expect.objectContaining({ actionId: 'search-scene' }));
+  const talk = performAction(restored.state, 'occupant:AA', 'talk-to', module);
+  const dialogue = talk.events.find((event) => event.type === 'formRequested');
+  expect(dialogue?.form.fields).toEqual(expect.arrayContaining([
+    expect.objectContaining({ action: expect.objectContaining({ id: 'mission:accept:repair:AA' }) }),
+    expect.objectContaining({ action: expect.objectContaining({ id: 'mission:accept:food:AA' }) }),
+  ]));
+  expect(JSON.stringify(dialogue)).not.toMatch(/permission|access:AA|ammo:AA/);
+  expect(() => selectAction(restored.state, 'mission:complete:access:AA', module)).toThrow('unavailable');
+  const random = vi.spyOn(Math, 'random');
+  try {
+    expect(selectAction(restored.state, 'search-scene', module).state).toEqual(restored.state);
+    expect(random).not.toHaveBeenCalled();
+  } finally {
+    random.mockRestore();
+  }
+
+  let next = restored;
+  for (const kind of ['repair', 'food']) {
+    const accepted = selectAction(next.state, 'mission:accept:' + kind + ':AA', module);
+    const completed = selectAction(accepted.state, 'mission:complete:' + kind + ':AA', module);
+    next = restoreSession(JSON.parse(JSON.stringify(completed)), module);
+    expect(next.events).not.toContainEqual(expect.objectContaining({ actionId: 'search-scene' }));
+    expect(selectAction(next.state, 'search-scene', module).state.pendingRoll).toBeNull();
+  }
+  expect(next.state.moduleState).toMatchObject({
+    inventory: [{ itemId: 'batteries', quantity: 1 }],
+    scenes: { AA: { description: expect.stringContaining('The entrance has been secured.'), visibleGear: [] } },
+    world: { startingSafehouseId: 'AA', missions: {
+      'repair:AA': { status: 'complete' }, 'food:AA': { status: 'complete' },
+    } },
+  });
 });

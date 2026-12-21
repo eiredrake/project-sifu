@@ -178,6 +178,7 @@ The starting prices live in the module's starter-kit configuration.
 In Neighborhood Watch, talk to a shopkeeper, resident, staff member, or
 caretaker to ask about access. Their emergency-radio mission grants permission
 to search a designated supply area. Store sale stock stays in the shop.
+The starting safehouse offers resident repair and supply work instead of Search.
 Abandoned stores use the ordinary Search rules. At operating stores, Buy on
 the Dashboard and Buy Supplies from the shopkeeper open the same shop.
 

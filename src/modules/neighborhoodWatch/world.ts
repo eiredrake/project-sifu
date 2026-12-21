@@ -5,7 +5,7 @@ import { locationRanges, type LocationType } from './locationTypes';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 import { sceneHistory } from './sceneHistory';
 import { storeFoodStock } from './store';
-import { currentOccupant, populateOccupants, type Occupant } from './occupants';
+import { currentOccupant, populateOccupants, startingSafehouse, type Occupant } from './occupants';
 import { requireSpace } from './capacity';
 
 type Condition = 'active' | 'abandoned' | 'ruined';
@@ -28,6 +28,7 @@ type SavedMission = {
   readonly issuedAt?: number;
 };
 export type NeighborhoodWorld = {
+  readonly startingSafehouseId?: LocationId;
   readonly locations: Readonly<Partial<Record<LocationId, Place>>>;
   readonly missions: Readonly<Record<string, SavedMission>>;
 };
@@ -47,10 +48,12 @@ type Job = keyof typeof jobs;
 /** Validates the optional world section of a playable save. */
 export function isNeighborhoodWorld(value: unknown): value is NeighborhoodWorld {
   if (!value || typeof value !== 'object') return false;
-  const { locations, missions } = value as Partial<NeighborhoodWorld>;
+  const { locations, missions, startingSafehouseId } = value as Partial<NeighborhoodWorld>;
   if (!locations || typeof locations !== 'object' || Array.isArray(locations) ||
       !missions || typeof missions !== 'object' || Array.isArray(missions)) return false;
-  return Object.entries(locations).every(([id, place]) => /^[A-J]{2}$/.test(id) && place &&
+  return (startingSafehouseId === undefined || (typeof startingSafehouseId === 'string' &&
+    /^[A-J]{2}$/.test(startingSafehouseId) && locations[startingSafehouseId]?.safehouse === 'open')) &&
+    Object.entries(locations).every(([id, place]) => /^[A-J]{2}$/.test(id) && place &&
     locationRanges.some(([, , type]) => type === place.type) && typeof place.name === 'string' &&
     (place.occupant === undefined || (place.occupant?.id === 'occupant:' + id &&
       typeof place.occupant.name === 'string' && place.occupant.name.trim().length > 0 &&
@@ -84,11 +87,9 @@ export function establishHome(session: NeighborhoodWatchState): NeighborhoodWatc
     const key = connectionKey(home, target);
     if (!Object.hasOwn(exits, key)) exits[key] = null;
   }
-  return { ...session, exits, world: { locations, missions: {
+  return { ...session, exits, world: { startingSafehouseId: home, locations, missions: {
     ['food:' + home]: { status: 'offered', home },
     ['repair:' + home]: { status: 'offered', home },
-    ...(session.inventory.some(({ itemId }) => itemId === 'small-pistol')
-      ? { ['ammo:' + home]: { status: 'offered' as const, home } } : {}),
   } }, discoveredLocations: { ...session.discoveredLocations, [home]: 'House' },
     locationNames: { ...session.locationNames, [home]: 'Home' },
     scenes: { ...session.scenes, [home]: { ...generateScene(home, 'House', () => 0),
@@ -135,7 +136,8 @@ export function visitWorld(session: NeighborhoodWatchState, random = Math.random
     }
   }
   const missions = { ...world.missions };
-  const home = (Object.keys(world.locations) as LocationId[]).find((key) => world.locations[key]?.safehouse === 'open');
+  const home = startingSafehouse(session) ?? (Object.keys(world.locations) as LocationId[])
+    .find((key) => world.locations[key]?.safehouse === 'open');
   const cycle = Math.floor((session.blocksTraveled ?? 0) / 4);
   const kind = cycle % 2 === 1 ? 'water' : 'food';
   const supplyId = kind + ':' + home + ':' + cycle;
@@ -147,7 +149,7 @@ export function visitWorld(session: NeighborhoodWatchState, random = Math.random
       ...(channel ? { communication: { channel, sender: 'Safehouse',
         message: 'We are running low on ' + kind + '.' } } : {}) };
   }
-  return populateOccupants({ ...session, world: { locations: { ...world.locations, [id]: place }, missions },
+  return populateOccupants({ ...session, world: { ...world, locations: { ...world.locations, [id]: place }, missions },
     scenes: { ...session.scenes, [id]: nextScene } });
 }
 
@@ -168,7 +170,9 @@ export function waterShortage(session: NeighborhoodWatchState): boolean {
 
 /** Presents persisted objectives and the actions currently available in the journal. */
 export function journal(session: NeighborhoodWatchState): readonly Mission[] {
-  return Object.entries(session.world?.missions ?? {}).map(([id, saved]) => {
+  return Object.entries(session.world?.missions ?? {}).filter(([id, saved]) =>
+    !session.world?.locations[saved.home]?.safehouse || !/^(access|ammo):/.test(id))
+    .map(([id, saved]) => {
     const kind = id.split(':')[0] as Job;
     const job = jobs[kind];
     const accessAvailable = kind !== 'access' ||
@@ -183,6 +187,12 @@ export function journal(session: NeighborhoodWatchState): readonly Mission[] {
           ? [action('complete', job === jobs.repair || job === jobs.claim ? 'Repair' : 'Deliver')] : [],
     };
   });
+}
+
+/** Lists only maintenance and supply work from the resident at the current safehouse. */
+export function residentMissions(session: NeighborhoodWatchState): readonly Mission[] {
+  return journal(session).filter(({ id, actions }) => actions?.length &&
+    session.world?.missions[id]?.home === session.currentLocationId && /^(repair|food|water):/.test(id));
 }
 
 /** Applies a current mission choice, including one atomic delivery and XP award. */
@@ -233,7 +243,7 @@ function completeJob(session: NeighborhoodWatchState, id: string, saved: SavedMi
       description: kind === 'repair' ? scene.description.replace('The entrance could use repairs.',
         'The entrance has been secured.') : scene.description, log: [...sceneHistory(scene),
       job.name + ' complete. You gained ' + job.xp + ' XP.' + permission] } } : session.scenes,
-    world: { locations: kind === 'claim' && place
+    world: { ...world, locations: kind === 'claim' && place
       ? { ...world.locations, [saved.home]: { ...place, safehouse: 'open', condition: 'active' } }
       : kind === 'access' && place?.occupant ? { ...world.locations, [saved.home]: { ...place,
         occupant: { ...place.occupant, searchAllowed: true } } } : world.locations,
@@ -250,7 +260,7 @@ export function claimBuilding(session: NeighborhoodWatchState): NeighborhoodWatc
       !['House', 'Garage', 'Store', 'Holy Place', 'Hospital'].includes(place.type)) {
     throw new Error('This building cannot be claimed.');
   }
-  return { ...session, world: { locations: { ...world.locations, [home]: { ...place, safehouse: 'claimed' } },
+  return { ...session, world: { ...world, locations: { ...world.locations, [home]: { ...place, safehouse: 'claimed' } },
     missions: { ...world.missions, ['claim:' + home]: { status: 'accepted', home } } } };
 }
 
