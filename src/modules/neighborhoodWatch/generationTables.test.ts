@@ -47,26 +47,27 @@ test('every converted world generation table covers all 100 faces and only links
   expect(regionalTables.some(({ id }) => id === 'eldritch-horror')).toBe(false);
 });
 
-test('Reveal Location resolves three percentile tables once and reload preserves the linked result', () => {
+test('Reveal Location retries an unsupported linked encounter and reload preserves the valid result', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
     const draft = startSession(module);
     const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Tester' }, module);
     const picked = selectAction(created.state, 'AA', module);
     const entered = selectAction(picked.state, 'begin', module);
-    random.mockClear().mockReturnValueOnce(0.60).mockReturnValueOnce(0.30).mockReturnValueOnce(0.99);
+    random.mockClear().mockReturnValueOnce(0.60).mockReturnValueOnce(0.30).mockReturnValueOnce(0.99)
+      .mockReturnValueOnce(0.45);
     const revealed = submitRoll(entered.state, [20], module);
-    expect(random).toHaveBeenCalledTimes(3);
+    expect(random).toHaveBeenCalledTimes(4);
     expect(revealed.state.moduleState).toMatchObject({ scenes: {
-      AA: { locationType: 'Road', discoveryId: 'mile-marker-killer' },
+      AA: { locationType: 'Road', discoveryId: 'road-gator' },
     } });
     const persisted = restoreSession(JSON.parse(JSON.stringify(revealed)), module);
     expect(persisted.state).toEqual(revealed.state);
-    expect(random).toHaveBeenCalledTimes(3);
+    expect(random).toHaveBeenCalledTimes(4);
     const existing = withScarecrowEncounter(revealed.state);
     const restored = restoreSession(JSON.parse(JSON.stringify({ ...revealed, state: existing })), module);
     expect(restored.state.moduleState).toMatchObject({ scenes: { AA: { encounter: { statBlockId: 'scarecrow' } } } });
-    expect(random).toHaveBeenCalledTimes(3);
+    expect(random).toHaveBeenCalledTimes(4);
   } finally {
     random.mockRestore();
   }

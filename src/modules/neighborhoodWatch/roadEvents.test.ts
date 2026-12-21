@@ -16,7 +16,7 @@ test('Road Contents uses the shared ranges and keeps the existing destinations',
   expect(Array.from({ length: 10 }, (_, index) => road(index + 1, 4).discoveryId)).toEqual([
     'nothing', 'blocked-by-debris', 'blocked-by-debris',
     'mugger', 'mugger', 'mugger',
-    'mile-marker-killer', 'mile-marker-killer', 'mile-marker-killer', 'discarded-weapon',
+    'quiet-road-vehicle', 'quiet-road-vehicle', 'quiet-road-vehicle', 'discarded-weapon',
   ]);
   expect([1, 2, 6, 7].map((face) => road(7, face).encounter)).toEqual(Array(4).fill(undefined));
   expect(road(7, 6).discoveryId).toBe('quiet-road-drain');
@@ -93,4 +93,20 @@ test('cable failure leaves you on the near side and another route remains usable
     exits: { 'AA:BA': { reason: 'Sparking cable', cleared: false } },
   });
   expect(selectAction(failed.state, 'travel:AB', module).state.currentRoomId).toBe('AB');
+});
+
+
+test('missing combat profiles reroll the same branch and never leak their narration', () => {
+  const rolls = [.65, .25, .45]; // Adversary, escaped lunatic, Road Gator.
+  const random = vi.fn(() => rolls.shift() ?? 0);
+  const found = generateScene('AA', 'Road', random);
+  expect(found.encounter?.id).toBe('road-gator');
+  expect(found.log).toEqual(['A road gator crawls out of a drainage ditch.']);
+  expect(random).toHaveBeenCalledTimes(3);
+
+  const unsupported = vi.fn().mockReturnValue(.25).mockReturnValueOnce(.65);
+  const quiet = generateScene('AA', 'Road', unsupported);
+  expect(quiet).toMatchObject({ discoveryId: 'nothing', log: [] });
+  expect(quiet.encounter).toBeUndefined();
+  expect(unsupported).toHaveBeenCalledTimes(6);
 });

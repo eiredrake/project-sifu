@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { EngineResult } from '../../engine/applyModuleRequests';
-import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
+import { performAction, restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { withCreationPoints } from './creationTestFixtures';
 import { encounterAdversary, sceneAdversary } from './melee';
@@ -164,4 +164,25 @@ test('a Cat defeat clears active text, persists across revisits, and reads older
   expect(module.gameViews?.encounter?.(legacy.state)).toMatchObject({ name: 'Cat', status: 'Defeated' });
   expect(legacy.events.flatMap((event) => event.type === 'textOutput' &&
     event.target === 'locationDescription' ? [event.text] : []).join(' ')).not.toContain('animal stirs');
+});
+
+
+test('an existing Road Gator encounter offers Attack and starts initiative after reload', () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  const draft = startSession(module);
+  const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Barry' }, module);
+  const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
+  vi.mocked(Math.random).mockReturnValueOnce(.65).mockReturnValueOnce(.45);
+  const road = submitRoll(entered.state, [1], module);
+  const restored = reload(road);
+  const view = module.gameViews?.encounter?.(restored.state);
+  expect(view).toMatchObject({ name: 'Road Gator',
+    interaction: { item: { actions: expect.arrayContaining(['attack']) } } });
+  const id = view?.interaction?.item.id;
+  if (!id) throw new Error('Expected a Road Gator combat action.');
+  const combat = performAction(restored.state, id, 'attack', module);
+  expect(combat.state.pendingRoll?.actionId).toBe('melee:roll');
+  expect(combat.state.moduleState).toMatchObject({ scenes: { AA: { melee: { phase: 'initiative',
+    fighters: { enemy: { name: 'Road Gator', health: 6, weapon: { name: 'Bite' } } },
+  } } } });
 });

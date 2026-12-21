@@ -1,6 +1,6 @@
 {
   "id": "neighborhood-watch",
   "name": "Neighborhood Watch",
-  "version": "1.88.11",
+  "version": "1.88.13",
   "entryPoint": "module-1-88.js"
 }

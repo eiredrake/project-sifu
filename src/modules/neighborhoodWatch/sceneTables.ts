@@ -1,7 +1,8 @@
 import { animalTableIds, rollGroundedVariant, militaryLoadoutTable } from './groundedAdversaries';
 import { percentileDice, percentileTable, rollPercentile } from './percentileTables';
+import { sceneAdversary } from './melee';
 import { createSceneCover } from './cover';
-import { resolveRollTable, type RollTable, type RollTableOutcome } from '../../engine/linkedRollTables';
+import { resolveRollTable, type RollTable, type RollTableOutcome, type RollTableResult } from '../../engine/linkedRollTables';
 import type { GearInstance } from './gear';
 import type { LocationType } from './locationTypes';
 import type { LocationId } from './map';
@@ -155,35 +156,60 @@ export function contentsTable(type: LocationType): RollTable {
 }
 const indoorTypes: readonly LocationType[] = ['House', 'Store', 'Garage', 'Holy Place', 'Sewer Entrance', 'Hospital'];
 
-/** Resolves the discovery table once and returns the contents to persist. */
+const maxEncounterAttempts = 5;
+
+/** Retries unsupported encounters within the original Contents branch. */
+function resolveDiscovery(type: LocationType, random: () => number): {
+  found: RollTableResult; encounter?: NeighborhoodWatchScene['encounter'];
+} {
+  const tables = [contentsTable(type), ...regionalTables];
+  const contentsFace = rollPercentile(random);
+  for (let attempt = 0; attempt < maxEncounterAttempts; attempt += 1) {
+    let first = true;
+    const found = resolveRollTable(tables, 'contents', () => {
+      if (!first) return rollPercentile(random);
+      first = false;
+      return contentsFace;
+    });
+    if (found.kind !== 'npc' && found.kind !== 'monster') return { found };
+    const content = found.data as SceneContent;
+    const statBlockId = content.statBlockId;
+    if (!statBlockId) continue;
+    const variant = rollGroundedVariant(statBlockId, random);
+    const loadout = statBlockId === 'military-checkpoint' || statBlockId === 'militia-patrol'
+      ? militaryLoadoutTable.roll(random) : undefined;
+    const encounter = { kind: found.kind, id: found.id, statBlockId,
+      ...(['looters', 'mugger'].includes(found.id) && content.event ? { opening: content.event } : {}),
+      ...(variant !== undefined ? { variant } : {}), ...(loadout !== undefined ? { loadout } : {}),
+    } satisfies NonNullable<NeighborhoodWatchScene['encounter']>;
+    if (sceneAdversary(encounter)) return { found, encounter };
+  }
+  return { found: { id: 'nothing', label: 'nothing', kind: 'quiet',
+    data: { description: locations[type].base } } };
+}
+
+/** Generates the discoverable contents to persist on the first visit. */
 export function generateScene(
   id: LocationId, type: LocationType, random = Math.random,
 ): NeighborhoodWatchScene {
-  const found = resolveRollTable([contentsTable(type), ...regionalTables], 'contents', () => rollPercentile(random));
+  const { found, encounter } = resolveDiscovery(type, random);
   const alleyEvent = found.kind === 'alley-event' ? found.id as AlleyEventId : undefined;
   const roadEvent = found.kind === 'road-event' ? found.id as RoadEvent['id'] : undefined;
   const content: SceneContent = alleyEvent || roadEvent
     ? { description: locations[type].base, event: String(found.data) }
     : found.data as SceneContent;
-  const statBlockId = content.statBlockId;
-  const variant = statBlockId ? rollGroundedVariant(statBlockId, random) : undefined;
-  const loadout = statBlockId === 'military-checkpoint' || statBlockId === 'militia-patrol'
-    ? militaryLoadoutTable.roll(random) : undefined;
   const cover = createSceneCover(type);
   return {
     locationId: id, locationType: type, discoveryId: found.id,
-    description: statBlockId ? locations[type].base : content.description,
-    ...(statBlockId ? { encounterNotice: content.event ?? content.description } : {}),
-    ...(cover ? { cover, description: (statBlockId ? locations[type].base : content.description) + ' A low concrete barrier divides the lot.' } : {}),
+    description: encounter ? locations[type].base : content.description,
+    ...(encounter ? { encounterNotice: content.event ?? content.description } : {}),
+    ...(cover ? { cover, description: (encounter ? locations[type].base : content.description) + ' A low concrete barrier divides the lot.' } : {}),
     ...(alleyEvent ? { alleyEvent: { id: alleyEvent, resolved: alleyEvent === 'no-event' } } : {}),
     ...(roadEvent ? { roadEvent: { id: roadEvent, resolved: roadEvent === 'no-event' } } : {}),
     ...(content.vehicle ? { vehicle: content.vehicle } : {}),
     indoors: indoorTypes.includes(type), temperatureFahrenheit: 60, snowDepthInches: 0,
     visibleGear: content.gear ? [{ id: `${id}:${content.gear}`, gearId: content.gear }] : [],
-    ...(statBlockId && (found.kind === 'npc' || found.kind === 'monster')
-      ? { encounter: { kind: found.kind, id: found.id, statBlockId,
-        ...(['looters', 'mugger'].includes(found.id) && content.event ? { opening: content.event } : {}),
-        ...(variant !== undefined ? { variant } : {}), ...(loadout !== undefined ? { loadout } : {}) } } : {}),
+    ...(encounter ? { encounter } : {}),
     searched: false, revealed: false, dodgeResolved: true,
     log: content.event ? [content.event] : [],
   };
