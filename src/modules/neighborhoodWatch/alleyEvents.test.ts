@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { selectAction, startSession, submitForm, restoreSession } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule as module } from './module';
+import type { NeighborhoodWatchState } from './state';
 import { generateScene } from './sceneTables';
 
 afterEach(() => vi.restoreAllMocks());
@@ -113,4 +114,30 @@ test('Wrong Shadow restores its pending narration and records exactly one outcom
   expect(resumed.events.flatMap((event) =>
     event.type === 'textOutput' && event.target === 'sceneLog' && !event.logDivider ? [event.text] : [])).toEqual([narration, outcome]);
   expect(resumed.events.some((event) => event.type === 'toastRequested')).toBe(false);
+});
+
+
+test('the Dashboard shows active conditions immediately and restores them from the save', () => {
+  const alley = discover(2);
+  const pending = selectAction(alley.state, 'alley:wade', module);
+  const failed = submitRoll(pending.state, [1], module);
+  const badges = module.gameViews?.condition;
+  expect(badges?.(failed.state)?.badges?.map(({ label }) => label)).toEqual(['Diseased']);
+  expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
+    toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining('diseased') }),
+  }));
+  expect(module.gameLog?.(failed.state)).toContainEqual(expect.objectContaining({
+    text: expect.stringContaining('diseased'),
+  }));
+  const restored = restoreSession(JSON.parse(JSON.stringify(failed)), module);
+  expect(badges?.(restored.state)?.badges).toEqual(badges?.(failed.state)?.badges);
+  const session = restored.state.moduleState as NeighborhoodWatchState;
+  const withFields = (fields: Partial<NeighborhoodWatchState['character']['fields']>) => ({
+    ...restored.state, moduleState: { ...session, character: {
+      ...session.character, fields: { ...session.character.fields, ...fields },
+    } },
+  });
+  expect(badges?.(withFields({ wounds: 1, conditions: ['Diseased', 'Poisoned'] }))?.badges?.map(({ label }) => label))
+    .toEqual(['Wounded', 'Diseased', 'Poisoned']);
+  expect(badges?.(withFields({ health: 8, wounds: 0, conditions: [] }))?.badges).toEqual([]);
 });

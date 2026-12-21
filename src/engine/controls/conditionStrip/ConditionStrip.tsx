@@ -1,3 +1,6 @@
+import { faBandage } from '@fortawesome/free-solid-svg-icons/faBandage';
+import { faSkull } from '@fortawesome/free-solid-svg-icons/faSkull';
+import { faVirus } from '@fortawesome/free-solid-svg-icons/faVirus';
 import { faBolt } from '@fortawesome/free-solid-svg-icons/faBolt';
 import { faBrain } from '@fortawesome/free-solid-svg-icons/faBrain';
 import { faDroplet } from '@fortawesome/free-solid-svg-icons/faDroplet';
@@ -7,7 +10,8 @@ import { MenuIcon } from '../../../ui/MenuIcon';
 import type { ConditionStripModel } from './conditionModel';
 import './conditionStrip.css';
 
-const icons = { heart: faHeart, bolt: faBolt, mind: faBrain, utensils: faUtensils, droplet: faDroplet };
+const icons = { heart: faHeart, bolt: faBolt, mind: faBrain, utensils: faUtensils, droplet: faDroplet,
+  bandage: faBandage, virus: faVirus, skull: faSkull };
 
 /** Shows module-owned conditions without applying gameplay rules. */
 export function ConditionStrip({ model }: { model: ConditionStripModel }) {
@@ -32,5 +36,9 @@ export function ConditionStrip({ model }: { model: ConditionStripModel }) {
       {model.statuses.map(({ id, text, icon, state }) =>
         <span key={id} data-state={state}><MenuIcon definition={icons[icon]} />{text}</span>)}
     </div>
+    {Boolean(model.badges?.length) && <ul className="condition-badges" aria-label="Active conditions">
+      {model.badges?.map(({ id, label, icon }) =>
+        <li key={id}><MenuIcon definition={icons[icon]} />{label}</li>)}
+    </ul>}
   </div>;
 }

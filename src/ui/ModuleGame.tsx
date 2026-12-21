@@ -591,37 +591,39 @@ export function ModuleGame({
             canEditGallery={Boolean(views?.updateCharacterGallery)} onSave={onSaveCharacterImage} />}
           onAction={handleAction} onDraft={saveDraft} onSubmit={(data, actionId) => handleForm(form.id, data, actionId)} />
       )}
-      {!scenePrompt && !form && !map && currentRoomId !== null && !gameOver && (
+      {!form && !map && currentRoomId !== null && !gameOver && (
         <section className="module-content exploration-dashboard" aria-label="Dashboard">
           <h2>Dashboard</h2>
           {condition && <ConditionStrip model={condition} />}
-          <div className="dashboard-layout">
-            {!pending && actions.some(offeredDirection) && <DirectionGrid disabled={areControlsDisabled}
-              exits={actions.flatMap((action) => {
-                const { label, icon, description, actionId, actionImage, directionUnavailable } = action;
-                const direction = offeredDirection(action);
-                return direction ? [{ direction, label, description, image: actionImage, unavailable: directionUnavailable,
-                  status: icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />,
-                  onSelect: () => handleAction(actionId) }] : [];
-              })}
-              renderVerticalMenu={(choices) => <ActionMenu label="Up / Down"
-                disabled={areControlsDisabled || choices.every(({ unavailable }) => unavailable)}
-                compact={{ showLabel: true, icon: choices.map((choice) =>
-                  <span key={choice.direction}>{choice.status}</span>) }}
-                choices={choices.map(({ direction, description, unavailable }) =>
-                  ({ action: direction, label: description ?? direction, unavailable }))}
-                onSelect={(direction) => choices.find((choice) => choice.direction === direction)?.onSelect()} />} />}
-            <div className="dashboard-actions">
-              {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={faBoxOpen} />}
-                showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
-              {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}
-                showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={openMap} />}
-              {!pending && actions.filter((action) => !offeredDirection(action) && action.placement !== 'encounter')
-                .map((action) => renderAction(action, true))}
+          {!scenePrompt && <>
+            <div className="dashboard-layout">
+              {!pending && actions.some(offeredDirection) && <DirectionGrid disabled={areControlsDisabled}
+                exits={actions.flatMap((action) => {
+                  const { label, icon, description, actionId, actionImage, directionUnavailable } = action;
+                  const direction = offeredDirection(action);
+                  return direction ? [{ direction, label, description, image: actionImage, unavailable: directionUnavailable,
+                    status: icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />,
+                    onSelect: () => handleAction(actionId) }] : [];
+                })}
+                renderVerticalMenu={(choices) => <ActionMenu label="Up / Down"
+                  disabled={areControlsDisabled || choices.every(({ unavailable }) => unavailable)}
+                  compact={{ showLabel: true, icon: choices.map((choice) =>
+                    <span key={choice.direction}>{choice.status}</span>) }}
+                  choices={choices.map(({ direction, description, unavailable }) =>
+                    ({ action: direction, label: description ?? direction, unavailable }))}
+                  onSelect={(direction) => choices.find((choice) => choice.direction === direction)?.onSelect()} />} />}
+              <div className="dashboard-actions">
+                {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={faBoxOpen} />}
+                  showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
+                {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}
+                  showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={openMap} />}
+                {!pending && actions.filter((action) => !offeredDirection(action) && action.placement !== 'encounter')
+                  .map((action) => renderAction(action, true))}
+              </div>
             </div>
-          </div>
-          {!pending && rollOffer && actionControls}
-          {!rollOffer && playError && <p role="alert">{playError}</p>}
+            {!pending && rollOffer && actionControls}
+            {!rollOffer && playError && <p role="alert">{playError}</p>}
+          </>}
         </section>
       )}
       {currentRoomId !== null && !map && <details className="module-content scene-log" open={isSceneLogOpen}

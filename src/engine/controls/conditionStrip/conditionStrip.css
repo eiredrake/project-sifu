@@ -50,3 +50,25 @@
 
 .condition-statuses > span[data-state] { font-weight: 700; }
 .condition-statuses > span[data-state="warning"] { color: var(--condition-warning, var(--accent)); }
+
+.condition-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.condition-badges > li {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .15rem .45rem;
+  border: 1px solid var(--condition-badge-border, var(--border));
+  border-radius: .35rem;
+  background: var(--condition-badge-surface, var(--surface));
+  color: var(--condition-badge-text, var(--text));
+  font-size: .85rem;
+  font-weight: 600;
+}

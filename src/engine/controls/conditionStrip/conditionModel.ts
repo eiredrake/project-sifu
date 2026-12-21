@@ -8,6 +8,11 @@ export type ConditionStripModel = {
     readonly current: number;
     readonly maximum: number;
   }[];
+  readonly badges?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly icon: 'bandage' | 'virus' | 'skull';
+  }[];
   readonly statuses: readonly {
     readonly id: string;
     readonly text: string;

@@ -218,7 +218,7 @@ Required Neighborhood Watch location-event rolls show their narration in the
 Scene Prompt, including after a save resumes.
 
 The Neighborhood Watch Dashboard shows current and maximum Health, Power,
-and Sanity, plus Food and Water timing. A ration is due on the next move.
+and Sanity, plus Food and Water timing and active condition badges. A ration is due on the next move.
 A missed ration shows Hungry or Thirsty until that ration is consumed again.
 Use Food or Water in Inventory to consume one ration immediately and restart
 its countdown. Rations are otherwise consumed automatically when due.
