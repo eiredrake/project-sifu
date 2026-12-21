@@ -31,6 +31,13 @@ or run the same task from the repository root:
 npm run deploy:dev
 ```
 
+The script builds with plain Docker progress before taking the current DEV
+service down. It gives the container 10 seconds to stop, removes only that
+container, and verifies the replacement internally before checking the public
+URL. The default command limits are 900 seconds for the build, 60 seconds for
+other Docker operations, and 10 seconds per internal probe. Override them with
+`-BuildTimeoutSeconds`, `-DockerTimeoutSeconds`, or `-ProbeTimeoutSeconds`.
+
 Run the same command after app changes to rebuild and recreate the DEV
 container as needed. The image runs the type-checked production bundle so the
 service worker is enabled. Nginx serves it on port 80 inside the existing
