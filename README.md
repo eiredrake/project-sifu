@@ -443,8 +443,9 @@ with a confirmation when points remain.
 Neighborhood Watch player turns display current Health and the equipped
 weapon above the combat controls. Adversaries use a defense base of 2
 and players use 5. New characters start with three Food and three Water.
-The first completed House or Store Search rolls Food and Water independently
-and leaves any discovered supplies in the scene for pickup.
+Search spends one attempt on a d10 roll against TN 4. A success rolls once
+on the location or authorized area's weighted loot table. Beating the TN by
+5 adds one unit to a stackable find.
 
 The exploration Dashboard groups exits, Search, Inventory, and View Map.
 Settings offers Text and Icons modes. The Scene Log starts collapsed and keeps its

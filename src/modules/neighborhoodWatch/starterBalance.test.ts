@@ -17,10 +17,9 @@ test('starter foes use fixed TN 4 and the player keeps base 5', () => {
   expect(hitTarget(mugger, 'Dodge', 'player')).toBe(7);
 });
 
-test.each([[33, 0.49, 0.29, true], [53, 0.64, 0.49, true], [33, 0.5, 0.3, false],
-  [53, 0.65, 0.5, false]] as const)('supply search at location face %i records the result once',
-  (face, water, food, found) => {
-    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+test.each([[4, 2], [8, 2], [9, 3], [10, 3]] as const)(
+  'a Search roll of %i finds %i Food on the same pantry result', (face, quantity) => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     const draft = startSession(module);
     const created = submitForm(withCreationPoints(draft.state), 'create-character', { name: 'Tester' }, module);
     expect((created.state.moduleState as NeighborhoodWatchState).inventory).toEqual(expect.arrayContaining([
@@ -28,21 +27,26 @@ test.each([[33, 0.49, 0.29, true], [53, 0.64, 0.49, true], [33, 0.5, 0.3, false]
     ]));
     const picked = selectAction(created.state, 'AA', module);
     const entered = selectAction(picked.state, 'begin', module);
-    const discovered = submitRoll(entered.state, [face], module);
+    const discovered = submitRoll(entered.state, [33], module);
+    expect(discovered.state.moduleState).toMatchObject({ scenes: { AA: {
+      discoveryId: 'nothing', visibleGear: [],
+    } } });
     const pending = selectAction(discovered.state, 'search-scene', module);
     module.gameViews?.validate(pending.state);
-    random.mockReturnValueOnce(water).mockReturnValueOnce(food).mockReturnValueOnce(0).mockReturnValueOnce(0.99);
-    const done = submitRoll(pending.state, [1], module);
+    random.mockClear();
+    const done = submitRoll(pending.state, [face], module);
+    expect(random).toHaveBeenCalledTimes(1);
     const restored = restoreSession(JSON.parse(JSON.stringify(done)), module);
-    expect((restored.state.moduleState as NeighborhoodWatchState).scenes?.AA?.supplySearch)
-      .toEqual(found ? { water: 2, food: 4 } : { water: 0, food: 0 });
+    expect(restored.state.moduleState).toMatchObject({ scenes: { AA: {
+      searched: true, visibleGear: [{ id: 'AA:search:loot', gearId: 'food', quantity }],
+    } } });
+    expect(random).toHaveBeenCalledTimes(1);
     expect(restored.events.some((event) => event.type === 'actionOffered' && event.actionId === 'search-scene')).toBe(false);
-    const afterPickup = found ? performAction(restored.state, 'AA:search:water', 'pick-up', module) : restored;
+    const afterPickup = performAction(restored.state, 'AA:search:loot', 'pick-up', module);
     const away = selectAction(afterPickup.state, 'travel:BA', module);
     const next = submitRoll(away.state, [53], module);
     const back = selectAction(next.state, 'travel:AA', module);
-    expect((back.state.moduleState as NeighborhoodWatchState).scenes?.AA?.visibleGear)
-      .not.toContainEqual(expect.objectContaining({ id: 'AA:search:water' }));
+    expect((back.state.moduleState as NeighborhoodWatchState).scenes?.AA?.visibleGear).toEqual([]);
     expect(selectAction(back.state, 'search-scene', module).state.pendingRoll).toBeNull();
   });
 
@@ -56,9 +60,12 @@ test('a quiet Park offers Search once and sends a no-find result to the prompt a
   expect(park.events).toContainEqual(expect.objectContaining({ actionId: 'search-scene' }));
   const pending = selectAction(park.state, 'search-scene', module);
   module.gameViews?.validate(pending.state);
-  const result = submitRoll(pending.state, [8], module);
+  vi.mocked(Math.random).mockClear();
+  const result = submitRoll(pending.state, [3], module);
+  expect(Math.random).not.toHaveBeenCalled();
   expect(result.events).toContainEqual({ type: 'toastRequested',
-    toast: { kind: 'info', presentation: 'scene-result', message: 'You find nothing concealed.' } });
-  expect(module.gameLog?.(result.state)).toContainEqual(expect.objectContaining({ text: 'You find nothing concealed.' }));
-  expect(selectAction(result.state, 'search-scene', module).state.pendingRoll).toBeNull();
+    toast: { kind: 'info', presentation: 'scene-result', message: 'You don’t find anything.' } });
+  expect(module.gameLog?.(result.state)).toContainEqual(expect.objectContaining({ text: 'You don’t find anything.' }));
+  const restored = restoreSession(JSON.parse(JSON.stringify(result)), module);
+  expect(selectAction(restored.state, 'search-scene', module).state.pendingRoll).toBeNull();
 });

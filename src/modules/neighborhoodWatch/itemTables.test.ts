@@ -88,7 +88,7 @@ test('every Equipment roll is covered exactly once with its authored weight', ()
   expect(gearTable.handcuffs.restraint).toEqual({ requiresHumanoid: true, excludesSpectral: true });
 });
 
-test('Store Search uses the d100 Equipment table and preserves the item across reload', () => {
+test('Store Search uses weighted d100 loot and preserves the item across reload', () => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
   try {
     const draft = startSession(module);
@@ -102,7 +102,7 @@ test('Store Search uses the d100 Equipment table and preserves the item across r
     const generated = submitRoll(pending.state, [7], module);
     const saved = restoreSession(JSON.parse(JSON.stringify(generated)), module);
     expect(saved.state.moduleState).toMatchObject({
-      scenes: { AA: { visibleGear: [{ id: 'AA:equipment:handcuffs', gearId: 'handcuffs' }] } },
+      scenes: { AA: { visibleGear: [{ id: 'AA:search:loot', gearId: 'handcuffs' }] } },
     });
     expect(saved.events.some((event) => event.type === 'rollOffered')).toBe(false);
     const state = generated.state.moduleState as NeighborhoodWatchState;

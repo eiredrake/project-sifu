@@ -2,19 +2,20 @@ import { changeMission, claimBuilding, establishHome, journal, moveStash, settle
 import { buyFood, buyFoodAction, openStoreAction, shopPrompt, storeAtPlayer } from './store';
 import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl } from './occupants';
 import { adversaryInteraction } from './adversaryActions';
-import { rollPercentile, percentileValues } from './percentileTables';
+import { percentileValues } from './percentileTables';
 import { examineExtraGear, examineExtraGearPrefix, extraGearActionPrefix, extraGearField, selectExtraGear, grantStarterKit, previewStarterKit, selectStarterKit, starterKitActionPrefix, starterKitFields } from './starterKits';
 import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices, weaponEquipPrefix, weaponRenamePrefix, weaponRenamePrompt } from './weaponEquipment';
 import { advanceTurn } from './melee';
 import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt,
   useInventoryItem, useInventoryPrefix } from './inventoryRows';
 import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
-import { equipmentRollId, rollCatalogItem } from './itemTables';
+import { equipmentRollId } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
 import { traitCheckBonus } from './traitChecks';
 import { chooseInteraction, escortBrief, escortItem, finishEscort, interactionPrompt,
   isProtectedChild } from './encounterInteractions';
+import { rollSearchLoot, searchTarget } from './searchLoot';
 import { travelTo } from './survival';
 import type { SceneLogEntry } from './state';
 import { carWarning, readGameLog, recordLogOrder, sceneHistory } from './sceneHistory';
@@ -28,7 +29,7 @@ import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
 import { connectionKey, exitsFor, locationIds, mapLabels, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
-import { locationRanges, type LocationType } from './locationTypes';
+import { locationRanges } from './locationTypes';
 import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
 import { resolveCheck, type Check } from './savingThrows';
@@ -262,13 +263,6 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
     } as const))] };
 }
 
-const supplyChances = { House: { water: 50, food: 30 }, Store: { water: 65, food: 50 } } as const;
-
-/** Returns the ration discovery odds for a searchable location. */
-function rationChances(type: LocationType) {
-  return type === 'House' || type === 'Store' ? supplyChances[type] : undefined;
-}
-
 function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatchState): readonly ModuleRequest[] {
   return [
     sceneText(scene, defaultUnits, locationName(session, scene.locationId), session),
@@ -281,7 +275,7 @@ function sceneRequests(scene: NeighborhoodWatchScene, session: NeighborhoodWatch
 
 /** Checks whether any loot remains eligible for a first search. */
 function searchOutstanding(scene: NeighborhoodWatchScene): boolean {
-  return !scene.searched || (scene.locationType === 'Store' && scene.discoveryId === 'store-equipment');
+  return !scene.searched && !scene.supplySearch;
 }
 
 /** Explains why the current location cannot be searched. */
@@ -1502,43 +1496,19 @@ const moduleDefinition = {
       if (request.actionId === 'search-scene') {
         if (!canSearch(session, scene)) return blockedSearch(session, scene);
         const permission = currentOccupant(session);
-        const authorized = permission?.person.searchAllowed ? permission.profile : undefined;
-        const chances = authorized ? undefined : rationChances(scene.locationType);
-        let supplySearch = scene.supplySearch;
-        const drops: GearInstance[] = [];
-        const messages: string[] = [];
-        if (chances && !scene.searched && !supplySearch) {
-          const water = rollPercentile(Math.random) <= chances.water;
-          const food = rollPercentile(Math.random) <= chances.food;
-          supplySearch = { water: water ? 2 + Math.floor(Math.random() * 3) : 0,
-            food: food ? 2 + Math.floor(Math.random() * 3) : 0 };
-          for (const gearId of ['water', 'food'] as const) {
-            const quantity = supplySearch[gearId];
-            if (quantity > 0) drops.push({ id: locationId + ':search:' + gearId, gearId, quantity });
-          }
-          messages.push(drops.length ? 'You find ' + drops.map(({ quantity, gearId }) =>
-            quantity + ' ' + gearTable[gearId].name).join(' and ') + '.' : 'You find no Food or Water.');
-        } else if (!authorized && !chances && face >= 4) {
-          messages.push(...[scene.hiddenLoot, scene.hiddenThreat].filter((text): text is string => Boolean(text)));
-        }
-
-        const pendingEquipment = scene.locationType === 'Store' && scene.discoveryId === 'store-equipment';
-        if (pendingEquipment) {
-          const item = rollCatalogItem('equipment', () => rollPercentile(Math.random));
-          if (item) {
-            drops.push({ id: locationId + ':equipment:' + item.id, gearId: item.id as GearInstance['gearId'] });
-            messages.push('You find ' + item.name + '.');
-          }
-        }
-        if (authorized && !pendingEquipment && !scene.searched) {
-          drops.push({ id: locationId + ':authorized-supply', gearId: authorized.gear });
-          messages.push('You find ' + gearTable[authorized.gear].name + ' in ' + authorized.area + '.');
-        }
-        const message = messages.join(' ') || 'You find nothing concealed.';
-        const nextScene = { ...scene, searched: true,
-          ...(supplySearch ? { supplySearch } : { revealed: face >= 4 }),
-          ...(pendingEquipment ? { discoveryId: 'store-equipment-resolved' } : {}),
-          visibleGear: [...visibleGear(scene), ...drops], log: [...sceneHistory(scene), message] };
+        const authorized = permission?.person.searchAllowed ? permission.profile.area : undefined;
+        const margin = face - searchTarget;
+        const loot = margin >= 0 ? rollSearchLoot(scene.locationType, Boolean(authorized), margin, Math.random)
+          : undefined;
+        const drop = loot && { id: locationId + ':search:loot', ...loot };
+        const message = loot ? [
+          'You find ' + (loot.quantity > 1 ? loot.quantity + ' × ' : '') + gearTable[loot.gearId].name +
+            (authorized ? ' in ' + authorized : '') + '.',
+          ...(!authorized ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean) : []),
+        ].join(' ') : 'You don’t find anything.';
+        const nextScene = { ...scene, searched: true, revealed: Boolean(loot),
+          visibleGear: [...visibleGear(scene), ...(drop ? [drop] : [])],
+          log: [...sceneHistory(scene), message] };
         const updated = { ...session, scenes: { ...session.scenes, [locationId]: nextScene } };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
           { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },

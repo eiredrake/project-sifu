@@ -1,16 +1,15 @@
 import type { ActionableItem } from '../../engine/actionableItems';
-import type { GearId } from './gear';
 import type { LocationId } from './map';
 import type { NeighborhoodWatchState } from './state';
 import { isDefeated } from './meleeFlow';
 import type { Place } from './world';
 
 const profiles = {
-  Store: { role: 'shopkeeper', names: ['Mara Chen', 'Luis Vega'], area: 'the back room', gear: 'flashlight' },
-  House: { role: 'resident', names: ['Ruth Ellis', 'Sam Ortiz'], area: 'the hall closet', gear: 'repair-supplies' },
-  Hospital: { role: 'staff member', names: ['Jo Ellis', 'Alex Patel'], area: 'the aid station', gear: 'first-aid-supplies' },
-  'Holy Place': { role: 'caretaker', names: ['Leah Martin', 'Noah Shah'], area: 'the supply cupboard', gear: 'bandages' },
-} as const satisfies Record<string, { role: string; names: readonly string[]; area: string; gear: GearId }>;
+  Store: { role: 'shopkeeper', names: ['Mara Chen', 'Luis Vega'], area: 'the back room' },
+  House: { role: 'resident', names: ['Ruth Ellis', 'Sam Ortiz'], area: 'the hall closet' },
+  Hospital: { role: 'staff member', names: ['Jo Ellis', 'Alex Patel'], area: 'the aid station' },
+  'Holy Place': { role: 'caretaker', names: ['Leah Martin', 'Noah Shah'], area: 'the supply cupboard' },
+} as const satisfies Record<string, { role: string; names: readonly string[]; area: string }>;
 
 export type Occupant = { readonly id: string; readonly name: string; readonly searchAllowed?: boolean };
 

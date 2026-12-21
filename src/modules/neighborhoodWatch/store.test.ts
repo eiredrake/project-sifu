@@ -68,10 +68,10 @@ test('a legacy Equipment prompt becomes an abandoned store Search and pays out o
   expect(found.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
     toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining('Handcuffs') }) }));
   expect(module.gameLog?.(found.state)).toContainEqual(expect.objectContaining({ text: expect.stringContaining('Handcuffs') }));
-  const pickedUp = performAction(found.state, 'BA:equipment:handcuffs', 'pick-up', module);
+  const pickedUp = performAction(found.state, 'BA:search:loot', 'pick-up', module);
   const afterReload = restoreSession(JSON.parse(JSON.stringify(pickedUp)), module);
   expect(afterReload.state.moduleState).toMatchObject({ scenes: { BA: {
-    searched: true, discoveryId: 'store-equipment-resolved', visibleGear: [],
+    searched: true, discoveryId: 'store-equipment', visibleGear: [],
   } }, inventory: expect.arrayContaining([expect.objectContaining({ itemId: 'handcuffs', quantity: 1 })]) });
   expect(selectAction(afterReload.state, 'search-scene', module).events).toEqual([]);
   const away = selectAction(afterReload.state, 'travel:BB', module);
@@ -112,7 +112,7 @@ test('a saved shopkeeper locks old Search actions until the battery quest grants
   }, events: [] };
   const loaded = restoreSession(saved, module);
   expect(loaded.state.pendingRoll).toBeNull();
-  const random = vi.spyOn(Math, 'random').mockReturnValue(.99);
+  const random = vi.spyOn(Math, 'random').mockReturnValue(.01);
   const blocked = selectAction(loaded.state, 'search-scene', module);
   expect(blocked.state).toEqual(loaded.state);
   expect(blocked.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
@@ -133,11 +133,11 @@ test('a saved shopkeeper locks old Search actions until the battery quest grants
   } });
   expect(reopened.events).toContainEqual(expect.objectContaining({ type: 'actionOffered', actionId: 'search-scene' }));
   const pending = selectAction(reopened.state, 'search-scene', module);
-  const searched = submitRoll(pending.state, [7], module);
+  const searched = submitRoll(pending.state, [9], module);
   expect(random).toHaveBeenCalledTimes(1);
   const result = restoreSession(JSON.parse(JSON.stringify(searched)), module);
   expect(result.state.moduleState).toMatchObject({ scenes: { BA: { searched: true,
-    visibleGear: [{ id: 'BA:equipment:handcuffs', gearId: 'handcuffs' }],
+    visibleGear: [{ id: 'BA:search:loot', gearId: 'flashlight', quantity: 1 }],
   } }, world: { locations: { BA: { foodStock: 4 } } } });
   expect(selectAction(result.state, 'search-scene', module).events).toEqual([]);
   expect(() => selectAction(result.state, 'mission:complete:access:BA', module)).toThrow('unavailable');
