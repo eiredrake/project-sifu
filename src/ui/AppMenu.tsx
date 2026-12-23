@@ -1,4 +1,5 @@
 import type { AudioSettingsApi } from './audioSettings';
+import { characterSheetIcon, inventoryIcon, mapIcon, questLogIcon } from './gameViewIcons';
 import { UpdateDialog } from './UpdateDialog';
 import { MissionJournal } from './MissionJournal';
 import { GameLog } from './GameLog';
@@ -55,6 +56,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
   const [showGameLog, setShowGameLog] = useState(false);
   const active = library.saved.games.find(({ id }) => id === library.opened?.gameId);
   const [view, setView] = useState<View | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstEntry = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -83,8 +85,16 @@ export function AppMenu(props: AppMenuProps): ReactElement {
       }
     }
 
+    function closeOnOutsidePress(event: PointerEvent): void {
+      if (event.target instanceof Node && !panel.current?.contains(event.target) &&
+          !toggle.current?.contains(event.target)) setView(null);
+    }
     document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutsidePress, true);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsidePress, true);
+    };
   }, [view]);
 
   /** Dismisses the menu before invoking a terminal action. */
@@ -114,7 +124,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
         <MenuIcon definition={faBars} />
         Menu
       </button>
-      <div className="menu-panel" id="sifu-menu" hidden={view === null}>
+      <div ref={panel} className="menu-panel" id="sifu-menu" hidden={view === null}>
         {view === 'menu' && (
           <nav aria-label="Project Sifu menu">
             <button type="button" className="menu-entry" aria-haspopup="dialog"
@@ -138,15 +148,15 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             ))}
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => onOpenGameView(active.id))}>
-              View Character Sheet
+              <MenuIcon definition={characterSheetIcon} />View Character Sheet
             </button>}
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => onOpenGameView(active.id, 'map'))}>
-              View Map
+              <MenuIcon definition={mapIcon} />View Map
             </button>}
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => onOpenGameView(active.id, 'inventory'))}>
-              View Inventory
+              <MenuIcon definition={inventoryIcon} />View Inventory
             </button>}
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => setShowGameLog(true))}>
@@ -158,7 +168,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             </button>}
             {active && library.opened?.gameModule.missions && <button type="button" className="menu-entry"
               aria-haspopup="dialog" onClick={() => runAction(() => setShowMissions(true))}>
-              Quest Log
+              <MenuIcon definition={questLogIcon} />Quest Log
             </button>}
           </nav>
         )}

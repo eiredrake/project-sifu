@@ -1,3 +1,4 @@
+import { characterSheetIcon, inventoryIcon, mapIcon, questLogIcon } from './gameViewIcons';
 import { useCallback } from 'react';
 import { getDiceShape } from '../engine/diceExpression';
 import { ToastViewport, type ActiveToast } from '../engine/controls/toast/ToastViewport';
@@ -36,10 +37,6 @@ import { ModuleFormView } from './ModuleFormView';
 import { clearOnScreenDice, rollOnScreen } from './rollOnScreen';
 import { faCartShopping } from '@fortawesome/free-solid-svg-icons/faCartShopping';
 import { MissionJournal } from './MissionJournal';
-import { faHandshake } from '@fortawesome/free-solid-svg-icons/faHandshake';
-import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe';
-import { faChessPawn } from '@fortawesome/free-solid-svg-icons/faChessPawn';
-import { faBoxOpen } from '@fortawesome/free-solid-svg-icons/faBoxOpen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
 import { AttackIcon } from './AttackIcon';
@@ -148,10 +145,9 @@ export function ModuleGame({
   const play = useMemo(() => present(preferenceResult), [preferenceResult]);
   const offeredPrompt = gameModule.scenePrompt?.(play.state);
   const choiceTarget = offeredPrompt?.actionableItem;
-  const choiceKey = choiceTarget && JSON.stringify([choiceTarget.id, choiceTarget.actions]);
-  const [dismissedChoice, setDismissedChoice] = useState<string>();
+  const [dismissedChoice, setDismissedChoice] = useState<number>();
   const inlineOpening = offeredPrompt?.placement === 'encounter' && !play.state.pendingRoll;
-  const scenePrompt = inlineOpening || (choiceKey && choiceKey === dismissedChoice) ? undefined : offeredPrompt;
+  const scenePrompt = inlineOpening ? undefined : offeredPrompt;
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
   const sceneResult = toasts.find(({ presentation }) => presentation === 'scene-result');
   const gameplayNotice = toasts.find(({ presentation }) => presentation === 'gameplay');
@@ -401,8 +397,10 @@ export function ModuleGame({
 
   const startsImmediately = pending !== null && startAttackRoll.current === pending;
   const hideRollingPrompt = isRolling || (!sceneResult && (rollsInBackground || startsImmediately));
-  const showSceneDialog = !hideRollingPrompt &&
-    Boolean(scenePrompt || sceneResult || gameplayNotice || (pending && !map && currentRoomId !== null));
+  const waitsForSceneChoice = Boolean(scenePrompt || (pending && !map && currentRoomId !== null));
+  const choiceDismissed = waitsForSceneChoice && dismissedChoice === promptRevision;
+  const showSceneDialog = !hideRollingPrompt && Boolean(sceneResult ||
+    (!choiceDismissed && (waitsForSceneChoice || gameplayNotice)));
 
   const { formControls } = gameModule;
   const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>
@@ -414,6 +412,7 @@ export function ModuleGame({
   const rollButtonStyle = { borderColor: (pending ? owner : rollOffer?.owner) === 'adversary'
     ? dicePreferences.adversaryColor : dicePreferences.playerColor };
   const gameOver = gameModule.gameOver?.(state);
+  const [gameOverDismissed, setGameOverDismissed] = useState(false);
   const areControlsDisabled = disabled || isRolling || settledRoll !== null || Boolean(gameOver);
   const encounter = useMemo(() => {
     try {
@@ -472,7 +471,7 @@ export function ModuleGame({
     const activate = opens === 'inventory' && onOpenInventory ? onOpenInventory : () => handleAction(actionId);
     const status = icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />;
     const symbol = actionSymbol === 'combat' ? <AttackIcon />
-      : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : faBoxOpen} />;
+      : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : inventoryIcon} />;
     const graphic = dashboardIcon === 'cart' ? <MenuIcon definition={faCartShopping} />
       : symbol ?? (dashboardIcon && <span aria-hidden="true">{dashboardIcon}</span>);
     const content = <>{symbol}{status}{label}</>;
@@ -624,13 +623,13 @@ export function ModuleGame({
                     ({ action: direction, label: description ?? direction, unavailable }))}
                   onSelect={(direction) => choices.find((choice) => choice.direction === direction)?.onSelect()} />} />}
               <div className="dashboard-actions">
-                {onOpenCharacterSheet && <ActionButton label="View Character Sheet" icon={<MenuIcon definition={faChessPawn} />}
+                {onOpenCharacterSheet && <ActionButton label="View Character Sheet" icon={<MenuIcon definition={characterSheetIcon} />}
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenCharacterSheet} />}
-                {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={faBoxOpen} />}
+                {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={inventoryIcon} />}
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
-                {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}
+                {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={mapIcon} />}
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={openMap} />}
-                {gameModule.missions && <ActionButton label="Quest Log" icon={<MenuIcon definition={faHandshake} />}
+                {gameModule.missions && <ActionButton label="Quest Log" icon={<MenuIcon definition={questLogIcon} />}
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={() => setShowQuestLog(true)} />}
                 {!pending && actions.filter((action) => !offeredDirection(action) && action.placement !== 'encounter')
                   .map((action) => renderAction(action, true))}
@@ -662,13 +661,14 @@ export function ModuleGame({
           </div>
         </div>
       </details>}
+      {choiceDismissed && <button type="button" onClick={() => setDismissedChoice(undefined)}>Resume Scene</button>}
       {showSceneDialog ? <ScenePrompt key={promptRevision}
         title={isManual && !scenePrompt?.narratesRoll ? 'Enter manual result'
           : scenePrompt?.title ?? gameplayNotice?.message ?? rollLabel ?? undefined}
         detail={isManual ? undefined : scenePrompt?.detail} facts={isManual ? undefined : scenePrompt?.facts}
         result={sceneResult ?? (!scenePrompt && !pending ? gameplayNotice : undefined)}
         durationSeconds={dicePreferences.durationSeconds} onDismiss={dismissToast} style={contentStyle}
-        onDismissChoices={scenePrompt?.actionableItem ? () => setDismissedChoice(choiceKey) : undefined}>
+        onDismissChoices={waitsForSceneChoice ? () => setDismissedChoice(promptRevision) : undefined}>
         {scenePrompt?.actionableItem ? <div className="roll-controls">
           {scenePrompt.actionableItem.actions.map((action) => <button key={action} type="button"
             disabled={areControlsDisabled} onClick={() => {
@@ -687,8 +687,10 @@ export function ModuleGame({
         disabled={areControlsDisabled} notice={playError}
         onAction={(id) => { setShowQuestLog(false); handleAction(id); }}
         onClose={() => setShowQuestLog(false)} />}
-      {gameOver && !sceneResult && <GameOverDialog message={gameOver.message} unavailable={gameOver.unavailable}
+      {gameOver && gameOverDismissed && <button type="button" onClick={() => setGameOverDismissed(false)}>Review Game Over</button>}
+      {gameOver && !sceneResult && !gameOverDismissed && <GameOverDialog onDismiss={() => setGameOverDismissed(true)} message={gameOver.message} unavailable={gameOver.unavailable}
         disabled={disabled || isRolling} error={playError} onRespawn={() => {
+          setGameOverDismissed(false);
           setSettledRoll(null);
           handleAction(gameOver.recoveryAction);
         }} onStartNewGame={onStartNewGame} />}

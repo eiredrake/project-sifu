@@ -65,10 +65,11 @@ export function ImagePicker({ accept, onSelected, disabled, onBusy }: PickerProp
 }
 
 /** Opens an image dialog above the app menu, with native focus trapping and Escape. */
-export function ImageDialog({ title, busy, lightDismiss, dismissOnContent, hideTitle, className, style, onClose, children }: {
+export function ImageDialog({ title, busy, lightDismiss, showClose, dismissOnContent, hideTitle, className, style, onClose, children }: {
   readonly title: string;
   readonly busy?: boolean;
   readonly lightDismiss?: boolean;
+  readonly showClose?: boolean;
   readonly dismissOnContent?: boolean;
   readonly hideTitle?: boolean;
   readonly className?: string;
@@ -79,6 +80,14 @@ export function ImageDialog({ title, busy, lightDismiss, dismissOnContent, hideT
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const pressedOutside = useRef(false);
+  function outside(event: React.MouseEvent<HTMLDialogElement>): boolean {
+    if (!(event.target instanceof Element)) return false;
+    if (lightDismiss) return !event.target.closest('.image-dialog-content');
+    if (event.target !== event.currentTarget) return false;
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom;
+  }
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -88,25 +97,26 @@ export function ImageDialog({ title, busy, lightDismiss, dismissOnContent, hideT
   return <dialog ref={dialog} className={className ? 'image-dialog ' + className : 'image-dialog'}
     style={style} aria-labelledby={titleId}
     onPointerDown={(event) => {
-      pressedOutside.current = event.target instanceof Element &&
-        !event.target.closest('.image-dialog-content');
+      pressedOutside.current = outside(event);
     }}
     onClick={(event) => {
       event.stopPropagation();
-      if (lightDismiss && !busy && event.target instanceof Element) {
-        const outside = pressedOutside.current && !event.target.closest('.image-dialog-content');
+      if (!busy && event.target instanceof Element) {
+        const backdrop = pressedOutside.current && outside(event);
         const content = dismissOnContent && event.target.closest('.image-dialog-content') &&
           !event.target.closest('button, a, input, select, textarea');
-        if (outside || content) onClose();
+        if (backdrop || content) onClose();
       }
       pressedOutside.current = false;
     }}
     onCancel={(event) => {
+      if (event.target !== event.currentTarget) return;
       event.preventDefault();
+      event.stopPropagation();
       if (!busy) onClose();
     }}>
     <h2 id={titleId} className={hideTitle ? 'shared-image-dialog-title' : undefined}>{title}</h2>
     {lightDismiss ? <div className="image-dialog-content">{children}</div> : children}
-    {!lightDismiss && <button type="button" disabled={busy} onClick={onClose}>Close</button>}
+    {showClose && <button type="button" disabled={busy} onClick={onClose}>Close</button>}
   </dialog>;
 }

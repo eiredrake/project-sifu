@@ -1,22 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
 
 /** Presents a module's terminal outcome with the available recovery choices. */
-export function GameOverDialog({ message, unavailable, disabled, error, onRespawn, onStartNewGame }: {
+export function GameOverDialog({ message, unavailable, disabled, error, onRespawn, onStartNewGame, onDismiss }: {
   message: string;
   unavailable?: string;
   disabled?: boolean;
   error?: string;
   onRespawn: () => void;
+  onDismiss: () => void;
   onStartNewGame?: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-  return <dialog ref={dialog} className="text-prompt" aria-label="Game Over"
-    onCancel={(event) => event.preventDefault()}>
+  return <ImageDialog title="Game Over" hideTitle className="text-prompt" lightDismiss onClose={onDismiss}>
     <div className="theme-settings">
       <h2>Game Over</h2>
       <p>{message}</p>
@@ -27,5 +21,5 @@ export function GameOverDialog({ message, unavailable, disabled, error, onRespaw
         <button type="button" disabled={disabled || !onStartNewGame} onClick={onStartNewGame}>Start New Game</button>
       </div>
     </div>
-  </dialog>;
+  </ImageDialog>;
 }

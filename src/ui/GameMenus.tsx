@@ -1,3 +1,4 @@
+import { characterSheetIcon, inventoryIcon, mapIcon } from './gameViewIcons';
 import { download } from './download';
 import { faAngleLeft } from '@fortawesome/free-solid-svg-icons/faAngleLeft';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
@@ -58,14 +59,14 @@ export function GameMenus({
           <>
             <button type="button" aria-haspopup="dialog"
               onClick={() => runMenuAction(() => onOpenGameView(game.id))}>
-              View Character Sheet
+              <MenuIcon definition={characterSheetIcon} />View Character Sheet
             </button>
             <button type="button" aria-haspopup="dialog" disabled={disabled || Boolean(setupStatus)} onClick={() => {
               runMenuAction(() => onOpenGameView(game.id, 'map'));
-            }}>View Map</button>
+            }}><MenuIcon definition={mapIcon} />View Map</button>
             <button type="button" aria-haspopup="dialog" disabled={disabled || Boolean(setupStatus)}
               onClick={() => runMenuAction(() => onOpenGameView(game.id, 'inventory'))}>
-              View Inventory
+              <MenuIcon definition={inventoryIcon} />View Inventory
             </button>
             <button type="button" disabled={disabled}
               onClick={() => runMenuAction(() => { void library.exportGameMap(game); })}>

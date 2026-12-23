@@ -12,7 +12,7 @@ export function GameLog({ entries, onClose }: {
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = body.current.scrollHeight;
   }, []);
-  return <ImageDialog title="Game Log" className="game-log-dialog" onClose={onClose}>
+  return <ImageDialog showClose title="Game Log" className="game-log-dialog" onClose={onClose}>
     <div className="game-log-scroll" ref={body} tabIndex={0} aria-label="Game Log entries">
       {entries.length ? <ol>{entries.map(({ location, text, emphasis }, index) =>
         <li key={index} data-emphasis={emphasis}>

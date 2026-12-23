@@ -88,7 +88,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
     form.panels?.find(({ title }) => title === (character.actionsPanel ?? 'Inventory'))
       ?.rows.some((row) => row.includes(id)));
 
-  return <ImageDialog title={inventoryOnly ? 'Inventory' : 'Character Sheet'} className="character-sheet-dialog" onClose={onClose}>
+  return <ImageDialog showClose title={inventoryOnly ? 'Inventory' : 'Character Sheet'} className="character-sheet-dialog" onClose={onClose}>
     {!inventoryOnly && character?.counter && <output className="module-form-counter character-sheet-counter"
       aria-label={character.counter.description}>
       <strong>{character.counter.value}</strong><span>{character.counter.label}</span>

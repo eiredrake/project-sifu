@@ -1,5 +1,6 @@
 import { ImageViewer } from '../engine/controls/image/image';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
 import { faCommentDots } from '@fortawesome/free-solid-svg-icons/faCommentDots';
 import { MenuIcon } from './MenuIcon';
 import type { ModuleForm } from '../engine/moduleForm';
@@ -9,26 +10,10 @@ export function TextPrompt({ form, disabled, onCancel, onSave, onChoice, error }
   form: ModuleForm; disabled?: boolean; onCancel: () => void;
   onSave: (data: FormData) => void; onChoice?: (id: string) => void; error?: string;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [viewing, setViewing] = useState(false);
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-  return <dialog ref={dialog} className="text-prompt" aria-label={form.title}
-    onKeyDown={(event) => {
-      if (event.key !== 'Escape' || viewing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onCancel();
-    }}
-    onCancel={(event) => {
-      if (event.target !== event.currentTarget) return;
-      event.preventDefault();
-      event.stopPropagation();
-      onCancel();
-    }}>
+  const informational = !form.submitLabel && !form.fields.some(({ kind }) => kind === 'choice');
+  return <ImageDialog title={form.title} className="text-prompt" hideTitle lightDismiss
+    dismissOnContent={informational} onClose={onCancel}>
     <form className="theme-settings" onSubmit={(event) => {
       event.preventDefault();
       if (!disabled) onSave(new FormData(event.currentTarget));
@@ -46,12 +31,12 @@ export function TextPrompt({ form, disabled, onCancel, onSave, onChoice, error }
           required={!field.optional} autoFocus={form.fields[0] === field} /></label>)}
       {form.image && <button type="button" onClick={() => setViewing(true)}>View Image</button>}
       {error && <p role="alert">{error}</p>}
-      <div className="module-form-actions">
-        <button type="button" onClick={onCancel}>{form.submitLabel ? 'Cancel' : 'Close'}</button>
-        {form.submitLabel && <button type="submit" disabled={disabled}>{form.submitLabel}</button>}
-      </div>
+      {form.submitLabel && <div className="module-form-actions">
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <button type="submit" disabled={disabled}>{form.submitLabel}</button>
+      </div>}
     </form>
     {viewing && form.image && <ImageViewer src={form.image.source} alt={form.image.alt}
       onClose={() => setViewing(false)} />}
-  </dialog>;
+  </ImageDialog>;
 }

@@ -36,7 +36,7 @@ export function GameMapDialog({ game, library, onClose }: {
   } catch (cause) {
     viewError = cause instanceof Error ? cause.message : 'Could not display the map.';
   }
-  return <ImageDialog title="Map" className="character-sheet-dialog" onClose={onClose}>
+  return <ImageDialog showClose title="Map" className="character-sheet-dialog" onClose={onClose}>
     <div className="character-sheet-scroll">
       {viewError && <p role="alert">{viewError}</p>}
       <DiscoveredMap view={view} disabled={library.isBusy} onEdit={(itemId) => {

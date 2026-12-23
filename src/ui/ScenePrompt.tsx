@@ -24,23 +24,29 @@ export function ScenePrompt({ title, detail, facts, result, durationSeconds, onD
   }, [durationSeconds, onDismiss, result]);
 
   useEffect(() => {
-    if (!onDismissChoices || result) return;
+    if (!onDismissChoices && !result) return;
     /** Dismisses the choice view without selecting any module action. */
     function dismissOnEscape(event: KeyboardEvent): void {
       if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) {
         event.preventDefault();
-        onDismissChoices?.();
+        if (result) onDismiss(result.id);
+        else onDismissChoices?.();
       }
     }
     document.addEventListener('keydown', dismissOnEscape);
     return () => document.removeEventListener('keydown', dismissOnEscape);
-  }, [onDismissChoices, result]);
+  }, [onDismiss, onDismissChoices, result]);
 
   return <div className="scene-prompt-layer">
     {(result || onDismissChoices) && <button type="button" className="scene-prompt-dismiss"
       aria-label={result ? 'Dismiss scene result' : 'Dismiss scene choices'}
       onClick={() => result ? onDismiss(result.id) : onDismissChoices?.()} />}
-    <section className="scene-prompt" aria-label="Scene prompt" style={style}>
+    <section className="scene-prompt" aria-label="Scene prompt" style={style}
+      onClick={(event) => {
+        if (result && event.target instanceof Element && !event.target.closest('button, a, input, select, textarea')) {
+          onDismiss(result.id);
+        }
+      }}>
       <div aria-live="polite" aria-atomic="true">
         {result?.channel && <p className="scene-prompt-channel"><MenuIcon definition={result.channel === 'radio' ? faWalkieTalkie : faPhone} />{' '}
           {result.channel === 'radio' ? 'Radio transmission' : 'Cellphone call'}</p>}

@@ -222,6 +222,18 @@ a {
   margin-block-start: 0.5rem;
 }
 
+.menu-entry[aria-haspopup="dialog"] svg,
+.game-menu button[aria-haspopup="dialog"] svg {
+  inline-size: 1em;
+  block-size: 1em;
+  fill: currentColor;
+  vertical-align: -.125em;
+}
+
+.game-menu button[aria-haspopup="dialog"] svg {
+  margin-inline-end: .5rem;
+}
+
 .menu-entry small {
   display: block;
   margin-block-start: 0.125rem;
