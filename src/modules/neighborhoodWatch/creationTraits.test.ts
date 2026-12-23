@@ -25,13 +25,14 @@ test('fixture traits charge and refund fixed values, reject duplicates, and cap 
       field.kind === 'trait-list' ? field.items.map(({ actionLabel }) => actionLabel) : []) : []);
   expect(traitLabels(initial)).toContain('Buy (−4 points)');
   expect(traitLabels(bought)).toContain('Sell Back (+4 points)');
-  expect(traitLabels(initial)).toContain('Take (+6 points)');
+  expect(traitLabels(initial)).toContain('Take Bane (+6 points)');
   const refunded = selectAction(bought.state, 'creation:trait:remove:test-boon', module);
   const capped = ['test-bane-six', 'test-bane-four'].reduce((result, id) =>
     selectAction(result.state, 'creation:trait:add:' + id, module), refunded);
   expect(capped.state.moduleState).toMatchObject({
     character: { fields: { boons: [], banes: ['test-bane-six', 'test-bane-four'], unspentPoints: 60 } },
   });
+  expect(traitLabels(capped)).toContain('Remove Bane (−6 points)');
   const rejected = selectAction(capped.state, 'creation:trait:add:test-bane-one', module);
   expect(rejected.events).toContainEqual({ type: 'toastRequested',
     toast: { kind: 'error', message: 'Banes can award at most 10 points.' } });

@@ -46,9 +46,9 @@ export function traitLists(session: NeighborhoodWatchState, catalog: readonly Cr
     items: catalog.filter((trait) => trait.kind === kind).map((trait) => {
       const selected = hasCreationTrait(session, kind, trait.id);
       return { id: trait.id, label: trait.name, description: trait.description, selected,
-        unavailable: selected ? undefined : trait.unavailable,
-        points: (kind === 'boons' ? 'Cost: ' : 'Award: ') + trait.points + ' points',
-        actionLabel: (kind === 'boons' ? selected ? 'Sell Back' : 'Buy' : selected ? 'Remove' : 'Take') +
+        unavailable: trait.unavailable,
+        points: (kind === 'boons' ? 'Cost: ' : 'Awards ') + trait.points + (trait.points === 1 ? ' point' : ' points'),
+        actionLabel: (kind === 'boons' ? selected ? 'Sell Back' : 'Buy' : selected ? 'Remove Bane' : 'Take Bane') +
           ' (' + ((kind === 'boons') === selected ? '+' : '−') + trait.points +
           (trait.points === 1 ? ' point)' : ' points)'),
         actionId: traitActionPrefix + (selected ? 'remove:' : 'add:') + trait.id };

@@ -1023,20 +1023,33 @@ main:has([data-dice-visible="true"]) #dice-tray {
   user-select: none;
 }
 
-.module-trait-toggle[aria-pressed="true"] {
+.module-trait-toggle[data-selected="true"] {
   border-color: var(--accent);
   background: var(--surface-raised);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .module-trait-toggle[aria-pressed="true"] {
-    animation: trait-selection 420ms ease-out;
-  }
+.module-trait-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2rem .55rem;
+  font-size: .85em;
 }
 
-@keyframes trait-selection {
-  50% { box-shadow: 0 0 0.6rem var(--accent), inset 0 0 0 1px var(--accent); }
+.trait-state-label {
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  padding-inline: .35rem;
+  font-weight: 600;
+}
+
+.module-trait-toggle[data-selected="true"] .trait-state-label {
+  color: var(--accent);
+}
+
+.module-trait-details {
+  inline-size: min(29rem, 100%);
 }
 
 .scene-log-highlight,
@@ -1052,7 +1065,6 @@ main:has([data-dice-visible="true"]) #dice-tray {
 
 .module-trait-toggle[data-unavailable="true"] {
   color: var(--muted);
-  cursor: default;
 }
 
 .action-menu-description {

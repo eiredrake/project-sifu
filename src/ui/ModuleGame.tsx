@@ -38,6 +38,7 @@ import { faCartShopping } from '@fortawesome/free-solid-svg-icons/faCartShopping
 import { MissionJournal } from './MissionJournal';
 import { faHandshake } from '@fortawesome/free-solid-svg-icons/faHandshake';
 import { faGlobe } from '@fortawesome/free-solid-svg-icons/faGlobe';
+import { faChessPawn } from '@fortawesome/free-solid-svg-icons/faChessPawn';
 import { faBoxOpen } from '@fortawesome/free-solid-svg-icons/faBoxOpen';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
@@ -80,6 +81,7 @@ type PlayState = {
 type ModuleGameProps = {
   onStartNewGame?: () => void;
   readonly showMap: boolean;
+  readonly onOpenCharacterSheet?: () => void;
   readonly onOpenInventory?: () => void;
   readonly runtime?: readonly import('./useModuleLibrary').LiveGameEvent[];
   readonly onConsumeRuntime?: (ids: readonly string[]) => void;
@@ -137,7 +139,7 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenInventory, showButtonLabels = false, runtime, onConsumeRuntime, audio,
+  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenCharacterSheet, onOpenInventory, showButtonLabels = false, runtime, onConsumeRuntime, audio,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
     gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? [],
@@ -622,6 +624,8 @@ export function ModuleGame({
                     ({ action: direction, label: description ?? direction, unavailable }))}
                   onSelect={(direction) => choices.find((choice) => choice.direction === direction)?.onSelect()} />} />}
               <div className="dashboard-actions">
+                {onOpenCharacterSheet && <ActionButton label="View Character Sheet" icon={<MenuIcon definition={faChessPawn} />}
+                  showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenCharacterSheet} />}
                 {onOpenInventory && <ActionButton label="Inventory" icon={<MenuIcon definition={faBoxOpen} />}
                   showLabel={showButtonLabels} disabled={areControlsDisabled} onClick={onOpenInventory} />}
                 {liveView?.liveMap && <ActionButton label="View Map" icon={<MenuIcon definition={faGlobe} />}

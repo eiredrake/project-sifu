@@ -12,7 +12,7 @@
 
 .achievement-unlock { text-align: center; }
 
-.achievement-unlock .shared-image-trigger { align-self: center; }
+.achievement-unlock .shared-image-trigger { margin-inline: auto; }
 
 .achievement-list {
   min-height: 0;
@@ -51,10 +51,6 @@
   box-shadow: none;
   padding: .25rem;
   gap: .5rem;
-}
-
-.milestone-dialog > button {
-  align-self: center;
 }
 
 .milestone-banner {

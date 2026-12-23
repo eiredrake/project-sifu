@@ -53,6 +53,7 @@ export function App(): ReactElement {
             onConsumeRuntime={library.consumeRuntime}
             showMap={active.showMap ?? false}
             onSave={library.saveProgress}
+            onOpenCharacterSheet={() => openView(active.id)}
             onOpenInventory={() => openView(active.id, 'inventory')}
             showButtonLabels={active.showButtonLabels}
             onStartNewGame={() => { void library.activate(active.moduleId); }}

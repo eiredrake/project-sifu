@@ -65,10 +65,11 @@ export function ImagePicker({ accept, onSelected, disabled, onBusy }: PickerProp
 }
 
 /** Opens an image dialog above the app menu, with native focus trapping and Escape. */
-export function ImageDialog({ title, busy, lightDismiss, hideTitle, className, style, onClose, children }: {
+export function ImageDialog({ title, busy, lightDismiss, dismissOnContent, hideTitle, className, style, onClose, children }: {
   readonly title: string;
   readonly busy?: boolean;
   readonly lightDismiss?: boolean;
+  readonly dismissOnContent?: boolean;
   readonly hideTitle?: boolean;
   readonly className?: string;
   readonly style?: CSSProperties;
@@ -92,8 +93,12 @@ export function ImageDialog({ title, busy, lightDismiss, hideTitle, className, s
     }}
     onClick={(event) => {
       event.stopPropagation();
-      if (lightDismiss && !busy && pressedOutside.current && event.target instanceof Element &&
-          !event.target.closest('.image-dialog-content')) onClose();
+      if (lightDismiss && !busy && event.target instanceof Element) {
+        const outside = pressedOutside.current && !event.target.closest('.image-dialog-content');
+        const content = dismissOnContent && event.target.closest('.image-dialog-content') &&
+          !event.target.closest('button, a, input, select, textarea');
+        if (outside || content) onClose();
+      }
       pressedOutside.current = false;
     }}
     onCancel={(event) => {

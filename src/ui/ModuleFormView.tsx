@@ -106,7 +106,7 @@ export function ModuleFormView({
       return <div key={field.id} className="module-trait-list">
         <h3>{field.label}</h3>
         {field.items.length ? <ul>{field.items.map((item) => (
-          <TraitChoice key={item.id} item={item} onAction={onAction} />
+          <TraitChoice key={item.id} item={item} onAction={onAction} disabled={blocked} />
         ))}</ul> : <p>None</p>}
       </div>;
     }
