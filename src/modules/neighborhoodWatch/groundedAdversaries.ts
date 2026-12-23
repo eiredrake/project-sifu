@@ -179,11 +179,13 @@ export function groundedAdversary(id: string, variant = 5, loadout = variant): A
   }
   if (id === 'snake') return { ...template('monster', 'A long black snake with beady eyes.',
     { health: 2, toughness: 1, reaction: 5, strength: 1, dexterity: 4 },
-    { unarmed: 2, dodge: 2, chase: 1 }, [bite(1)], ['animal', 'wild'],
+    { unarmed: 2, dodge: 2, chase: 1 }, [{ ...bite(1), poisonOnWound: variant <= 4 }], ['animal', 'wild'],
     'suspicious, mischievous, vengeful', 0), id, name: 'Snake', venomous: variant <= 4 };
   if (id === 'farm-animal') {
     const name = ['Donkey', 'Cow', 'Horse', 'Goat', 'Bull'][Math.floor((variant - 1) / 2)] ?? 'Cow';
-    const attacks = variant >= 7 ? [natural('Headbutt', 3, 'blunt'), bite(2)] as const : [bite(2)] as const;
+    const headbutt = { ...natural('Headbutt', 3, 'blunt'),
+      ...(name === 'Bull' ? { wound: 'jaw' as const } : {}) };
+    const attacks = variant >= 7 ? [headbutt, bite(2)] as const : [bite(2)] as const;
     return { ...template('monster', 'A domesticated farm animal peers at you.',
       { health: 7, toughness: 3, reaction: 5, strength: 4, dexterity: 3 },
       { unarmed: 4, dodge: 3, chase: 3 }, attacks, ['animal', 'farm'], 'curious, cautious', 0), id, name };

@@ -6,7 +6,13 @@ import type { TextRegion } from './screenRegions';
 import type { ActionableItem } from './actionableItems';
 
 /** An outcome or request produced by the game engine. */
-export type EngineEvent =
+/** A one-use UI effect, excluded from saved presentation. */
+export type RuntimeEvent =
+  | { readonly type: 'achievementUnlocked'; readonly achievement: import('./achievements').Achievement }
+  | { readonly type: 'achievementsRequested' }
+  | { readonly type: 'audioRequested'; readonly request: import('./audio/audioRequests').PlaySound | import('./audio/audioRequests').ControlSound };
+
+export type EngineEvent = RuntimeEvent
   | { readonly type: 'narrationRequested'; readonly narration: import('./controls/narration/narration').Narration }
   | { readonly type: 'toastRequested'; readonly toast: ToastMessage }
   | { readonly type: 'mapRequested'; readonly map: ModuleMap | null }
@@ -65,3 +71,7 @@ export type EngineEvent =
       readonly diceExpression: string;
     }    
     ;
+
+export function isRuntimeEvent(event: EngineEvent): event is RuntimeEvent {
+  return event.type === 'achievementUnlocked' || event.type === 'achievementsRequested' || event.type === 'audioRequested';
+}

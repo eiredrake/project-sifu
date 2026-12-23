@@ -6,6 +6,14 @@ export type ConditionStripModel = {
     readonly id: string;
     readonly label: string;
     readonly icon: 'bandage' | 'virus' | 'skull';
+    readonly details?: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly bodyPart?: string;
+      readonly source?: string;
+      readonly effect: string;
+      readonly treatment: string;
+    }[];
   }[];
   readonly statuses?: readonly {
     readonly id: string;

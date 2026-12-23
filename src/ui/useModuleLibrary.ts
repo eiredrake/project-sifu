@@ -1,5 +1,5 @@
 import type { Narration } from '../engine/controls/narration/narration';
-import type { EngineEvent } from '../engine/engineEvents';
+import { isRuntimeEvent, type EngineEvent, type RuntimeEvent } from '../engine/engineEvents';
 import { isNarrationPreferences, type NarrationPreferences } from './narrationPreferences';
 import { download } from './download';
 import type { CharacterImageTarget } from '../engine/characterImages';
@@ -9,13 +9,15 @@ import type { EngineResult } from '../engine/applyModuleRequests';
 import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import {
   importCharacter, importGameToLibrary, moduleNarrationPreferences, readGames, renameGame, replaceGame,
-  resumeTarget, updateGame, validateSnapshot, withoutNarration, writeGames, type GameLibrary, type SavedGame,
+  resumeTarget, updateGame, validateSnapshot, withoutTransientEffects, writeGames, type GameLibrary, type SavedGame,
 } from './gameSaves';
 import { discoverModules, installModule, loadModule, seedModules } from './moduleStorage';
 import type { ModuleManifest } from './moduleStorage';
 import {
   getStartupTarget, readStartupChoice, rememberModule, saveStartupChoice, type StartupChoice,
 } from './moduleStartup';
+
+export type LiveGameEvent = { readonly id: string; readonly gameId: string; readonly event: RuntimeEvent };
 
 type OpenedGame = Awaited<ReturnType<typeof loadModule>> & { readonly gameId: string };
 
@@ -41,6 +43,18 @@ export function useModuleLibrary() {
   const [readers, setReaders] = useState<readonly {
     id: string; moduleId: string; narration: Narration;
   }[]>([]);
+
+  const [runtime, setRuntime] = useState<readonly LiveGameEvent[]>([]);
+
+  /** Publishes one-use effects only after their gameplay transition has committed. */
+  function queueRuntime(gameId: string, events: readonly EngineEvent[]): void {
+    const entries = events.filter(isRuntimeEvent).map((event) => ({ id: crypto.randomUUID(), gameId, event }));
+    if (entries.length) setRuntime((queue) => [...queue, ...entries]);
+  }
+
+  function consumeRuntime(ids: readonly string[]): void {
+    setRuntime((queue) => queue.filter(({ id }) => !ids.includes(id)));
+  }
 
   /** Queues live reading requests after their originating transition has been saved. */
   function queueNarration(moduleId: string, events: readonly EngineEvent[], introduction?: Narration): void {
@@ -81,7 +95,7 @@ export function useModuleLibrary() {
           const loaded = await loadModule(target);
           validateSnapshot(game.snapshot, loaded.gameModule);
           if (isCurrent) {
-            const snapshot = withoutNarration(restoreSession(game.snapshot, loaded.gameModule));
+            const snapshot = withoutTransientEffects(restoreSession(game.snapshot, loaded.gameModule));
             if (snapshot !== game.snapshot) {
               const updated = replaceGame(readGames(), { ...game, snapshot });
               writeGames(updated);
@@ -175,14 +189,16 @@ export function useModuleLibrary() {
         return {
           ...current,
           games: existing ? replaceGame(current, {
-            ...game, snapshot: withoutNarration(restoreSession(game.snapshot, loaded.gameModule)),
+            ...game, snapshot: withoutTransientEffects(restoreSession(game.snapshot, loaded.gameModule)),
           }).games : [...current.games, game],
           active: { ...current.active, [moduleId]: nextId },
         };
       });
       setOpened({ ...loaded, gameId: nextId });
       setReaders([]);
+      setRuntime([]);
       if (initial) {
+        queueRuntime(nextId, initial.events);
         const settings = moduleNarrationPreferences(readGames(), moduleId);
         queueNarration(moduleId, initial.events,
           settings.showIntroduction ? loaded.gameModule.introduction : undefined);
@@ -207,6 +223,7 @@ export function useModuleLibrary() {
       return replaceGame(current, updateGame(game, snapshot, opened.gameModule));
     });
     queueNarration(opened.manifest.id, snapshot.events);
+    queueRuntime(opened.gameId, snapshot.events);
   }
 
   /** Persists a narration preference for the selected module. */
@@ -251,7 +268,10 @@ export function useModuleLibrary() {
         if (active[existing.moduleId] === existing.id) delete active[existing.moduleId];
         return { ...current, active, games: current.games.filter(({ id }) => id !== existing.id) };
       });
-      if (title === undefined && opened?.gameId === game.id) setOpened(null);
+      if (title === undefined && opened?.gameId === game.id) {
+        setOpened(null);
+        setRuntime([]);
+      }
     });
   }
 
@@ -361,11 +381,11 @@ export function useModuleLibrary() {
         liveEvents = events;
         for (const event of events) if (event.type === 'toastRequested') onToast?.(event.toast);
         const prompt = events.find((event) => event.type === 'formRequested' && event.form.presentation === 'prompt');
-        if (prompt?.type === 'formRequested' && onPrompt) {
-          onPrompt(prompt.form);
-          return current;
-        }
-        const replacesControls = events.some(({ type }) =>
+        const viewPrompt = prompt?.type === 'formRequested' && onPrompt ? prompt : undefined;
+        if (viewPrompt) onPrompt?.(viewPrompt.form);
+        const savedEvents = events.filter((event) => event !== viewPrompt && event.type !== 'toastRequested');
+        if (state === existing.snapshot.state && viewPrompt && !savedEvents.length) return current;
+        const replacesControls = savedEvents.some(({ type }) =>
           type === 'actionOffered' || type === 'rollRequested' || type === 'rollOffered' ||
           type === 'formRequested');
         const previous = existing.snapshot.events.filter((event) => {
@@ -375,11 +395,12 @@ export function useModuleLibrary() {
           if (event.type === 'mapRequested') return !events.some(({ type }) => type === 'mapRequested');
           return !replacesControls;
         });
-        return replaceGame(current, { ...existing, snapshot: withoutNarration({
-          state, events: [...previous, ...events.filter(({ type }) => type !== 'toastRequested')],
+        return replaceGame(current, { ...existing, snapshot: withoutTransientEffects({
+          state, events: [...previous, ...savedEvents],
         }) });
       });
       queueNarration(game.moduleId, liveEvents);
+      if (opened?.gameId === game.id) queueRuntime(game.id, liveEvents);
     });
   }
 
@@ -397,9 +418,10 @@ export function useModuleLibrary() {
         liveEvents = events;
         const replacesActions = events.some(({ type }) => type === 'actionOffered');
         const previous = existing.snapshot.events.filter((event) => !replacesActions || event.type !== 'actionOffered');
-        return replaceGame(current, { ...existing, snapshot: withoutNarration({ state, events: [...previous, ...events] }) });
+        return replaceGame(current, { ...existing, snapshot: withoutTransientEffects({ state, events: [...previous, ...events] }) });
       });
       queueNarration(game.moduleId, liveEvents);
+      if (opened?.gameId === game.id) queueRuntime(game.id, liveEvents);
     });
   }
 
@@ -418,7 +440,8 @@ export function useModuleLibrary() {
 
   return {
     modules, opened, startup, startupModule, isInitializing, isBusy, notice, saved,
-    reader: readers[0], closeNarration, changeNarration,
+    reader: readers[0], closeNarration, changeNarration, runtime, consumeRuntime,
+    showAchievements: (gameId: string) => queueRuntime(gameId, [{ type: 'achievementsRequested' }]),
     refresh, install, activate, saveProgress, loadGameFile, editGame, renameCharacter, changeStartup,
     submitViewPrompt, selectViewAction, setGameDisplay, exportGameMap, saveCharacterImage, importCharacterFile,
   };

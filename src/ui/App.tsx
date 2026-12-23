@@ -8,6 +8,7 @@ import { AppMenu } from './AppMenu';
 import { GameHome } from './GameHome';
 import { ModuleGame } from './ModuleGame';
 import { useModuleLibrary } from './useModuleLibrary';
+import { useAudioSettings } from './audioSettings';
 import { useTheme } from './theme';
 
 /** Renders the Project Sifu shell and active playthrough. */
@@ -20,6 +21,7 @@ export function App(): ReactElement {
   const [selectedId, setSelectedId] = useState<string>();
   const selection = { selectedId, onSelect: setSelectedId };
   const { opened, reader } = library;
+  const audio = useAudioSettings(opened?.gameId);
   const active = library.saved.games.find(({ id }) => id === opened?.gameId);
   const viewGame = library.saved.games.find(({ id }) => id === view?.id);
   const openView = (id: string, kind: 'sheet' | 'inventory' | 'map' = 'sheet') => setView({ id, kind });
@@ -32,6 +34,7 @@ export function App(): ReactElement {
         onThemeChange={setPreferences}
         library={library}
         dice={dice}
+        audio={audio}
         selection={selection}
         isRolling={isRolling}
         onOpenGameView={openView}
@@ -45,6 +48,9 @@ export function App(): ReactElement {
           <ModuleGame
             key={active.id}
             initial={active.snapshot}
+            audio={audio.service}
+            runtime={library.runtime.filter(({ gameId }) => gameId === active.id)}
+            onConsumeRuntime={library.consumeRuntime}
             showMap={active.showMap ?? false}
             onSave={library.saveProgress}
             onOpenInventory={() => openView(active.id, 'inventory')}

@@ -15,6 +15,7 @@ export function enterRoom(
   state: GameState,
   command: EnterRoomCommand,
   gameModule: GameModule,
+  restoring = false,
 ): EngineResult {
   const { roomId } = command;
   if (typeof roomId !== 'string' || !roomId.trim()) {
@@ -26,12 +27,12 @@ export function enterRoom(
 
   const before = applyModuleRequests(
     { state, events: [] },
-    gameModule.handleRequest?.({ type: 'enteringRoom', roomId, state }) ?? [],
+    gameModule.handleRequest?.({ type: 'enteringRoom', roomId, state }) ?? [], gameModule.achievements, restoring,
   );
   const nextState = { ...before.state, currentRoomId: roomId };
   return applyModuleRequests(
     { state: nextState, events: [...before.events, { type: 'roomEntered', roomId }] },
     gameModule.handleRequest?.({ type: 'roomEntered', roomId, state: nextState,
-      actionTypes: itemActionLabels }) ?? [],
+      actionTypes: itemActionLabels }) ?? [], gameModule.achievements, restoring,
   );
 }

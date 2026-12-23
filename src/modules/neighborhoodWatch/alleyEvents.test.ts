@@ -125,7 +125,7 @@ test('the Dashboard shows active conditions immediately and restores them from t
   expect(badges?.(failed.state)?.badges?.map(({ label }) => label)).toEqual(['Diseased']);
   expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
     toast: expect.objectContaining({ presentation: 'scene-result', message: expect.stringContaining('diseased'),
-      detail: 'Condition acquired: Diseased.' }),
+      detail: expect.stringContaining('Minor Disease') }),
   }));
   expect(module.gameLog?.(failed.state)).toContainEqual(expect.objectContaining({
     text: expect.stringContaining('diseased'),
@@ -135,7 +135,7 @@ test('the Dashboard shows active conditions immediately and restores them from t
   const session = restored.state.moduleState as NeighborhoodWatchState;
   const withFields = (fields: Partial<NeighborhoodWatchState['character']['fields']>) => ({
     ...restored.state, moduleState: { ...session, character: {
-      ...session.character, fields: { ...session.character.fields, ...fields },
+      ...session.character, fields: { ...session.character.fields, traumas: undefined, ...fields },
     } },
   });
   expect(badges?.(withFields({ wounds: 1, conditions: ['Diseased', 'Poisoned'] }))?.badges?.map(({ label }) => label))

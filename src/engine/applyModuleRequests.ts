@@ -1,3 +1,4 @@
+import { updateAchievement, type AchievementCatalog } from './achievements';
 import { isNarration } from './controls/narration/narration';
 import type { EngineEvent } from './engineEvents';
 import type { GameState } from './gameState';
@@ -16,11 +17,27 @@ export type EngineResult = { readonly state: GameState; readonly events: readonl
 export function applyModuleRequests(
   result: EngineResult,
   requests: readonly ModuleRequest[],
+  catalog?: AchievementCatalog,
+  restoring = false,
 ): EngineResult {
   let { state } = result;
   const events = [...result.events];
   for (const request of requests) {
     switch (request.type) {
+      case 'updateAchievement': {
+        if (restoring) break;
+        const update = updateAchievement(catalog, state.achievements, request);
+        if (update.history !== state.achievements) state = { ...state, achievements: update.history };
+        if (update.unlocked) events.push({ type: 'achievementUnlocked', achievement: update.unlocked });
+        break;
+      }
+      case 'requestAchievements':
+        if (!restoring && catalog) events.push({ type: 'achievementsRequested' });
+        break;
+      case 'playSound':
+      case 'controlSound':
+        if (!restoring) events.push({ type: 'audioRequested', request });
+        break;
       case 'requestNarration':
         if (!isNarration(request.narration)) throw new TypeError('The module requested invalid narration.');
         events.push({ type: 'narrationRequested', narration: request.narration });

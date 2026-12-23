@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ImageDialog } from '../imagePicker/ImagePickerView';
 import { faMoon } from '@fortawesome/free-solid-svg-icons/faMoon';
 import { faBandage } from '@fortawesome/free-solid-svg-icons/faBandage';
 import { faSkull } from '@fortawesome/free-solid-svg-icons/faSkull';
@@ -33,6 +35,8 @@ function Meter({ meter, showValues }: { meter: ConditionMeter; showValues?: bool
 
 /** Shows module-owned conditions without applying gameplay rules. */
 export function ConditionStrip({ model }: { model: ConditionStripModel }) {
+  const [selected, setSelected] = useState<string>();
+  const badge = model.badges?.find(({ id }) => id === selected);
   return <div className="condition-strip" role="group" aria-label="Character condition">
     <div className="condition-meters">
       {model.meters.map((meter) => <Meter key={meter.id} meter={meter} showValues />)}
@@ -45,8 +49,18 @@ export function ConditionStrip({ model }: { model: ConditionStripModel }) {
         <span key={id} data-state={state}><MenuIcon definition={icons[icon]} />{text}</span>)}
     </div>}
     {Boolean(model.badges?.length) && <ul className="condition-badges" aria-label="Active conditions">
-      {model.badges?.map(({ id, label, icon }) =>
-        <li key={id}><MenuIcon definition={icons[icon]} />{label}</li>)}
+      {model.badges?.map(({ id, label, icon, details }) =>
+        <li key={id}>{details?.length ? <button type="button" aria-haspopup="dialog"
+          onClick={() => setSelected(id)}><MenuIcon definition={icons[icon]} />{label}</button>
+          : <><MenuIcon definition={icons[icon]} />{label}</>}</li>)}
     </ul>}
+    {badge?.details && <ImageDialog title={badge.label} lightDismiss className="condition-details"
+      onClose={() => setSelected(undefined)}>
+      <ul>{badge.details.map(({ id, name, bodyPart, source, effect, treatment }) => <li key={id}>
+        <strong>{name}{bodyPart ? ' · ' + bodyPart : ''}</strong>
+        {source && <p>{source}</p>}
+        <p>{effect} {treatment}</p>
+      </li>)}</ul>
+    </ImageDialog>}
   </div>;
 }

@@ -87,9 +87,9 @@ test('cable failure leaves you on the near side and another route remains usable
   expect(failed.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
     toast: expect.objectContaining({ presentation: 'scene-result',
       message: 'The cable shocks you. Take a 1-point wound and lose 1 Health.',
-      detail: 'Condition acquired: Wounded.' }) }));
+      detail: expect.stringContaining('Electrical Burn') }) }));
   expect(module.gameLog?.(failed.state)).toContainEqual(expect.objectContaining({
-    text: 'Condition acquired: Wounded.',
+    text: expect.stringContaining('Electrical Burn'),
   }));
   expect(failed.state.currentRoomId).toBe('AA');
   expect(failed.state.moduleState).toMatchObject({

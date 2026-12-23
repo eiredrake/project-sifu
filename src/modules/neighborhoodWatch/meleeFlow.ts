@@ -1,3 +1,4 @@
+import { activeTraumas, addTrauma, traumaDefinition, traumaFields, traumaTotal } from './traumas';
 import { encounterEnded, isProtectedChild } from './encounterInteractions';
 import { wornImmunities } from './wornProtection';
 import { availableCover } from './cover';
@@ -177,6 +178,9 @@ function playerFighter(session: NeighborhoodWatchState, unexpected = false): Fig
     skills: Object.fromEntries(fields.skills.flatMap((entry) => typeof entry === 'string'
       ? [] : [[entry.id.toLowerCase(), entry.rating]])),
     wornImmunities: session.capacityGear?.ears ? wornImmunities(session) : undefined,
+    traumaAttackPenalty: traumaTotal(fields, 'attackPenalty'),
+    traumaDefensePenalty: traumaTotal(fields, 'defensePenalty'),
+    stunned: activeTraumas(fields).some((entry) => !entry.stunSpent && traumaDefinition(entry.kind).stun),
     roomToEvade: true };
 }
 
@@ -195,6 +199,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
   let highlight: SceneLogEntry | undefined;
   let nextScene = scene;
   let coverWear: string | undefined;
+  let wound: ReturnType<typeof rollFight>['wound'];
   if (action.startsWith('melee:spawn:')) {
     if (!debugSpawn || inMelee(scene) || (fight?.escaped && fight.fighters.enemy.health > 0) ||
         session.character.fields.health <= 0) return;
@@ -213,11 +218,12 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
       : sceneAdversary(scene.encounter);
     if (action !== 'melee:start' || !enemy || session.character.fields.health <= 0) return;
     fight = startFight(playerFighter(session), enemy);
+    if (scene.melee?.woundInflicted) fight = { ...fight, woundInflicted: true };
     lines = [enemy.name + ' is ready to fight. Roll initiative.'];
   } else if (action === 'melee:roll' && face !== undefined &&
       ['initiative', 'attack', 'damage', 'absorb'].includes(fight.phase)) {
     const rolled = rollFight(fight, face, scene.cover);
-    ({ fight, lines, continuation, immunityMessage, coverWear, result } = rolled);
+    ({ fight, lines, continuation, immunityMessage, coverWear, result, wound } = rolled);
     if (fight.phase === 'defend') {
       const cover = availableCover(scene.cover, 'player');
       const available = defenses(fight.fighters.player, fight.fighters.enemy.weapon, cover);
@@ -226,7 +232,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
         available.find((defense) => defense === session.defaultDefense);
       if (preferred || available.length === 0) {
         const resolved = resolveIncomingAttack(fight, preferred || undefined, cover);
-        ({ fight, immunityMessage, coverWear, result } = resolved);
+        ({ fight, immunityMessage, coverWear, result, wound } = resolved);
         lines = [...lines, ...resolved.lines];
       }
     }
@@ -259,7 +265,7 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     const selected = available.find((defense) => action === 'melee:' + defense);
     if (!selected) return;
     if (selected !== 'Cover') defaultDefense = selected;
-    ({ fight, lines, immunityMessage, coverWear, result } = resolveIncomingAttack(fight, selected, cover));
+    ({ fight, lines, immunityMessage, coverWear, result, wound } = resolveIncomingAttack(fight, selected, cover));
   } else return;
   if (coverWear && nextScene.cover) {
     nextScene = { ...nextScene, cover: nextScene.cover.map((object) => object.id === coverWear
@@ -281,9 +287,21 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
     }));
     nextScene = { ...nextScene, visibleGear: [...(nextScene.visibleGear ?? []), ...loot] };
   }
-  fight = syncPlayerWeapon(session, fight);
+  if (wound) {
+    session = addTrauma(session, wound.kind, wound.source, wound.kind === 'jaw' ? 'jaw' : undefined);
+    if (wound.poison) session = addTrauma(session, 'poisoning', wound.source);
+  }
+  const fields = session.character.fields;
+  const spentStun = lines.includes('Stun costs you your turn.');
+  const updatedFields = spentStun ? traumaFields(fields, activeTraumas(fields).map((entry) =>
+    traumaDefinition(entry.kind).stun ? { ...entry, stunSpent: true } : entry)) : fields;
+  const player = fight.fighters.player;
+  fight = syncPlayerWeapon(session, { ...fight, fighters: { ...fight.fighters, player: { ...player,
+    traumaAttackPenalty: traumaTotal(updatedFields, 'attackPenalty'),
+    traumaDefensePenalty: traumaTotal(updatedFields, 'defensePenalty'),
+  } } });
   return { session: { ...session, defaultDefense,
-    character: { ...session.character, fields: { ...session.character.fields,
+    character: { ...session.character, fields: { ...updatedFields,
       health: fight.fighters.player.health, ...(xp > 0 ? { xp: (session.character.fields.xp ?? 0) + xp } : {}) } },
     scenes: { ...session.scenes, [scene.locationId]: { ...nextScene, melee: fight,
       log: [...(scene.log ?? []), ...lines,

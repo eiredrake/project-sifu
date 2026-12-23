@@ -1,4 +1,5 @@
-import { activeConditions } from './conditions';
+import { activeTraumas, addTrauma, treatTrauma, traumaDefinition, traumaMessage, traumaRestricts,
+  type TraumaKind } from './traumas';
 import { abandonSafehouse, canClaimBuilding, safehouseCount, safehouseEstablished, changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage, residentMissions } from './world';
 import { buyStoreItem, buyFoodAction, buyMaterialsAction, isHardwareStore, openStoreAction, shopPrompt, storeAtPlayer } from './store';
 import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl, startingSafehouse } from './occupants';
@@ -574,6 +575,8 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   return [
     ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...worldControls(session),
+    ...(scene && activeTraumas(session.character.fields).length ? [{ type: 'offerAction' as const,
+      actionId: 'world:trauma', label: 'Treat Trauma', dashboardIcon: '⚕' }] : []),
     ...(scene ? [{ type: 'offerAction' as const, actionId: 'world:wait',
       label: 'Wait', dashboardIcon: '⌛' }] : []),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
@@ -726,14 +729,16 @@ function handleRoad(session: NeighborhoodWatchState, actionId: string, face?: nu
     notice: ['The sound came from the north.', 'You cannot tell where the sound came from.'],
   } as const;
   const crossed = success && (id === 'dash' || id === 'push');
-  const next = success ? crossed ? cleared : session : { ...session, character: {
+  let next = success ? crossed ? cleared : session : { ...session, character: {
     ...session.character, fields: { ...fields,
       ...(id === 'dash' || id === 'push' || id === 'sinkhole'
         ? { health: Math.max(0, fields.health - 1) } : {}),
-      ...(id === 'dash' || id === 'sinkhole' ? { wounds: (fields.wounds ?? 0) + 1 } : {}),
-      ...(id === 'wade' ? { conditions: [...new Set([...(fields.conditions ?? []), 'Diseased'])] } : {}),
+
     },
   } };
+  const trauma = { dash: 'shock', push: 'burn', sinkhole: 'bruise', wade: 'infection', notice: undefined } as const;
+  const kind = trauma[id];
+  if (!success && kind) next = addTrauma(next, kind, 'Road · ' + id);
   const message = outcomes[id][success ? 0 : 1];
   return [...finishRoad(next, { ...scene, roadEvent: resolved }, message, crossed ? event.target : undefined),
     eventResult(message, success)];
@@ -883,25 +888,22 @@ function handleAlley(
   const saveFields = (nextFields: typeof fields): NeighborhoodWatchState => ({
     ...session, character: { ...session.character, fields: nextFields },
   });
-  const wounded = () => saveFields({
-    ...fields, health: Math.max(0, fields.health - 1), wounds: (fields.wounds ?? 0) + 1,
-  });
+  const wounded = (kind: TraumaKind, source: string, bodyPart?: string) =>
+    addTrauma(saveFields({ ...fields, health: Math.max(0, fields.health - 1) }), kind, source, bodyPart);
   /** Saves the Alley check outcome and presents the same message to the player. */
   const finishCheck = (updated: NeighborhoodWatchState, outcome: AlleyEvent, message: string) =>
     [...finishAlley(updated, scene, outcome, message), eventResult(message, success)];
   switch (checkId) {
-    case 'avoid': return finishCheck(success ? session : wounded(), resolved,
+    case 'avoid': return finishCheck(success ? session : wounded('concussion', 'Falling Fire Escape', 'head'), resolved,
       success ? 'You dodge the falling ladder.' : 'The ladder hits you. Take a 1-point wound and lose 1 Health.');
-    case 'wade': return finishCheck(success ? session : saveFields({ ...fields,
-      conditions: [...new Set([...(fields.conditions ?? []), 'Diseased'])],
-    }), resolved, success ? 'You wade through without getting sick.' : 'You wade through and become diseased.');
+    case 'wade': return finishCheck(success ? session : addTrauma(session, 'infection', 'Flooded Drain'), resolved, success ? 'You wade through without getting sick.' : 'You wade through and become diseased.');
     case 'notice': return finishCheck(session, resolved,
       success ? 'You spot a clue: a brass key tag marked “Laundry 3” beside the last print.' : 'You find nothing further.');
     case 'lockpick': return finishCheck(success ? cleared : session,
       success ? resolved : { ...resolved, resolved: false },
       success ? 'You pick the lock and reopen the service gate.' : 'The service gate stays shut.');
     case 'push': {
-      if (!success || !event.target) return finishCheck(wounded(), resolved,
+      if (!success || !event.target) return finishCheck(wounded('burn', 'Dumpster Fire'), resolved,
         'The fire drives you back. Take a 1-point wound and lose 1 Health.');
       const message = 'You get past the smoke. The route is usable.';
       const [saved] = finishAlley(cleared, scene, resolved, message);
@@ -948,6 +950,11 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
 const moduleDefinition = {
+  achievements: { scope: 'neighborhood-watch', entries: [{
+    id: 'help-the-neighborhood', name: 'Help the Neighborhood',
+    description: 'Complete three jobs for safehouse residents.', target: 3,
+    celebration: { text: 'You completed three jobs for safehouse residents.' },
+  }] },
   introduction: {
     title: 'INTRODUCTION',
     mode: 'scroll',
@@ -1043,6 +1050,9 @@ const moduleDefinition = {
       }
       if (request.actionType === 'buy-supplies') {
         return [{ type: 'requestForm', form: shopPrompt(combatSession) }];
+      }
+      if (traumaRestricts(combatSession.character.fields, 'talk')) {
+        return [eventResult('You can’t talk. Seek medical attention at a hospital.', false)];
       }
       const atSafehouse = Boolean(combatSession.world?.locations[combatSession.currentLocationId]?.safehouse);
       const tasks = atSafehouse ? residentMissions(combatSession) : [];
@@ -1387,6 +1397,33 @@ const moduleDefinition = {
     if (request.type === 'actionSelected' && combatSession &&
         (request.actionId.startsWith('mission:') || request.actionId.startsWith('world:'))) {
       const [verb, index] = request.actionId.slice('world:'.length).split(':');
+      if (verb === 'trauma' || verb === 'treat-trauma') {
+        if (!activeScene || request.state.pendingRoll || request.state.currentRoomId !== combatSession.currentLocationId) {
+          throw new Error('Finish the current action before treating a trauma.');
+        }
+        const atHospital = activeScene.locationType === 'Hospital' &&
+          (combatSession.world?.locations[combatSession.currentLocationId]?.condition !== 'ruined') &&
+          !combatSession.world?.locations[combatSession.currentLocationId]?.danger;
+        if (verb === 'trauma') {
+          const fields = activeTraumas(combatSession.character.fields).flatMap((trauma) => {
+            const { name, treatment } = traumaDefinition(trauma.kind);
+            const allowed = atHospital || combatSession.inventory.some(({ itemId, quantity }) => itemId === treatment && quantity > 0);
+            return [{ kind: 'display' as const, id: 'detail:' + trauma.id, label: '', value: traumaMessage(trauma) },
+              ...(allowed ? [{ kind: 'choice' as const, id: 'treat:' + trauma.id, label: 'Treat ' + name,
+                description: '', preview: '', action: { id: 'world:treat-trauma:' + trauma.id, label: 'Treat ' + name },
+              }] : [])];
+          });
+          return [{ type: 'requestForm', form: { id: 'treat-trauma', title: 'Treat Trauma',
+            presentation: 'prompt', submitLabel: '', fields } }];
+        }
+        const id = Number(index);
+        const trauma = activeTraumas(combatSession.character.fields).find((entry) => entry.id === id);
+        if (!trauma) throw new Error('That trauma is no longer active.');
+        const treated = treatTrauma(combatSession, id, atHospital);
+        const message = traumaDefinition(trauma.kind).name + ' has been treated.';
+        const updated = logSurvival(treated, [message]);
+        return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated), eventResult(message, true)];
+      }
       let next: NeighborhoodWatchState;
       const construction = request.actionId.startsWith('mission:complete:claim:');
       if (construction || ['claim', 'abandon', 'confirm-abandon'].includes(verb)) {
@@ -1421,6 +1458,14 @@ const moduleDefinition = {
       }
       if (request.actionId.startsWith('mission:')) {
         next = changeMission(combatSession, request.actionId);
+        const questId = request.actionId.slice('mission:complete:'.length);
+        if (request.actionId.startsWith('mission:complete:') && /^(food|water|repair):/.test(questId) &&
+            combatSession.world?.locations[combatSession.currentLocationId]?.safehouse === 'open') {
+          return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next), {
+            type: 'updateAchievement', id: 'help-the-neighborhood', eventId: questId,
+            change: { kind: 'increment', value: 1 },
+          }];
+        }
         if (construction) {
           const message = safehouseEstablished + ' ' + safehouseCount(next);
           next = logSurvival(next, [message]);
@@ -1466,7 +1511,8 @@ const moduleDefinition = {
           const resting = verb === 'rest';
           const advanced = advanceSurvival(combatSession, resting ? survivalBalance.restTicks : 1, resting);
           const advancedFields = advanced.session.character.fields;
-          const entries = [resting ? 'You rest in the safehouse.' : 'You wait for a while.', ...advanced.entries];
+          const entries = [resting ? (advancedFields.health > 0 ? 'You rest in the safehouse.' : 'Your rest is interrupted.')
+            : 'You wait for a while.', ...advanced.entries];
           const recovered = resting && advancedFields.health > 0 ? { ...advanced.session,
             character: { ...advanced.session.character,
               fields: { ...advancedFields, power: poolMaximum(advancedFields, 'power') } },
@@ -1476,7 +1522,7 @@ const moduleDefinition = {
             ...entries.map((entry) => logText(entry))];
         }
         next = { ...combatSession, character: { ...combatSession.character,
-          fields: { ...fields, health: poolMaximum(fields, 'health'), wounds: 0 },
+          fields: { ...fields, health: poolMaximum(fields, 'health') },
         } };
       }
       return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next)];
@@ -1663,13 +1709,17 @@ const moduleDefinition = {
         const outcome = check.success ? 'You dodge cleanly.' : wounds === 2
           ? 'The car hits you. You suffer a major wound and a broken limb.'
           : 'You are clipped by the car and suffer a minor wound.';
-        const nextFields = { ...fields, health: Math.max(0, fields.health - wounds),
-          wounds: (fields.wounds ?? 0) + wounds,
-          ...(flaw ? { flaws: [...(fields.flaws ?? []), flaw], banes: [...fields.banes, flaw] } : {}) };
+        const nextFields = { ...fields, health: Math.max(0, fields.health - wounds), wounds: fields.wounds ?? 0 };
         const nextScene = { ...scene, dodgeResolved: true, dodgeOutcome: outcome, dodgeDice: check.dice,
           log: [...sceneHistory(scene), outcome] };
-        const updated = { ...session, character: { ...session.character, fields: nextFields },
+        const saved = { ...session, character: { ...session.character, fields: nextFields },
           scenes: { ...session.scenes, [locationId]: nextScene } };
+        const injured = wounds ? addTrauma(saved, wounds === 2 ? 'limb' : 'bruise', 'Skidding car',
+          wounds === 2 ? 'leg' : undefined) : saved;
+        const updated = flaw ? { ...injured, character: { ...injured.character, fields: {
+          ...injured.character.fields, flaws: [...new Set([...(fields.flaws ?? []), flaw])],
+          banes: [...new Set([...fields.banes, flaw])],
+        } } } : injured;
         return [
           { type: 'replaceModuleState', moduleState: updated },
           ...locationRequests(updated, false),
@@ -1750,11 +1800,11 @@ function reportNewConditions(previous: NeighborhoodWatchState, responses: readon
   const replacement = [...responses].reverse().find(({ type }) => type === 'replaceModuleState');
   if (replacement?.type !== 'replaceModuleState') return responses;
   const next = replacement.moduleState as NeighborhoodWatchState;
-  const before = new Set(activeConditions(previous.character.fields).map(({ id }) => id));
-  const labels = activeConditions(next.character.fields).filter(({ id }) => !before.has(id)).map(({ label }) => label);
-  if (!labels.length) return responses;
+  const before = new Set(activeTraumas(previous.character.fields).map(({ id }) => id));
+  const acquired = activeTraumas(next.character.fields).filter(({ id }) => !before.has(id));
+  if (!acquired.length) return responses;
 
-  const message = 'Condition acquired: ' + labels.join(', ') + '.';
+  const message = acquired.map(traumaMessage).join(' ');
   const id = next.currentLocationId;
   const scene = next.scenes?.[id];
   const moduleState = scene ? { ...next, scenes: { ...next.scenes,

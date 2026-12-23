@@ -1,3 +1,4 @@
+import { traumaDefinition, type TraumaKind } from './traumas';
 import { brawlingSkill, canonicalSkillId } from './skillIds';
 import scarecrowImage from './scarecrow.webp';
 import { groundedAdversary } from './groundedAdversaries';
@@ -21,6 +22,8 @@ export type Weapon = {
   readonly name: string;
   readonly skill: string;
   readonly damage: number;
+  readonly wound?: TraumaKind;
+  readonly poisonOnWound?: boolean;
   readonly type: DamageType;
   readonly fixedDamage?: number;
   readonly ranged?: boolean;
@@ -43,6 +46,9 @@ export type Fighter = Pick<Adversary, 'tags'> & {
   readonly skills: Readonly<Record<string, number>>;
   readonly weapon: Weapon;
   readonly roomToEvade: boolean;
+  readonly traumaAttackPenalty?: number;
+  readonly traumaDefensePenalty?: number;
+  readonly stunned?: boolean;
   readonly martialArtist?: boolean;
   readonly masterMartialArtist?: boolean;
   readonly ammunition?: number;
@@ -76,6 +82,8 @@ export type Fight = {
   readonly coverId?: string;
   readonly incomingAttack?: { readonly total: number; readonly dice: readonly number[] };
   readonly naturalTenHit?: true;
+  readonly woundInflicted?: true;
+  readonly woundEligible?: boolean;
   readonly remaining?: number;
   readonly damageReduced?: boolean;
   readonly escaped?: boolean;
@@ -231,7 +239,7 @@ export function defenses(defender: Fighter, attack: Weapon, cover?: CoverObject)
 /** Calculates the fixed hit threshold for the chosen defense. */
 export function hitTarget(defender: Fighter, defense?: Defense, side: Side = 'player'): number {
   if (side === 'enemy') return adversaryDefenseBase;
-  return defenseBaseline + defender.dexterity + (defense === 'Dodge' ? skill(defender, 'dodge')
+  return defenseBaseline + defender.dexterity - (defender.traumaDefensePenalty ?? 0) + (defense === 'Dodge' ? skill(defender, 'dodge')
     : defense === 'Parry' ? defenseSkill(defender) + (defender.masterMartialArtist ? 2 : 0) : 0);
 }
 
@@ -241,7 +249,8 @@ export function rollBonus(fight: Fight): number {
   const defender = fight.fighters[opponent(fight.acting)];
   switch (fight.phase) {
     case 'initiative': return attacker.reaction + (attacker.initiativeModifier ?? 0);
-    case 'attack': return attacker.dexterity + skill(attacker, attacker.weapon.skill) + modifier(attacker);
+    case 'attack': return attacker.dexterity + skill(attacker, attacker.weapon.skill) + modifier(attacker) -
+      (attacker.traumaAttackPenalty ?? 0);
     case 'damage': return attacker.weapon.damage +
       (attacker.weapon.ranged ? skill(attacker, 'projectiles') : attacker.strength);
     case 'absorb': return fight.defense === 'Block' ? defender.strength + defenseSkill(defender) +
@@ -267,7 +276,7 @@ export function startFight(player: Fighter, enemy: Fighter, surprised?: Side): F
 /** Clears the previous attack and starts the next combatant’s turn. */
 function turn(fight: Fight, acting: Side): Fight {
   return { ...fight, acting, phase: acting === 'player' ? 'turn' : 'attack',
-    dice: [], naturalTenHit: undefined, remaining: undefined, damageReduced: undefined, defense: undefined, coverId: undefined, incomingAttack: undefined };
+    dice: [], naturalTenHit: undefined, woundEligible: undefined, remaining: undefined, damageReduced: undefined, defense: undefined, coverId: undefined, incomingAttack: undefined };
 }
 
 /** Announces the committed enemy attack before the dice UI receives its prompt. */
@@ -289,7 +298,14 @@ function enterTurn(fight: Fight, index: number, round: number, lines: readonly s
       [...roundLines, message]);
   }
   const next = turn({ ...fight, round }, acting);
-  if (acting === 'player') return { fight: next, lines: [...roundLines, 'Your turn!'] };
+  if (acting === 'player') {
+    const player = next.fighters.player;
+    if (player.stunned) {
+      return enterTurn({ ...next, fighters: { ...next.fighters, player: { ...player, stunned: false } } },
+        1 - index, index === 1 ? round + 1 : round, [...roundLines, 'Stun costs you your turn.']);
+    }
+    return { fight: next, lines: [...roundLines, 'Your turn!'] };
+  }
   const enemy = next.fighters.enemy;
   const announcement = [...roundLines, incomingAttackAnnouncement(next)];
   if (!enemy.weapon.ranged) return { fight: next, lines: announcement };
@@ -330,15 +346,25 @@ export function playerAttackPhrase(weapon: Weapon): string {
 }
 
 export type Step = { readonly fight: Fight; readonly lines: readonly string[]; readonly continuation?: boolean;
-  readonly immunityMessage?: string; readonly coverWear?: string; readonly result?: CombatResult };
+  readonly immunityMessage?: string; readonly coverWear?: string; readonly result?: CombatResult;
+  readonly wound?: { readonly kind: TraumaKind; readonly source: string; readonly poison?: boolean } };
 
 /** Applies a single completed attack's damage and advances the saved turn. */
 function finishAttack(fight: Fight, damage: number, lines: readonly string[], reduced = false): Step {
   const side = opponent(fight.acting);
   const target = fight.fighters[side];
   const health = Math.max(0, target.health - damage);
-  const updated = { ...fight, fighters: { ...fight.fighters, [side]: { ...target, health } } };
   const loss = target.health - health;
+  const attacker = fight.fighters.enemy;
+  const wounds = { slashing: 'slash', piercing: 'puncture', blunt: 'bruise', fire: 'burn' } as const;
+  const damageType = attacker.weapon.type;
+  const kind = side === 'player' && loss > 0 && fight.woundEligible && !fight.woundInflicted
+    ? attacker.weapon.wound ?? (damageType === 'sound' ? undefined : wounds[damageType]) : undefined;
+  const wound = kind ? { kind, source: attacker.name + ' · ' + attacker.weapon.name,
+    poison: attacker.weapon.poisonOnWound } : undefined;
+  const updated = { ...fight, woundInflicted: wound ? true as const : fight.woundInflicted,
+    fighters: { ...fight.fighters, [side]: { ...target, health,
+      stunned: target.stunned || (kind ? traumaDefinition(kind).stun : undefined) } } };
   const subject = side === 'player' ? 'You' : target.name;
   const verb = side === 'player' ? ' take ' : ' takes ';
   const outcome = [...lines, loss === 0 ? subject + ' took no damage.'
@@ -357,7 +383,7 @@ function finishAttack(fight: Fight, damage: number, lines: readonly string[], re
     ? [...outcome, result.title + ' ' + result.detail] : outcome;
   const next = health === 0 ? { fight: { ...updated, phase: 'finished' as const, dice: [], naturalTenHit: undefined },
     lines: [...logged, `${target.name} can no longer fight.`] } : advanceTurn(updated, logged);
-  return { ...next, result };
+  return { ...next, result, wound };
 }
 
 /** Applies cover and damage traits to either rolled or authored damage. */
@@ -418,7 +444,7 @@ function resolveHit(fight: Fight, total: number, math: string, objects?: readonl
     const damage = attacker.weapon.fixedDamage;
     if (fight.acting === 'enemy' && damage !== undefined) {
       lines.push(attacker.name + ' deals ' + damage + ' ' + attacker.weapon.type + ' damage before mitigation.');
-      return resolveDamage(fight, damage, lines, objects);
+      return resolveDamage({ ...fight, woundEligible: firstFace === 10 }, damage, lines, objects);
     }
     return { fight: { ...fight, phase: 'damage',
       naturalTenHit: fight.acting === 'player' && firstFace === 10 ? true : undefined }, lines };
@@ -443,7 +469,7 @@ export function resolveIncomingAttack(fight: Fight, defense?: Defense, cover?: C
   const bonus = rollBonus({ ...fight, phase: 'attack' });
   return resolveHit({ ...fight, incomingAttack: undefined, defense,
     coverId: defense === 'Cover' ? cover?.id : undefined }, attack.total,
-    attack.dice.join(' + ') + ' + ' + bonus + ' = ' + attack.total, cover ? [cover] : undefined);
+    attack.dice.join(' + ') + ' + ' + bonus + ' = ' + attack.total, cover ? [cover] : undefined, attack.dice[0]);
 }
 
 /** Advances one die without resolving a stage until all exploding dice are in. */
@@ -476,7 +502,7 @@ export function rollFight(fight: Fight, face: number, objects?: readonly CoverOb
           lines: [attacker.name + ' attack roll: ' + math + '.'] };
       }
       return resolveHit(next, total, math, objects, dice[0]);
-    case 'damage': return resolveDamage(next, total, [], objects);
+    case 'damage': return resolveDamage({ ...next, woundEligible: fight.acting === 'enemy' && dice[0] === 10 }, total, [], objects);
     case 'absorb': {
       const remaining = fight.remaining ?? 0;
       const absorbed = Math.max(0, total);

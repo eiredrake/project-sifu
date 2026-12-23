@@ -3,6 +3,8 @@ import { defaultNarrationPreferences, isNarrationPreferences, type NarrationPref
 import type { EngineResult } from '../engine/applyModuleRequests';
 import { isModuleMap } from '../engine/controls/mapgrid/mapModel';
 import type { GameModule } from '../engine/gameModule';
+import { isRuntimeEvent, type EngineEvent } from '../engine/engineEvents';
+import { validAchievementHistory } from '../engine/achievements';
 import { restoreSession } from '../engine/session';
 import { isItemActionType } from '../engine/actionableItems';
 
@@ -70,10 +72,10 @@ export function moduleNarrationPreferences(library: GameLibrary, moduleId: strin
     ? library.narration[moduleId] : defaultNarrationPreferences;
 }
 
-/** Keeps reader requests transient. */
-export function withoutNarration(snapshot: EngineResult): EngineResult {
-  return snapshot.events.some(({ type }) => type === 'narrationRequested')
-    ? { ...snapshot, events: snapshot.events.filter(({ type }) => type !== 'narrationRequested') } : snapshot;
+/** Keeps reader requests, audio, and achievement celebrations out of saves. */
+export function withoutTransientEffects(snapshot: EngineResult): EngineResult {
+  const persistent = (event: EngineEvent) => event.type !== 'narrationRequested' && !isRuntimeEvent(event);
+  return snapshot.events.every(persistent) ? snapshot : { ...snapshot, events: snapshot.events.filter(persistent) };
 }
 
 /**
@@ -95,7 +97,7 @@ export function replaceGame(library: GameLibrary, game: SavedGame): GameLibrary 
  */
 export function updateGame(game: SavedGame, snapshot: EngineResult, module: GameModule): SavedGame {
   const name = game.useCharacterTitle ? module.gameViews?.character(snapshot.state)?.name : undefined;
-  const stored = withoutNarration(snapshot);
+  const stored = withoutTransientEffects(snapshot);
   return name ? { ...game, snapshot: stored, title: name, useCharacterTitle: false } : { ...game, snapshot: stored };
 }
 
@@ -138,7 +140,7 @@ export function validateSnapshot(snapshot: unknown, module: GameModule): asserts
         typeof pendingRoll.actionId !== 'string' || !pendingRoll.actionId.trim() ||
         (pendingRoll.owner !== undefined && pendingRoll.owner !== 'player' && pendingRoll.owner !== 'adversary') ||
         typeof pendingRoll.diceExpression !== 'string' || !pendingRoll.diceExpression.trim())) ||
-      !snapshot.events.every(validEvent)) {
+      !validAchievementHistory(snapshot.state.achievements) || !snapshot.events.every(validEvent)) {
     throw new TypeError('Invalid saved room, roll, or game controls.');
   }
   module.gameViews?.validate((snapshot as EngineResult).state);

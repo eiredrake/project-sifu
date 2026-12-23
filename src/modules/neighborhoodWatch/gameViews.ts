@@ -1,3 +1,4 @@
+import { validTraumas } from './traumas';
 import { activeConditions } from './conditions';
 import { survivalMeters } from './survival';
 import { isNeighborhoodWorld } from './world';
@@ -153,6 +154,7 @@ function readState(state: GameState): NeighborhoodWatchState {
         return !Object.hasOwn(fields, key) ||
           (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5);
       }) ||
+      !validTraumas(session.character.fields.traumas, session.character.fields.traumaSequence) ||
       (session.character.fields.conditions !== undefined &&
         (!Array.isArray(session.character.fields.conditions) ||
           !session.character.fields.conditions.every((condition: unknown) =>

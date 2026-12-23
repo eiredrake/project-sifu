@@ -1,0 +1,46 @@
+.achievement-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  border-color: var(--achievement-accent, var(--accent));
+  background: var(--achievement-background, var(--surface));
+}
+
+.achievement-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.achievement-unlock { text-align: center; }
+
+.achievement-unlock .shared-image-trigger { align-self: center; }
+
+.achievement-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.achievement-list article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  margin-block-end: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.achievement-list h3,
+.achievement-list p { margin-block: 0 .4rem; }
+
+.achievement-artwork {
+  display: block;
+  width: auto;
+  max-inline-size: min(8rem, 100%);
+  max-block-size: 8rem;
+  object-fit: contain;
+}
+
+.achievement-list progress { max-inline-size: 100%; }

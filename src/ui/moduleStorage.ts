@@ -1,3 +1,4 @@
+import { validAchievementCatalog } from '../engine/achievements';
 import { isNarration } from '../engine/controls/narration/narration';
 import { neighborhoodWatchReleaseHashes } from './legacyBundledModules';
 import { defaultModuleId, retiredDemoId } from './moduleDefaults';
@@ -313,6 +314,9 @@ export async function loadModule(id: string): Promise<{
         typeof gameModule.handleRequest !== 'function') {
       throw new TypeError('The entry must export a game module with roomIds and handleRequest.');
     }
+    if (gameModule.achievements !== undefined && !validAchievementCatalog(gameModule.achievements)) {
+      throw new TypeError('The module supplied an invalid achievement catalog.');
+    }
     const views = gameModule.gameViews;
     if (views && (typeof views.validate !== 'function' || typeof views.character !== 'function' ||
         typeof views.map !== 'function' || typeof views.renameCharacter !== 'function')) {
@@ -326,6 +330,7 @@ export async function loadModule(id: string): Promise<{
       gameModule: {
         gameViews: views,
         introduction: gameModule.introduction,
+        achievements: gameModule.achievements && { ...gameModule.achievements, scope: manifest.id },
         missions: typeof gameModule.missions === 'function' ? gameModule.missions.bind(gameModule) : undefined,
         gameLog: typeof gameModule.gameLog === 'function' ? gameModule.gameLog.bind(gameModule) : undefined,
         setupStatus: typeof gameModule.setupStatus === 'function'

@@ -1,3 +1,4 @@
+import { activeTraumas, traumaDefinition, traumaFields, traumaRestricts } from './traumas';
 import type { ConditionStripModel } from '../../engine/controls/conditionStrip/conditionModel';
 import { readGameLog, sceneHistory } from './sceneHistory';
 import { hasCreationTrait } from './creationTraits';
@@ -71,7 +72,8 @@ function satisfyRation(session: NeighborhoodWatchState, ration: Ration): Neighbo
 /** Consumes a ration directly from a discovery only if its need is already unmet. */
 export function consumeFoundRation(session: NeighborhoodWatchState, itemId: string) {
   const ration = rations.find((entry) => entry.itemId === itemId);
-  if (!ration || !missedRations(session).has(ration.itemId)) return undefined;
+  if (!ration || traumaRestricts(session.character.fields, itemId === 'food' ? 'eat' : 'drink') ||
+      !missedRations(session).has(ration.itemId)) return undefined;
   return { session: satisfyRation(session, ration), message: ration.use };
 }
 
@@ -80,6 +82,9 @@ export function useRation(session: NeighborhoodWatchState, index: number): Neigh
   const stack = session.inventory[index];
   const ration = rations.find(({ itemId }) => itemId === stack?.itemId);
   if (!stack || !ration) throw new Error('That ration stack is no longer available.');
+  if (traumaRestricts(session.character.fields, ration.itemId === 'food' ? 'eat' : 'drink')) {
+    throw new Error('Your injury prevents you from consuming this. Seek medical attention at a hospital.');
+  }
   const inventory = [...session.inventory];
   consume(inventory, index);
   return logSurvival(satisfyRation({ ...session, inventory }, ration),
@@ -111,17 +116,39 @@ export function advanceSurvival(session: NeighborhoodWatchState, ticks: number, 
   const entries: SceneLogEntry[] = [];
   const fields = session.character.fields;
   let health = fields.health;
+  let fatalTrauma: string | undefined;
+  let traumas = activeTraumas(fields).map((trauma) => {
+    const { duration } = traumaDefinition(trauma.kind);
+    return duration && trauma.expiresAt === undefined ? { ...trauma, expiresAt: clock.elapsed + duration } : trauma;
+  });
+  let elapsedTicks = 0;
   let time = session.time ?? startTime(() => 0);
   const missed = missedRations(session);
   for (let tick = 0; tick < ticks && health > 0; tick += 1) {
+    elapsedTicks += 1;
     clock.elapsed += 1;
     time = advanceTime(time);
+    for (const trauma of traumas) {
+      const { name, healthLoss } = traumaDefinition(trauma.kind);
+      if (!healthLoss || health <= 0) continue;
+      const loss = Math.min(health, healthLoss);
+      health -= loss;
+      entries.push({ text: name + ': You lose ' + loss + ' Health.', emphasis: 'warning' });
+      if (!health) fatalTrauma = name;
+    }
+    const expired = traumas.filter(({ expiresAt }) => expiresAt !== undefined && expiresAt <= clock.elapsed);
+    for (const trauma of expired) {
+      entries.push(traumaDefinition(trauma.kind).name + ' wears off.');
+    }
+    if (expired.length) traumas = traumas.filter((trauma) => !expired.includes(trauma));
+    if (fatalTrauma) break;
     if (!rest) clock.exhaustion = Math.min(survivalBalance.exhaustionLimit,
       clock.exhaustion + survivalBalance.exhaustionPerTick);
     for (const ration of rations) {
       if ((clock.elapsed - clock[ration.clock]) % rationInterval(session, ration) !== 0) continue;
       const index = inventory.findIndex(({ itemId }) => itemId === ration.itemId);
-      if (index >= 0) {
+      const restricted = traumaRestricts(fields, ration.itemId === 'food' ? 'eat' : 'drink');
+      if (index >= 0 && !restricted) {
         consume(inventory, index);
         clock[ration.clock] = clock.elapsed;
         missed.delete(ration.itemId);
@@ -130,19 +157,27 @@ export function advanceSurvival(session: NeighborhoodWatchState, ticks: number, 
         missed.add(ration.itemId);
         const lostHealth = health > 0;
         health = Math.max(0, health - 1);
-        entries.push({ text: 'You’re out of ' + ration.itemId +
+        const reason = restricted ? 'Your injury prevents you from using ' : 'You’re out of ';
+        entries.push({ text: reason + ration.itemId +
           (lostHealth ? '. You lose 1 Health.' : '.'), emphasis: 'warning' });
       }
     }
   }
-  if (rest) clock.exhaustion = Math.max(0, clock.exhaustion - survivalBalance.restRecovery);
-  return { entries, session: { ...session, time, inventory, survival: clock,
-    missedRations: [...missed], character: { ...session.character, fields: { ...fields, health } } } };
+  if (rest && elapsedTicks === ticks && health > 0) {
+    clock.exhaustion = Math.max(0, clock.exhaustion - survivalBalance.restRecovery);
+  }
+  return { entries, session: { ...session, time, inventory, survival: clock, fatalTrauma,
+    missedRations: [...missed], character: { ...session.character,
+      fields: { ...(fields.traumas || traumas.length ? traumaFields(fields, traumas) : fields), health },
+    } } };
 }
 
 /** Commits one successful block of travel and the rations due on arrival. */
 export function travelTo(session: NeighborhoodWatchState, destination: LocationId): readonly ModuleRequest[] {
   const advanced = advanceSurvival(session, 1);
+  if (advanced.session.fatalTrauma) return [
+    { type: 'replaceModuleState', moduleState: logSurvival(advanced.session, advanced.entries) },
+  ];
   return [
     { type: 'replaceModuleState', moduleState: { ...advanced.session, currentLocationId: destination,
       previousLocationId: session.currentLocationId, blocksTraveled: (session.blocksTraveled ?? 0) + 1,

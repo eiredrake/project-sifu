@@ -1,3 +1,4 @@
+import type { Trauma } from './traumas';
 import type { CoverObject } from './cover';
 import type { NeighborhoodWorld } from './world';
 import type { ExtraGearId, StarterKitId } from './starterKits';
@@ -33,6 +34,8 @@ type StartingStats = Partial<SaveRatings> & {
   readonly purchasedSanityMax?: number;
   readonly insanityBanes?: readonly string[];
   readonly unspentPoints: number;
+  readonly traumas?: readonly Trauma[];
+  readonly traumaSequence?: number;
   readonly wounds?: number;
   readonly flaws?: readonly string[];
   readonly skills?: readonly RatedTrait[];
@@ -134,6 +137,7 @@ export type NeighborhoodWatchState = {
   readonly logOrder?: readonly string[];
   readonly arrivalLog?: readonly SceneLogEntry[];
   readonly selectedStartId?: LocationId;
+  readonly fatalTrauma?: string;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
   /** Amount paid per skill rank in the draft, indexed by rank minus one. */

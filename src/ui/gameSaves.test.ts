@@ -1,9 +1,11 @@
+import { establishHome } from '../modules/neighborhoodWatch/world';
+import { achievementKey } from '../engine/achievements';
 import { withCreationPoints } from '../modules/neighborhoodWatch/creationTestFixtures';
 import { expect, test } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../engine/session';
 import type { NeighborhoodWatchState } from '../modules/neighborhoodWatch/state';
 import { neighborhoodWatchModule as module } from '../modules/neighborhoodWatch/module';
-import { exportGame, importCharacter, importGame, importGameToLibrary, moduleNarrationPreferences, withoutNarration, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
+import { exportGame, importCharacter, importGame, importGameToLibrary, moduleNarrationPreferences, withoutTransientEffects, renameGame, resumeTarget, updateGame, type SavedGame } from './gameSaves';
 
 /** Creates a named save awaiting its first location roll. */
 function makeGame(): SavedGame {
@@ -172,9 +174,34 @@ test('full-game narration preferences apply to the imported module and survive s
 
 test('a reader opened by a module action does not get recorded in the game snapshot', () => {
   const snapshot = startSession(module);
-  const live = withoutNarration({ ...snapshot, events: [...snapshot.events, {
+  const live = withoutTransientEffects({ ...snapshot, events: [...snapshot.events, {
     type: 'narrationRequested', narration: { mode: 'scroll', title: 'A note',
       blocks: [{ kind: 'text', text: 'The message.' }] },
   }] });
   expect(live).toEqual(snapshot);
+});
+
+test('resident quest progress and an unlocked achievement survive a full game round trip', () => {
+  let game = makeGame();
+  const session = establishHome({ ...game.snapshot.state.moduleState as NeighborhoodWatchState,
+    world: { locations: {}, missions: {} } });
+  const catalog = module.achievements!;
+  const ids = ['food:AA', 'repair:AA', 'water:AA'];
+  game = { ...game, snapshot: { ...game.snapshot, state: { ...game.snapshot.state, pendingRoll: null, moduleState: {
+    ...session, inventory: [{ itemId: 'food', quantity: 2 }, { itemId: 'water', quantity: 2 },
+      { itemId: 'repair-supplies', quantity: 1 }],
+    character: { ...session.character, fields: { ...session.character.fields, skills: [{ id: 'mechanical', rating: 1 }] } },
+    world: { ...session.world!, missions: Object.fromEntries(ids.map((id) => [id, { home: 'AA', status: 'accepted' }])) },
+  } } } };
+  for (const [index, id] of ids.entries()) {
+    const result = selectAction(game.snapshot.state, 'mission:complete:' + id, module);
+    expect(result.events.filter(({ type }) => type === 'achievementUnlocked')).toHaveLength(index === 2 ? 1 : 0);
+    game = updateGame(game, result, module);
+    const copy = importGame(JSON.parse(JSON.stringify(exportGame(game))), game.moduleId, module, [], 'import');
+    game = { ...copy, snapshot: restoreSession(copy.snapshot, module) };
+    expect(game.snapshot.events.some(({ type }) => type === 'achievementUnlocked')).toBe(false);
+    expect(game.snapshot.state.achievements?.[achievementKey(catalog, 'help-the-neighborhood')].progress).toBe(index + 1);
+  }
+  expect(game.snapshot.state.achievements?.[achievementKey(catalog, 'help-the-neighborhood')].unlockDate)
+    .toEqual(expect.any(String));
 });

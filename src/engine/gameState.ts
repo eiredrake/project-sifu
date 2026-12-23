@@ -8,4 +8,5 @@ export type GameState<ModuleState = unknown> = {
   readonly pendingRoll: {readonly actionId: string; readonly diceExpression: string; readonly owner?: RollOwner } | null;
   /** Session data owned by the active module. */
   readonly moduleState?: ModuleState;
+  readonly achievements?: import('./achievements').AchievementHistory;
 };

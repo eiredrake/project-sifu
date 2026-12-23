@@ -1,3 +1,4 @@
+import { traumaTotal } from './traumas';
 import type { ModuleForm } from '../../engine/moduleForm';
 import { pointPreview, spendRatingPoints } from './customization';
 import type { NeighborhoodWatchState } from './state';
@@ -14,7 +15,8 @@ type Pool = typeof pools[number];
 
 /** Gets the maximum for a pool, inferring a usable maximum for older characters. */
 export function poolMaximum(fields: Fields, pool: Pool): number {
-  return fields[`${pool}Max`] ?? Math.max(poolBase, fields[pool]);
+  const maximum = fields[`${pool}Max`] ?? Math.max(poolBase, fields[pool]);
+  return pool === 'power' ? Math.max(0, maximum - traumaTotal(fields, 'maxPowerLoss')) : maximum;
 }
 
 /** Creates a pool maximum selector for character generation. */

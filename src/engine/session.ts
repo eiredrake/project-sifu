@@ -1,4 +1,5 @@
 import { applyModuleRequests, type EngineResult } from './applyModuleRequests';
+import { isRuntimeEvent } from './engineEvents';
 import { enterRoom } from './enterRoom';
 import type { EngineRequest } from './engineRequests';
 import type { GameModule } from './gameModule';
@@ -26,13 +27,14 @@ export function performAction(
  */
 export function runSessionRequest(gameModule: GameModule, request: SessionRequest): EngineResult {
   let result: EngineResult = { state: request.state, events: [] };
+  const restoring = request.type === 'sessionRestored';
   const instructions = gameModule.handleRequest?.(request) ?? [];
   for (const instruction of instructions) {
     if (instruction.type === 'enterRoom') {
-      const entry = enterRoom(result.state, instruction, gameModule);
+      const entry = enterRoom(result.state, instruction, gameModule, restoring);
       result = { state: entry.state, events: [...result.events, ...entry.events] };
     } else {
-      result = applyModuleRequests(result, [instruction]);
+      result = applyModuleRequests(result, [instruction], gameModule.achievements, restoring);
     }
   }
   return result;
@@ -57,6 +59,7 @@ export function startSession(gameModule: GameModule): EngineResult {
  * @returns The existing snapshot or the refreshed module response.
  */
 export function restoreSession(snapshot: EngineResult, gameModule: GameModule): EngineResult {
+  if (snapshot.events.some(isRuntimeEvent)) snapshot = { ...snapshot, events: snapshot.events.filter((event) => !isRuntimeEvent(event)) };
   const result = runSessionRequest(gameModule, { type: 'sessionRestored', state: snapshot.state });
   if (result.events.length === 0 && result.state === snapshot.state) return snapshot;
   if (result.events.length === 0) return { ...snapshot, state: result.state };

@@ -1,3 +1,4 @@
+import { traumaFields } from './traumas';
 import { hasTag } from '../../engine/tags';
 import { poolMaximum } from './creationOptions';
 import { locationIds, type LocationId } from './map';
@@ -45,6 +46,7 @@ function endGame(session: NeighborhoodWatchState, reason: string): NeighborhoodW
 /** Finds the source of a lethal hit and resolves the attacker’s unconscious-character outcome. */
 function unconsciousOutcome(session: NeighborhoodWatchState, shortage: boolean):
   'hospital' | string {
+  if (session.fatalTrauma) return 'You fall unconscious and die from ' + session.fatalTrauma + '.';
   if (shortage) return 'You fall unconscious and die from the ration shortage.';
   const scene = session.scenes?.[session.currentLocationId];
   const enemy = scene?.melee?.fighters.enemy;
@@ -127,9 +129,9 @@ export function respawn(session: NeighborhoodWatchState):
   const fields = session.character.fields;
   const sanityMax = fields.purchasedSanityMax ?? poolMaximum(fields, 'sanity');
   const restored = restoreStarterKit(session);
-  return { destination, session: relocate({ ...restored, gameOver: undefined, missedRations: [],
+  return { destination, session: relocate({ ...restored, gameOver: undefined, fatalTrauma: undefined, missedRations: [],
     lastManualDrinkBlock: undefined, lastManualMealBlock: undefined, survival: undefined,
-    character: { ...restored.character, fields: { ...fields, health: poolMaximum(fields, 'health'),
-      power: poolMaximum(fields, 'power'), purchasedSanityMax: sanityMax, sanityMax, sanity: sanityMax,
+    character: { ...restored.character, fields: { ...traumaFields(fields, []), health: poolMaximum(fields, 'health'),
+      power: poolMaximum(traumaFields(fields, []), 'power'), purchasedSanityMax: sanityMax, sanityMax, sanity: sanityMax,
       insanityBanes: [] } } }, destination, 'You respawn with your original starter loadout.') };
 }

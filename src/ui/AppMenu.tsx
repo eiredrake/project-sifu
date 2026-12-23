@@ -1,3 +1,4 @@
+import type { AudioSettingsApi } from './audioSettings';
 import { UpdateDialog } from './UpdateDialog';
 import { MissionJournal } from './MissionJournal';
 import { GameLog } from './GameLog';
@@ -31,6 +32,7 @@ type AppMenuProps = {
   readonly onThemeChange: (preferences: AppPreferences) => void;
   readonly library: ModuleLibrary;
   readonly dice: DiceSettingsApi;
+  readonly audio: AudioSettingsApi;
   readonly isRolling: boolean;
   readonly selection: GamePickerSelection;
   readonly onOpenGameView: (id: string, kind?: 'sheet' | 'inventory' | 'map') => void;
@@ -43,7 +45,7 @@ type AppMenuProps = {
  */
 export function AppMenu(props: AppMenuProps): ReactElement {
   const {
-    preferences, appearance, onThemeChange, library, isRolling, selection, dice, onOpenGameView,
+    preferences, appearance, onThemeChange, library, isRolling, selection, dice, audio, onOpenGameView,
   } = props;
   const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
@@ -149,6 +151,10 @@ export function AppMenu(props: AppMenuProps): ReactElement {
             {active && <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => setShowGameLog(true))}>
               View Game Log
+            </button>}
+            {active && library.opened?.gameModule.achievements && <button type="button" className="menu-entry"
+              aria-haspopup="dialog" onClick={() => runAction(() => library.showAchievements(active.id))}>
+              Achievements
             </button>}
             {active && library.opened?.gameModule.missions && <button type="button" className="menu-entry"
               aria-haspopup="dialog" onClick={() => runAction(() => setShowMissions(true))}>
@@ -265,6 +271,16 @@ export function AppMenu(props: AppMenuProps): ReactElement {
               </fieldset>
             )}
             {view === 'settings' && <DiceSettings api={dice} />}
+            {view === 'settings' && <fieldset className="theme-settings">
+              <legend>Audio</legend>
+              <label>Master volume
+                <input type="range" min={0} max={100} value={Math.round(audio.settings.volume * 100)}
+                  onChange={(event) => audio.setSettings({ ...audio.settings, volume: Number(event.target.value) / 100 })} />
+              </label>
+              <label><input type="checkbox" checked={audio.settings.muted}
+                onChange={(event) => audio.setSettings({ ...audio.settings, muted: event.target.checked })} /> Mute</label>
+              <button type="button" onClick={() => runAction(() => audio.service.stopAll())}>Stop audio</button>
+            </fieldset>}
             {view === 'settings' && <p><a href="/font-awesome-free-license.txt" onClick={() => runAction(() => {})}>Icon license</a></p>}
           </section>
         )}

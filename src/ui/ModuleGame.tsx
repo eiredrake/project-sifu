@@ -19,6 +19,8 @@ import { ActionMenu, NarrationItem } from './NarrationItem';
 import { ScenePrompt } from './ScenePrompt';
 import { EditButton } from './EditButton';
 import { GameOverDialog } from './GameOverDialog';
+import { isRuntimeEvent } from '../engine/engineEvents';
+import { AchievementPresentation } from '../engine/controls/achievements/AchievementPresentation';
 import { TextPrompt } from './TextPrompt';
 import { LiveMapLayout } from './LiveMapLayout';
 import { ActionButton } from '../engine/controls/actionButton/ActionButton';
@@ -79,6 +81,9 @@ type ModuleGameProps = {
   onStartNewGame?: () => void;
   readonly showMap: boolean;
   readonly onOpenInventory?: () => void;
+  readonly runtime?: readonly import('./useModuleLibrary').LiveGameEvent[];
+  readonly onConsumeRuntime?: (ids: readonly string[]) => void;
+  readonly audio?: import('../engine/audio/audioService').AudioService;
   readonly showButtonLabels?: boolean;
   readonly initial: EngineResult;
   readonly dicePreferences?: DicePreferences;
@@ -132,10 +137,11 @@ function present(result: EngineResult): PlayState {
  * @returns The current game screen.
  */
 export function ModuleGame({
-  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenInventory, showButtonLabels = false,
+  initial, onSave, onStartNewGame, onSaveCharacterImage, dicePreferences = defaultDicePreferences, onCharacterCreated, gameModule, appearance, preferences, disabled, onRollingChange, showMap, onOpenInventory, showButtonLabels = false, runtime, onConsumeRuntime, audio,
 }: ModuleGameProps): ReactElement {
   const preferenceResult = useMemo(() => applyModuleRequests(initial,
-    gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? []),
+    gameModule.handleRequest?.({ type: 'preferencesChanged', preferences, state: initial.state }) ?? [],
+    gameModule.achievements, true),
   [initial, gameModule, preferences]);
   const play = useMemo(() => present(preferenceResult), [preferenceResult]);
   const offeredPrompt = gameModule.scenePrompt?.(play.state);
@@ -236,8 +242,8 @@ export function ModuleGame({
         return field.kind === 'text' && draft?.kind === 'text' ? { ...field, value: draft.value } : field;
       }) } };
     });
-    const readingOnly = events.length > 0 && events.every(({ type }) => type === 'narrationRequested');
-    onSave({ state: result.state, events: readingOnly
+    const presentationOnly = events.length > 0 && events.every((event) => event.type === 'narrationRequested' || isRuntimeEvent(event));
+    onSave({ state: result.state, events: presentationOnly
       ? [...initial.events, ...events] : [...previousText, ...previousMap, ...previousPrompt, ...events] });
     setPlayError('');
     setRollInput('');
@@ -669,6 +675,10 @@ export function ModuleGame({
       </ScenePrompt> : !hideRollingPrompt && (map || currentRoomId === null) && actionControls}
       </>}
       </LiveMapLayout>
+      {runtime && onConsumeRuntime && audio && <AchievementPresentation
+        catalog={gameModule.achievements} history={state.achievements} events={runtime} audio={audio}
+        blocked={Boolean(disabled || pending || isRolling || settledRoll || showSceneDialog || prompt || gameOver)}
+        onConsume={onConsumeRuntime} />}
       {showQuestLog && gameModule.missions && <MissionJournal missions={gameModule.missions(state)}
         disabled={areControlsDisabled} notice={playError}
         onAction={(id) => { setShowQuestLog(false); handleAction(id); }}

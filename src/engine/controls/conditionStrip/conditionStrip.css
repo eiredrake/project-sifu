@@ -74,3 +74,26 @@
 }
 
 .condition-needs { margin-block-start: .6rem; }
+
+.condition-badges li:has(button) { padding: 0; border: 0; }
+
+.condition-badges button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: inherit;
+}
+
+.condition-details ul {
+  padding: 0;
+  list-style: none;
+}
+
+.condition-details li + li {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.65rem;
+}
+
+.condition-details p {
+  margin-block: 0.35rem 0.65rem;
+}
