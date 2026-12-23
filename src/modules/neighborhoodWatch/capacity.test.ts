@@ -79,9 +79,11 @@ test('overloaded legacy saves keep their stacks and can reduce them, while full 
   const full = { ...legacy.state, currentRoomId: 'AA', moduleState: { ...stateOf(legacy),
     inventory: [{ itemId: 'book', quantity: 9 }], discoveredLocations: { AA: 'Store' }, scenes: { AA: scene },
   } };
-  expect(() => performAction(full, 'kit', 'pick-up', module)).toThrow('Free up 1 slot');
-  expect(full.moduleState.inventory).toHaveLength(1);
-  expect(full.moduleState.scenes.AA.visibleGear).toEqual(scene.visibleGear);
+  const rejected = performAction(full, 'kit', 'pick-up', module);
+  expect(rejected.events).toEqual([{ type: 'toastRequested', toast: {
+    kind: 'error', message: 'No room for First Aid Kit. Free up 1 slot.',
+  } }]);
+  expect(rejected.state).toEqual(full);
 });
 
 

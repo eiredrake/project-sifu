@@ -12,7 +12,7 @@ import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices
 import { advanceTurn } from './melee';
 import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt,
   useInventoryItem, useInventoryPrefix } from './inventoryRows';
-import { changeInventory, inventoryActionPrefix, requireSpace } from './capacity';
+import { carryingCapacity, changeInventory, inventoryActionPrefix } from './capacity';
 import { equipmentRollId } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
@@ -1466,7 +1466,14 @@ const moduleDefinition = {
       }
       const inventory = pickedUp ? [...session.inventory,
         { itemId: item.gearId, instanceId: item.id, quantity: item.quantity ?? 1 }] : session.inventory;
-      if (pickedUp) requireSpace({ inventory, capacityGear: session.capacityGear });
+      if (pickedUp) {
+        const { excess } = carryingCapacity({ inventory, capacityGear: session.capacityGear });
+        if (excess) {
+          const slots = excess === 1 ? ' slot' : ' slots';
+          return [{ type: 'showToast', toast: { kind: 'error',
+            message: 'No room for ' + definition.name + '. Free up ' + excess + slots + '.' } }];
+        }
+      }
       const message = pickedUp ? `You pick up ${item.quantity && item.quantity > 1 ? item.quantity + ' × ' : 'the '}${definition.name}.` : definition.examination;
       const updatedScene = { ...scene,
         visibleGear: visibleGear(scene).filter(({ id }) => !pickedUp || id !== item.id),
