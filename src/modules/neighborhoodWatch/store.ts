@@ -1,4 +1,5 @@
 import type { ModuleForm } from '../../engine/moduleForm';
+import { isInterior } from './map';
 import { requireSpace } from './capacity';
 import { inMelee } from './meleeFlow';
 import type { NeighborhoodWatchState } from './state';
@@ -23,7 +24,7 @@ export function storeAtPlayer(session: NeighborhoodWatchState) {
   const id = session.currentLocationId;
   const place = session.world?.locations[id];
   const scene = session.scenes?.[id];
-  if (place?.type !== 'Store' || place.condition !== 'active' || place.safehouse || place.danger ||
+  if (!isInterior(id) || place?.type !== 'Store' || place.condition !== 'active' || place.safehouse || place.danger ||
       inMelee(scene) || (scene?.encounter && !scene.melee)) return undefined;
   return place;
 }

@@ -849,3 +849,19 @@ Sanity Save | 0
 Experience | 0
 
 ## When a Banshee screams it does Power Pool damage, otherwise it does Health Pool damage. A player character using ear protection is immune to sonic damage.
+
+
+### Building interiors and neighbors
+
+Revealed houses, stores, garages, hospitals, and holy places have a street
+exterior and a linked, saved interior. Enter Building and Exit Building
+do not advance block travel. Interiors keep their own encounters, searches,
+shop stock, and mission progress.
+
+Missions raise the trust of their resident giver. Missions marked as helping
+the neighborhood also raise Neighbors standing. A trusted house resident
+can authorize Search in a specified area. Shops can still sell to strangers.
+
+Established safehouses offer Rest before repairs are complete. After repairs,
+returning to a safehouse with both types of rations in stock withdraws one of
+each when they fit. Safehouse supply deliveries replenish that stock.

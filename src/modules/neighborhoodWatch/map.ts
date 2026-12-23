@@ -6,7 +6,7 @@ type MapLabel = (typeof mapLabels)[number];
 
 /** A location ID with the column first and the row second. */
 export type SurfaceId = `${MapLabel}${MapLabel}`;
-export type LocationId = SurfaceId | `${SurfaceId}-u`;
+export type LocationId = SurfaceId | `${SurfaceId}-u` | `${SurfaceId}-i`;
 
 export function underground(id: LocationId): boolean {
   return id.endsWith('-u');
@@ -21,7 +21,17 @@ export const locationIds = mapLabels.flatMap((row) =>
   mapLabels.map((column): SurfaceId => `${column}${row}`),
 );
 export const undergroundIds = locationIds.map((id): LocationId => id + '-u' as LocationId);
-export const allLocationIds = [...locationIds, ...undergroundIds];
+/** Identifies an interior room rather than a map tile. */
+export function isInterior(id: LocationId): boolean {
+  return id.endsWith('-i');
+}
+
+/** Gets the interior room linked to a street coordinate. */
+export function interiorId(id: LocationId): LocationId {
+  return `${streetId(id)}-i`;
+}
+
+export const allLocationIds = [...locationIds, ...undergroundIds, ...locationIds.map(interiorId)];
 type Direction = 'North' | 'East' | 'South' | 'West';
 
 /** Returns the canonical key shared by both sides of a connection. */
@@ -31,6 +41,7 @@ export function connectionKey(first: LocationId, second: LocationId): string {
 
 /** Builds legal cardinal exits for a coordinate within the configured grid. */
 export function exitsFor(location: LocationId): readonly { direction: Direction; target: LocationId }[] {
+  if (isInterior(location)) return [];
   const column = mapLabels.indexOf(location[0] as typeof mapLabels[number]);
   const row = mapLabels.indexOf(location[1] as typeof mapLabels[number]);
   return ([

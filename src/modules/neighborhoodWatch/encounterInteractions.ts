@@ -1,5 +1,5 @@
 import type { ActionableItem, ItemActionType } from '../../engine/actionableItems';
-import { connectionKey, exitsFor, type LocationId } from './map';
+import { connectionKey, exitsFor, interiorId, type LocationId } from './map';
 import { sceneHistory } from './sceneHistory';
 import type { NeighborhoodWatchScene, NeighborhoodWatchState } from './state';
 
@@ -127,7 +127,7 @@ export function chooseInteraction(session: NeighborhoodWatchState, scene: Neighb
 export function finishEscort(session: NeighborhoodWatchState) {
   const escort = session.escort;
   if (!escort || session.currentLocationId !== escort.destination || session.character.fields.health <= 0 ||
-      !isSafe(session.scenes?.[escort.destination])) return undefined;
+      !isSafe(session.scenes?.[escort.destination] ?? session.scenes?.[interiorId(escort.destination)])) return undefined;
   const origin = session.scenes?.[escort.origin];
   return appendOutcome({ ...session, escort: undefined, scenes: origin ? { ...session.scenes,
     [escort.origin]: { ...origin, interaction: 'rescued' } } : session.scenes },

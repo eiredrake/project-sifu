@@ -4,7 +4,7 @@ import type { Taggable } from './tags';
 export const itemActionLabels = {
   examine: 'Examine', 'pick-up': 'Pick Up', open: 'Open', close: 'Close',
   help: 'Help', rescue: 'Rescue', arrest: 'Arrest', leave: 'Leave',
-  'buy-supplies': 'Buy Supplies',
+  'buy-supplies': 'Buy Supplies', 'authorize-search': 'Ask to Search', 'enter-building': 'Enter Building',
   flee: 'Flee', stealth: 'Stealth',
   attack: 'Attack', 'talk-to': 'Talk To', 'run-away': 'Run Away', edit: 'Edit',
 } as const;

@@ -23,7 +23,8 @@ import { sceneAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
 import { allLocationRanges } from './locationTypes';
 import type { LocationType } from './locationTypes';
-import { allLocationIds, locationIds, mapLabels, streetId, underground, undergroundIds } from './map';
+import { isBuilding } from './world';
+import { allLocationIds, locationIds, mapLabels, streetId, underground, undergroundIds, interiorId, isInterior } from './map';
 import type { LocationId } from './map';
 import { characterFields, type NeighborhoodWatchState, type RatedTrait } from './state';
 import { inventoryRows } from './inventoryRows';
@@ -200,7 +201,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.logOrder !== undefined && (!Array.isArray(session.logOrder) ||
-        !session.logOrder.every((key) => typeof key === 'string' && /^[A-J]{2}(?:-u)?:\d+:\d+$/.test(key)) ||
+        !session.logOrder.every((key) => typeof key === 'string' && /^[A-J]{2}(?:-[ui])?:\d+:\d+$/.test(key)) ||
         new Set(session.logOrder).size !== session.logOrder.length)) ||
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
@@ -372,7 +373,8 @@ export const gameViews: GameViews = {
   map(state) {
     const session = readState(state);
     const locations = session.discoveredLocations;
-    const discovered = Object.entries(locations) as [LocationId, LocationType][];
+    const discovered = (Object.entries(locations) as [LocationId, LocationType][])
+      .filter(([id]) => !isInterior(id));
     const buildMap = (ids: readonly LocationId[]) => ({
         kind: 'grid' as const, shape: 'square' as const, name: 'Neighborhood map',
         columns: mapLabels.length, rows: mapLabels.length, columnLabels: mapLabels, rowLabels: mapLabels,
@@ -386,8 +388,9 @@ export const gameViews: GameViews = {
             (!defeated && (scene?.encounter?.kind === 'monster' || scene?.encounter?.opening)
               ? 'Known adversary' : undefined) ??
             (!defeated || place?.danger === 'Fire damage' ? place?.danger : undefined);
-          const safe = place?.safehouse === 'open';
-          const current = state.currentRoomId === id;
+          const safe = (session.world?.locations[interiorId(id)] ?? place)?.safehouse === 'open';
+          const current = session.currentLocationId === id ||
+            (isInterior(session.currentLocationId) && streetId(session.currentLocationId) === id);
           const name = locations[id] ? locationName(session, id) : place?.name;
           const stairs = hasEntrance(session, id);
           const connection = underground(id) ? 'Up to Street Level' : 'Down to Underground';
@@ -415,7 +418,7 @@ export const gameViews: GameViews = {
       ],
       grid: {
         columns: 10,
-        cells: (session.enteredUnderground ? allLocationIds : locationIds).map((id) => ({
+        cells: (session.enteredUnderground ? [...locationIds, ...undergroundIds] : locationIds).map((id) => ({
           label: id,
           description: (() => {
             const place = session.world?.locations[id];
@@ -479,6 +482,8 @@ export const gameViews: GameViews = {
     const session = readState(state);
     if (inDarkness(session) && !inMelee(session.scenes?.[session.currentLocationId])) return undefined;
     const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
+    const id = session.currentLocationId;
+    if (!isInterior(id) && isBuilding(session.world?.locations[id]) && !inMelee(scene)) return undefined;
     const encounter = scene?.encounter;
     if (!scene || scene.interaction === 'custody' || scene.interaction === 'rescued' ||
         scene.interaction === 'escorting') return undefined;

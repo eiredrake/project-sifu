@@ -215,6 +215,10 @@ export function travelTo(session: NeighborhoodWatchState, destination: LocationI
   return [
     { type: 'replaceModuleState', moduleState: { ...advanced.session, currentLocationId: destination,
       previousLocationId: session.currentLocationId, blocksTraveled: (session.blocksTraveled ?? 0) + 1,
+      earlierVisits: session.arrivalLog?.length ? { ...advanced.session.earlierVisits,
+        [session.currentLocationId]: [...(advanced.session.earlierVisits?.[session.currentLocationId] ?? []),
+          session.arrivalLog],
+      } : advanced.session.earlierVisits,
       arrivalLog: advanced.entries } },
     { type: 'enterRoom', roomId: destination },
     ...(advanced.notice ? [advanced.notice] : []),

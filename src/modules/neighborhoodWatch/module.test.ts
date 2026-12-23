@@ -143,7 +143,8 @@ test('linked discovery tables cover every type and yield distinct Road outcomes'
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);
     const discovered = submitRoll(entry.state, [Number(face)], neighborhoodWatchModule);
-    expect(discovered.state.moduleState).toMatchObject({ scenes: { AA: { locationType: type } } });
+    const roomId = ['House', 'Store', 'Garage', 'Hospital', 'Holy Place'].includes(type) ? 'AA-i' : 'AA';
+    expect(discovered.state.moduleState).toMatchObject({ scenes: { [roomId]: { locationType: type } } });
     expect(discovered.events).toContainEqual(expect.objectContaining({
       type: 'textOutput', target: 'locationDescription', text: expect.stringContaining(type),
     }));

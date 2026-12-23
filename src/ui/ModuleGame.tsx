@@ -36,6 +36,8 @@ import { MapGrid } from '../engine/controls/mapgrid/mapgrid';
 import { ModuleFormView } from './ModuleFormView';
 import { clearOnScreenDice, rollOnScreen } from './rollOnScreen';
 import { faCartShopping } from '@fortawesome/free-solid-svg-icons/faCartShopping';
+import { faDoorOpen } from '@fortawesome/free-solid-svg-icons/faDoorOpen';
+import { faDoorClosed } from '@fortawesome/free-solid-svg-icons/faDoorClosed';
 import { MissionJournal } from './MissionJournal';
 import { faLock } from '@fortawesome/free-solid-svg-icons/faLock';
 import { faRoadBarrier } from '@fortawesome/free-solid-svg-icons/faRoadBarrier';
@@ -472,7 +474,9 @@ export function ModuleGame({
     const status = icon && <MenuIcon definition={icon === 'lock' ? faLock : faRoadBarrier} />;
     const symbol = actionSymbol === 'combat' ? <AttackIcon />
       : actionSymbol && <MenuIcon definition={actionSymbol === 'flee' ? faPersonRunning : inventoryIcon} />;
-    const graphic = dashboardIcon === 'cart' ? <MenuIcon definition={faCartShopping} />
+    const themedIcons = { cart: faCartShopping, 'door-open': faDoorOpen, 'door-closed': faDoorClosed };
+    const themedIcon = themedIcons[dashboardIcon as keyof typeof themedIcons];
+    const graphic = themedIcon ? <MenuIcon definition={themedIcon} />
       : symbol ?? (dashboardIcon && <span aria-hidden="true">{dashboardIcon}</span>);
     const content = <>{symbol}{status}{label}</>;
     return choices ? (

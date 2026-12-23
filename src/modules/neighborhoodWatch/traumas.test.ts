@@ -8,7 +8,7 @@ import { neighborhoodWatchModule as module } from './module';
 import { generateScene } from './sceneTables';
 import { createInitialState, type NeighborhoodWatchState } from './state';
 import { activeTraumas, addTrauma, traumaRestricts } from './traumas';
-import { establishHome } from './world';
+import { enterBuilding, establishHome } from './world';
 
 test('fixed-damage wounds require the first attack die and positive post-mitigation Health loss', () => {
   const initial = { ...startFight(mugger, scarecrow), phase: 'attack' as const, acting: 'enemy' as const };
@@ -69,8 +69,8 @@ test('trauma badges retain individual injuries and self-treatment clears a targe
 
 test('waiting and resting advance poison, and a fatal tick interrupts rest', () => {
   const home = { ...establishHome(createInitialState('Barry')), isCharacterCreated: true };
-  const poisoned = addTrauma(home, 'poisoning', 'Snake');
-  const state = { currentRoomId: 'AA', pendingRoll: null, moduleState: poisoned };
+  const poisoned = addTrauma(enterBuilding(home)!, 'poisoning', 'Snake');
+  const state = { currentRoomId: 'AA-i', pendingRoll: null, moduleState: poisoned };
   const waited = selectAction(state, 'world:wait', module);
   expect(waited.state.moduleState).toMatchObject({ survival: { elapsed: 1 }, character: { fields: { health: 9 } } });
   const rested = selectAction(waited.state, 'world:rest', module);

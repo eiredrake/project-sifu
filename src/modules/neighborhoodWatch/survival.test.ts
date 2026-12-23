@@ -51,7 +51,7 @@ test.each([true, false])('eight-hour threshold handles water on first discovery 
   expect(strip?.needs?.[1]).toMatchObject({ label: 'Thirst', current: hasWater ? 0 : 16, maximum: 16 });
   expect(reloaded.state).toEqual(arrived.state);
   const discovered = submitRoll(reloaded.state, [53], module);
-  expect(stateOf(discovered).scenes?.BA?.log).toContainEqual(expect.objectContaining({ emphasis }));
+  expect(module.gameLog?.(discovered.state)).toContainEqual(expect.objectContaining({ emphasis }));
   expect(stateOf(discovered).blocksTraveled).toBe(16);
 });
 
@@ -174,8 +174,10 @@ test('waiting adds exhaustion and resting advances rations only at an establishe
   expect(initial.events).toContainEqual(expect.objectContaining({ actionId: 'world:wait' }));
   expect(() => selectAction(initial.state, 'world:rest', module)).toThrow('unavailable');
   const place = { type: 'Store' as const, name: 'Safehouse', condition: 'active' as const };
-  const state = { ...initial.state, moduleState: { ...session, world: { missions: {},
-    locations: { AA: { ...place, safehouse: 'open' as const } },
+  const state = { ...initial.state, currentRoomId: 'AA-i', moduleState: { ...session,
+    currentLocationId: 'AA-i' as const, discoveredLocations: { 'AA-i': place.type },
+    scenes: { 'AA-i': { ...session.scenes!.AA!, locationId: 'AA-i' as const } }, world: { missions: {},
+    locations: { 'AA-i': { ...place, safehouse: 'open' as const } },
   } } };
   const first = selectAction(state, 'world:wait', module);
   const waited = selectAction(first.state, 'world:wait', module);
@@ -226,9 +228,11 @@ test('crossing midnight changes the room clock and survives reload', () => {
 test('survival conditions combine into one onset prompt, survive reload, and clear independently', () => {
   const initial = start();
   const session = stateOf(initial);
-  const state = { ...initial.state, moduleState: { ...session, inventory: [],
+  const state = { ...initial.state, currentRoomId: 'AA-i', moduleState: { ...session,
+    currentLocationId: 'AA-i' as const, inventory: [], discoveredLocations: { 'AA-i': 'Store' as const },
+    scenes: { 'AA-i': { ...session.scenes!.AA!, locationId: 'AA-i' as const } },
     survival: { elapsed: 39, lastDrink: 24, lastMeal: 16, exhaustion: 39 },
-    world: { missions: {}, locations: { AA: { type: 'Store' as const, name: 'Shelter',
+    world: { missions: {}, locations: { 'AA-i': { type: 'Store' as const, name: 'Shelter',
       condition: 'active' as const, safehouse: 'open' as const } } },
   } };
   const unmet = selectAction(state, 'world:wait', module);

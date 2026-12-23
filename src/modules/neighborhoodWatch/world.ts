@@ -1,5 +1,5 @@
 import type { Communication, Mission } from '../../engine/missions';
-import { connectionKey, exitsFor, locationIds, underground, type LocationId } from './map';
+import { connectionKey, exitsFor, locationIds, underground, interiorId, isInterior, streetId, type LocationId } from './map';
 import { generateScene } from './sceneTables';
 import { allLocationRanges, type LocationType } from './locationTypes';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
@@ -20,6 +20,9 @@ export type Place = {
   readonly stash?: readonly CarriedStack[];
   readonly foodStock?: number;
   readonly materialStock?: number;
+  readonly supplyFood?: number;
+  readonly supplyWater?: number;
+  readonly repaired?: boolean;
   readonly occupant?: Occupant;
   readonly survivors?: readonly string[];
 };
@@ -28,9 +31,11 @@ type SavedMission = {
   readonly home: LocationId;
   readonly communication?: Communication;
   readonly issuedAt?: number;
+  readonly helpsNeighbors?: boolean;
 };
 export type NeighborhoodWorld = {
   readonly startingSafehouseId?: LocationId;
+  readonly neighborsStanding?: number;
   readonly locations: Readonly<Partial<Record<LocationId, Place>>>;
   readonly missions: Readonly<Record<string, SavedMission>>;
 };
@@ -70,15 +75,17 @@ type Job = keyof typeof jobs;
 /** Validates the optional world section of a playable save. */
 export function isNeighborhoodWorld(value: unknown): value is NeighborhoodWorld {
   if (!value || typeof value !== 'object') return false;
-  const { locations, missions, startingSafehouseId } = value as Partial<NeighborhoodWorld>;
+  const { locations, missions, startingSafehouseId, neighborsStanding } = value as Partial<NeighborhoodWorld>;
   if (!locations || typeof locations !== 'object' || Array.isArray(locations) ||
       !missions || typeof missions !== 'object' || Array.isArray(missions)) return false;
-  return (startingSafehouseId === undefined || (typeof startingSafehouseId === 'string' &&
-    /^[A-J]{2}$/.test(startingSafehouseId) && Boolean(locations[startingSafehouseId]))) &&
-    Object.entries(locations).every(([id, place]) => /^[A-J]{2}(?:-u)?$/.test(id) && place &&
+  return validStock(neighborsStanding) && (startingSafehouseId === undefined || (typeof startingSafehouseId === 'string' &&
+    /^[A-J]{2}(?:-i)?$/.test(startingSafehouseId) && Boolean(locations[startingSafehouseId]))) &&
+    Object.entries(locations).every(([id, place]) => /^[A-J]{2}(?:-[ui])?$/.test(id) && place &&
     allLocationRanges.some(([, , type]) => type === place.type) && typeof place.name === 'string' &&
+    validStock(place.supplyFood) && validStock(place.supplyWater) &&
+    (place.repaired === undefined || typeof place.repaired === 'boolean') &&
     (place.occupant === undefined || (place.occupant?.id === 'occupant:' + id &&
-      typeof place.occupant.name === 'string' && place.occupant.name.trim().length > 0 &&
+      validStock(place.occupant.trust) && typeof place.occupant.name === 'string' && place.occupant.name.trim().length > 0 &&
       (place.occupant.searchAllowed === undefined || typeof place.occupant.searchAllowed === 'boolean'))) &&
     (place.materialStock === undefined || (Number.isSafeInteger(place.materialStock) && place.materialStock >= 0)) &&
     (place.formerSafehouse === undefined || typeof place.formerSafehouse === 'boolean') &&
@@ -89,11 +96,75 @@ export function isNeighborhoodWorld(value: unknown): value is NeighborhoodWorld 
     (place.survivors === undefined || (Array.isArray(place.survivors) &&
       place.survivors.every((name) => typeof name === 'string')))) &&
     Object.entries(missions).every(([id, mission]) => mission && Object.hasOwn(jobs, id.split(':')[0]) &&
-      /^[A-J]{2}$/.test(mission.home) &&
+      /^[A-J]{2}(?:-i)?$/.test(mission.home) &&
+      (mission.helpsNeighbors === undefined || typeof mission.helpsNeighbors === 'boolean') &&
       ['offered', 'deferred', 'accepted', 'declined', 'complete', 'expired'].includes(mission.status) &&
       (mission.communication === undefined || (mission.communication &&
         ['radio', 'cellphone'].includes(mission.communication.channel) &&
         typeof mission.communication.sender === 'string' && typeof mission.communication.message === 'string')));
+}
+
+/** Validates an optional saved count. */
+function validStock(value: number | undefined): boolean {
+  return value === undefined || (Number.isSafeInteger(value) && value >= 0);
+}
+
+/** Lists building types with enterable interiors. */
+export function isBuilding(place: Place | undefined): boolean {
+  return Boolean(place && ['House', 'Store', 'Hospital', 'Holy Place', 'Garage'].includes(place.type));
+}
+
+/** Moves a legacy building scene and its saved ownership into its linked interior on first entry. */
+export function enterBuilding(session: NeighborhoodWatchState): NeighborhoodWatchState | undefined {
+  const block = session.currentLocationId;
+  const world = session.world;
+  const place = world?.locations[block];
+  if (!world || !place || isInterior(block) || !isBuilding(place) || !session.discoveredLocations[block]) return;
+  const room = interiorId(block);
+  if (world.locations[room]) return { ...session, currentLocationId: room };
+  if (!session.scenes?.[block]) return;
+  const missions = Object.fromEntries(Object.entries(world.missions).map(([id, mission]) =>
+    [id, mission.home === block ? { ...mission, home: room } : mission]));
+  const occupant = place.occupant ? { ...place.occupant, id: 'occupant:' + room } : undefined;
+  const exterior: Place = { type: place.type, name: place.name, condition: place.condition, visitedDay: place.visitedDay };
+  const { [block]: movedScene, ...scenes } = session.scenes ?? {};
+  const { [block]: visits, ...earlierVisits } = session.earlierVisits ?? {};
+  return { ...session, currentLocationId: room,
+    discoveredLocations: { ...session.discoveredLocations, [room]: place.type },
+    scenes: { ...scenes, [room]: { ...movedScene!, locationId: room } },
+    logOrder: session.logOrder?.map((key) => key.startsWith(block + ':') ? room + key.slice(block.length) : key),
+    earlierVisits: { ...earlierVisits, ...(visits ? { [room]: visits } : {}) },
+    locationNames: { ...session.locationNames, [room]: session.locationNames?.[block] ?? place.name },
+    world: { ...world, missions,
+      startingSafehouseId: world.startingSafehouseId === block ? room : world.startingSafehouseId,
+      locations: { ...world.locations, [block]: exterior, [room]: { ...place, occupant,
+        repaired: place.repaired ?? Object.entries(world.missions).some(([id, mission]) =>
+          /^(repair|claim):/.test(id) && mission.home === block && mission.status === 'complete'),
+      } } },
+  };
+}
+
+/** Withdraws one pair of rations if a repaired safehouse can supply them and the player can carry them. */
+export function withdrawSafehouseSupplies(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  const { world, currentLocationId } = session;
+  const place = world?.locations[currentLocationId];
+  if (!world || place?.safehouse !== 'open' || !place.repaired ||
+      !(place.supplyFood && place.supplyWater)) return session;
+  const inventory = [...session.inventory];
+  for (const itemId of ['food', 'water']) {
+    const index = inventory.findIndex((stack) => stack.itemId === itemId);
+    if (index < 0) inventory.push({ itemId, quantity: 1 });
+    else inventory[index] = { ...inventory[index], quantity: inventory[index].quantity + 1 };
+  }
+  try {
+    requireSpace({ ...session, inventory });
+  } catch (error) {
+    if (error instanceof RangeError) return session;
+    throw error;
+  }
+  return { ...session, inventory, world: { ...world, locations: { ...world.locations,
+    [currentLocationId]: { ...place, supplyFood: place.supplyFood - 1, supplyWater: place.supplyWater - 1 },
+  } } };
 }
 
 /** Establishes one starting home and familiar locations within walking distance. */
@@ -112,8 +183,8 @@ export function establishHome(session: NeighborhoodWatchState): NeighborhoodWatc
     if (!Object.hasOwn(exits, key)) exits[key] = null;
   }
   return { ...session, exits, world: { startingSafehouseId: home, locations, missions: {
-    ['food:' + home]: { status: 'offered', home },
-    ['repair:' + home]: { status: 'offered', home },
+    ['food:' + home]: { status: 'offered', home, helpsNeighbors: true },
+    ['repair:' + home]: { status: 'offered', home, helpsNeighbors: true },
   } }, discoveredLocations: { ...session.discoveredLocations, [home]: 'House' },
     locationNames: { ...session.locationNames, [home]: 'Home' },
     scenes: { ...session.scenes, [home]: { ...generateScene(home, 'House', () => 0),
@@ -137,7 +208,7 @@ export function visitWorld(session: NeighborhoodWatchState, random = Math.random
   let nextScene = scene;
   if (prior?.visitedDay === undefined && !place.safehouse && type === 'House') {
     nextScene = { ...scene, description: scene.description + (place.condition === 'active'
-      ? ' Someone behind the door warns you to keep your distance.'
+      ? ' Someone has been living here.'
       : ' The owners are gone. Someone has laid out bedding in the hall.') };
   }
   if (prior?.visitedDay === undefined && type === 'Hospital' && place.condition === 'abandoned' &&
@@ -164,12 +235,12 @@ export function visitWorld(session: NeighborhoodWatchState, random = Math.random
     .find((key) => world.locations[key]?.safehouse === 'open');
   const cycle = Math.floor((session.blocksTraveled ?? 0) / 4);
   const kind = cycle % 2 === 1 ? 'water' : 'food';
-  const supplyId = kind + ':' + home + ':' + cycle;
+  const supplyId = kind + ':' + (home && streetId(home)) + ':' + cycle;
   const outstanding = Object.entries(missions).some(([key, mission]) =>
-    key.startsWith(kind + ':' + home) && ['offered', 'accepted', 'deferred'].includes(mission.status));
+    key.startsWith(kind + ':') && mission.home === home && ['offered', 'accepted', 'deferred'].includes(mission.status));
   if (home && cycle > 0 && !outstanding && !missions[supplyId]) {
     const channel = receives(session, 'radio') ? 'radio' : receives(session, 'cellphone') ? 'cellphone' : undefined;
-    if (channel || id === home) missions[supplyId] = { status: 'offered', home, issuedAt: session.blocksTraveled,
+    if (channel || streetId(id) === streetId(home)) missions[supplyId] = { status: 'offered', home, issuedAt: session.blocksTraveled, helpsNeighbors: true,
       ...(channel ? { communication: { channel, sender: 'Safehouse',
         message: 'We are running low on ' + kind + '.' } } : {}) };
   }
@@ -273,17 +344,26 @@ function completeJob(session: NeighborhoodWatchState, id: string, saved: SavedMi
   const place = world.locations[saved.home];
   const scene = session.scenes?.[session.currentLocationId];
   const fields = session.character.fields;
-  const permission = kind === 'access' && place?.occupant
+  const updatedPlace = place && { ...place,
+    ...(place.occupant ? { occupant: { ...place.occupant, trust: (place.occupant.trust ?? 0) + 1,
+      ...(kind === 'access' && !place.safehouse && place.type !== 'House' ? { searchAllowed: true } : {}) } } : {}),
+    ...(kind === 'repair' || kind === 'claim' ? { repaired: true } : {}),
+    ...(kind === 'claim' ? { safehouse: 'open' as const, condition: 'active' as const } : {}),
+    ...(kind === 'food' ? { supplyFood: (place.supplyFood ?? 0) + job.quantity } : {}),
+    ...(kind === 'water' ? { supplyWater: (place.supplyWater ?? 0) + job.quantity } : {}),
+  };
+  const permission = kind === 'access' && place?.occupant && !place.safehouse && place.type !== 'House'
     ? ' You have permission to search the supply area.' : '';
   return { ...session, character: { ...session.character, fields: { ...fields, xp: (fields.xp ?? 0) + job.xp } },
     scenes: scene ? { ...session.scenes, [scene.locationId]: { ...scene,
       description: kind === 'repair' ? scene.description.replace('The entrance could use repairs.',
         'The entrance has been secured.') : scene.description, log: [...sceneHistory(scene),
       job.name + ' complete. You gained ' + job.xp + ' XP.' + permission] } } : session.scenes,
-    world: { ...world, locations: kind === 'claim' && place
-      ? { ...world.locations, [saved.home]: { ...place, safehouse: 'open', condition: 'active' } }
-      : kind === 'access' && place?.occupant ? { ...world.locations, [saved.home]: { ...place,
-        occupant: { ...place.occupant, searchAllowed: true } } } : world.locations,
+    world: { ...world, neighborsStanding: (world.neighborsStanding ?? 0) + Number(saved.helpsNeighbors ?? false),
+      locations: updatedPlace ? { ...world.locations, [saved.home]: updatedPlace,
+        ...(isInterior(saved.home) ? { [streetId(saved.home)]: {
+          ...world.locations[streetId(saved.home)]!, condition: updatedPlace.condition,
+        } } : {}) } : world.locations,
       missions: { ...world.missions, [id]: { ...saved, status: 'complete' } } },
   };
 }

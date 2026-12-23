@@ -1,6 +1,6 @@
 import { modernHumanName } from './humanNames';
 import type { ActionableItem } from '../../engine/actionableItems';
-import type { LocationId } from './map';
+import { interiorId, isInterior, type LocationId } from './map';
 import type { NeighborhoodWatchState } from './state';
 import { isDefeated } from './meleeFlow';
 import type { Place } from './world';
@@ -12,7 +12,7 @@ const profiles = {
   'Holy Place': { role: 'caretaker', area: 'the supply cupboard' },
 } as const satisfies Record<string, { role: string; area: string }>;
 
-export type Occupant = { readonly id: string; readonly name: string; readonly searchAllowed?: boolean };
+export type Occupant = { readonly id: string; readonly name: string; readonly searchAllowed?: boolean; readonly trust?: number };
 
 /** Returns the authored occupant role and authorized supplies for a location type. */
 export function occupantProfile(type: Place['type']) {
@@ -33,7 +33,14 @@ export function occupantItem(session: NeighborhoodWatchState, canShop: boolean):
   if (!occupant) return undefined;
   const { person, profile } = occupant;
   return { id: person.id, phrase: person.name, actions: canShop && profile.role === 'shopkeeper'
-    ? ['talk-to', 'buy-supplies'] : ['talk-to'] };
+    ? ['talk-to', 'buy-supplies', ...searchOffer(session, person)]
+    : ['talk-to', ...searchOffer(session, person)] };
+}
+
+/** Offers approved access once a resident trusts the player. */
+function searchOffer(session: NeighborhoodWatchState, person: Occupant): readonly ['authorize-search'] | [] {
+  return !session.world?.locations[session.currentLocationId]?.safehouse &&
+    (person.trust ?? 0) >= 1 && !person.searchAllowed ? ['authorize-search'] : [];
 }
 
 /** Finds the owned starting safehouse, including saves with only the original repair mission. */
@@ -83,10 +90,11 @@ export function populateOccupants(session: NeighborhoodWatchState): Neighborhood
       locations[id] = { ...place, occupant: { ...place.occupant, searchAllowed: false } };
       changed = true;
     }
-    if (!place || place.condition !== 'active' || (place.safehouse && id !== home)) continue;
+    if ((!isInterior(id) && locations[interiorId(id)]) || !place || place.condition !== 'active' || (place.safehouse && id !== home)) continue;
     const profile = occupantProfile(place.type);
     if (!profile) continue;
-    const missionId = 'access:' + id;
+    const missionId = Object.keys(missions).find((key) => key.startsWith('access:') && missions[key].home === id)
+      ?? 'access:' + id;
     if (!place.occupant) {
       const name = authored.get(id) ?? modernHumanName(used);
       used.add(name.normalize('NFC').toLocaleLowerCase());
