@@ -950,7 +950,12 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
 const moduleDefinition = {
-  achievements: { scope: 'neighborhood-watch', entries: [{
+  achievements: { scope: 'neighborhood-watch', title: 'Milestones', unlockTitle: 'Milestone Unlocked',
+    unlockStyle: 'banner', entries: [{
+    id: 'explore-ten-blocks', name: 'Ten Blocks Explored',
+    description: 'Explore ten different blocks beyond your starting location.', target: 10,
+    celebration: { text: 'You explored ten different blocks.' },
+  }, {
     id: 'help-the-neighborhood', name: 'Help the Neighborhood',
     description: 'Complete three jobs for safehouse residents.', target: 3,
     celebration: { text: 'You completed three jobs for safehouse residents.' },
@@ -1657,6 +1662,9 @@ const moduleDefinition = {
         },
         ...locationRequests(updated),
         ...communicationNotices(session, updated),
+        { type: 'updateAchievement', id: 'explore-ten-blocks', eventId: 'reveal:' + locationId,
+          change: { kind: 'set', value: locationIds.filter((id) => updated.discoveredLocations[id] &&
+            id !== (session.world?.startingSafehouseId ?? session.selectedStartId)).length } },
       ];
     }
         

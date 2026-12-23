@@ -13,6 +13,9 @@ export type Achievement = {
 
 export type AchievementCatalog = {
   readonly scope: string;
+  readonly title?: string;
+  readonly unlockTitle?: string;
+  readonly unlockStyle?: 'banner';
   readonly entries: readonly Achievement[];
 };
 
@@ -34,6 +37,9 @@ export type AchievementUpdate = {
 /** Checks module registration before exposing it in the shared menu. */
 export function validAchievementCatalog(catalog: AchievementCatalog): boolean {
   if (!catalog || !Array.isArray(catalog.entries) || typeof catalog.scope !== 'string' || !catalog.scope.trim()) return false;
+  if ([catalog.title, catalog.unlockTitle].some((label) =>
+    label !== undefined && (typeof label !== 'string' || !label.trim())) ||
+    (catalog.unlockStyle !== undefined && catalog.unlockStyle !== 'banner')) return false;
   const ids = new Set<string>();
   for (const entry of catalog.entries) {
     if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || ids.has(entry.id) ||

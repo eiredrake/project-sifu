@@ -1,3 +1,4 @@
+import { achievementKey } from '../../engine/achievements';
 import { buyStoreItem, shopPrompt } from './store';
 import { rollSearchLoot } from './searchLoot';
 import { expect, test, vi } from 'vitest';
@@ -251,4 +252,31 @@ test('a renamed starting safehouse gives resident work while Search remains unav
       'repair:AA': { status: 'complete' }, 'food:AA': { status: 'complete' },
     } },
   });
+});
+
+test('exploration milestone unlocks after the tenth distinct reveal away from Home', () => {
+  const home = establishHome({ ...createInitialState('Barry'), world: { locations: {}, missions: {} },
+    isCharacterCreated: true });
+  const catalog = module.achievements!;
+  const key = achievementKey(catalog, 'explore-ten-blocks');
+  let session = home;
+  let history: import('../../engine/achievements').AchievementHistory | undefined;
+  const destinations = locationIds.filter((id) => id !== home.currentLocationId).slice(0, 10);
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    for (const [index, id] of destinations.entries()) {
+      const reveal = { currentRoomId: id, pendingRoll: { actionId: 'reveal-location', diceExpression: '1d100' },
+        moduleState: { ...session, currentLocationId: id } };
+      const result = submitRoll({ ...reveal, achievements: history }, [33], module);
+      history = result.state.achievements;
+      session = result.state.moduleState as NeighborhoodWatchState;
+      expect(history?.[key].progress).toBe(index + 1);
+      expect(result.events.filter(({ type }) => type === 'achievementUnlocked')).toHaveLength(index === 9 ? 1 : 0);
+      expect(submitRoll({ ...result.state, pendingRoll: reveal.pendingRoll }, [33], module).state.achievements).toEqual(history);
+      if (index === 9) expect(restoreSession(JSON.parse(JSON.stringify(result)), module).events
+        .some(({ type }) => type === 'achievementUnlocked')).toBe(false);
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

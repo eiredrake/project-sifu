@@ -67,7 +67,20 @@ export function AchievementPresentation({ catalog, history, events, audio, block
     const { achievement } = open.event;
     const style = { '--achievement-accent': achievement.celebration?.accent,
       '--achievement-background': achievement.celebration?.background } as CSSProperties;
-    return <ImageDialog title="Achievement Unlocked" className="achievement-dialog achievement-unlock"
+    const title = catalog?.unlockTitle ?? 'Achievement Unlocked';
+    if (catalog?.unlockStyle === 'banner') return <ImageDialog title={title} hideTitle
+      className="achievement-dialog milestone-dialog" style={style} onClose={close}>
+      <div className="milestone-banner">
+        <span className="milestone-mark" aria-hidden="true">!</span>
+        <div className="milestone-copy">
+          <small>{title}</small>
+          <h3>{achievement.name}</h3>
+          <p>{achievement.celebration?.text ?? achievement.description}</p>
+        </div>
+      </div>
+      {achievement.artwork && <ImageControl {...achievement.artwork} className="achievement-artwork" />}
+    </ImageDialog>;
+    return <ImageDialog title={title} className="achievement-dialog achievement-unlock"
       style={style} onClose={close}>
       {achievement.artwork && <ImageControl {...achievement.artwork} className="achievement-artwork" />}
       <h3>{achievement.name}</h3>
@@ -75,7 +88,7 @@ export function AchievementPresentation({ catalog, history, events, audio, block
     </ImageDialog>;
   }
 
-  return <ImageDialog title="Achievements" className="achievement-dialog" onClose={close}>
+  return <ImageDialog title={catalog?.title ?? 'Achievements'} className="achievement-dialog" onClose={close}>
     <AchievementList catalog={catalog} history={history} />
   </ImageDialog>;
 }

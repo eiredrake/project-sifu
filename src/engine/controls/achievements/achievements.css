@@ -44,3 +44,50 @@
 }
 
 .achievement-list progress { max-inline-size: 100%; }
+
+.image-dialog.milestone-dialog {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: .25rem;
+  gap: .5rem;
+}
+
+.milestone-dialog > button {
+  align-self: center;
+}
+
+.milestone-banner {
+  display: flex;
+  align-items: center;
+  gap: clamp(.65rem, 3vw, 1rem);
+  padding: .5rem clamp(.85rem, 4vw, 1.4rem) .5rem .5rem;
+  border: 1px solid var(--achievement-accent, var(--accent));
+  border-radius: 3.5rem;
+  background: var(--achievement-background, var(--surface));
+  color: var(--text);
+}
+
+.milestone-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: clamp(2.8rem, 12vw, 4rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--background, var(--surface));
+  border: 1px solid var(--achievement-accent, var(--accent));
+  color: var(--achievement-accent, var(--accent));
+  font-size: clamp(1.65rem, 6vw, 2.3rem);
+  font-weight: bold;
+}
+
+.milestone-copy {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.milestone-copy h3,
+.milestone-copy p {
+  margin: .12rem 0;
+}
