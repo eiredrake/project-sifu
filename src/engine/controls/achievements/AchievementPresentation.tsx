@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
-import { achievementKey, type AchievementCatalog, type AchievementHistory } from '../../achievements';
+import { achievementKey, isAchievementEarned, type AchievementCatalog, type AchievementHistory } from '../../achievements';
 import { playSound } from '../../audio/audioRequests';
 import type { AudioService } from '../../audio/audioService';
 import type { RuntimeEvent } from '../../engineEvents';
@@ -94,23 +94,25 @@ export function AchievementPresentation({ catalog, history, events, audio, block
 }
 
 /** Renders the published catalog and the current game's saved progress. */
-export function AchievementList({ catalog, history }: { catalog?: AchievementCatalog; history?: AchievementHistory }) {
+export function AchievementList({ catalog, history, earnedOnly }: {
+  catalog?: AchievementCatalog; history?: AchievementHistory; earnedOnly?: boolean;
+}) {
   const visible = catalog?.entries.flatMap((entry) => {
     const record = history?.[achievementKey(catalog, entry.id)];
-    return entry.hidden && !record?.unlockDate ? [] : [{ entry, record }];
+    const earned = isAchievementEarned(entry, record);
+    return (entry.hidden || earnedOnly) && !earned ? [] : [{ entry, record, earned }];
   }) ?? [];
-  const ordered = [...visible.filter(({ record }) => record?.unlockDate),
-    ...visible.filter(({ record }) => !record?.unlockDate)];
+  const ordered = [...visible.filter(({ earned }) => earned), ...visible.filter(({ earned }) => !earned)];
   return <div className="achievement-list">
-    {!ordered.length && <p>No achievements to show yet.</p>}
-    {ordered.map(({ entry, record }) => <article key={entry.id}>
+    {!ordered.length && <p>{earnedOnly ? 'No earned achievements yet.' : 'No achievements to show yet.'}</p>}
+    {ordered.map(({ entry, record, earned }) => <article key={entry.id}>
       {entry.artwork && <ImageControl {...entry.artwork} className="achievement-artwork" />}
       <div>
         <h3>{entry.name}</h3>
-        <p>{entry.description}</p>
-        {record?.unlockDate ? <time dateTime={record.unlockDate}>
-          Unlocked {new Date(record.unlockDate).toLocaleDateString()}
-        </time> : entry.target !== undefined && entry.showProgress !== false && <>
+        <p>{earned ? record?.shortDescription ?? entry.shortDescription ?? entry.description : entry.description}</p>
+        {earned ? (record?.unlockDate ? <time dateTime={record.unlockDate}>
+          Earned {new Date(record.unlockDate).toLocaleDateString()}
+        </time> : <p>Date unavailable</p>) : entry.target !== undefined && entry.showProgress !== false && <>
           <progress aria-label={entry.name + ' progress'} value={record?.progress ?? 0} max={entry.target} />
           <p>{record?.progress ?? 0} / {entry.target}</p>
         </>}

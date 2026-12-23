@@ -3,6 +3,7 @@ export type Achievement = {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly shortDescription?: string;
   readonly target?: number;
   readonly hidden?: boolean;
   readonly showProgress?: boolean;
@@ -21,7 +22,9 @@ export type AchievementCatalog = {
 
 export type AchievementRecord = {
   readonly progress: number;
+  readonly earned?: boolean;
   readonly unlockDate?: string;
+  readonly shortDescription?: string;
   readonly credited: readonly string[];
 };
 export type AchievementHistory = Readonly<Record<string, AchievementRecord>>;
@@ -44,6 +47,7 @@ export function validAchievementCatalog(catalog: AchievementCatalog): boolean {
   for (const entry of catalog.entries) {
     if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || ids.has(entry.id) ||
         typeof entry.name !== 'string' || !entry.name.trim() || typeof entry.description !== 'string' ||
+        (entry.shortDescription !== undefined && typeof entry.shortDescription !== 'string') ||
         (entry.hidden !== undefined && typeof entry.hidden !== 'boolean') ||
         (entry.showProgress !== undefined && typeof entry.showProgress !== 'boolean') ||
         (entry.target !== undefined && (!Number.isSafeInteger(entry.target) || entry.target < 1)) ||
@@ -61,6 +65,12 @@ export function achievementKey(catalog: AchievementCatalog, id: string): string 
   return JSON.stringify([catalog.scope, id]);
 }
 
+/** Older records can indicate an award through an explicit flag or a reached target. */
+export function isAchievementEarned(entry: Achievement, record?: AchievementRecord): boolean {
+  return Boolean(record && (record.earned || record.unlockDate ||
+    (entry.target !== undefined && record.progress >= entry.target)));
+}
+
 /** Credits one gameplay event and reports the newly awarded definition, if any. */
 export function updateAchievement(catalog: AchievementCatalog | undefined,
   history: AchievementHistory = {}, request: AchievementUpdate, date: () => string = () => new Date().toISOString()) {
@@ -68,7 +78,7 @@ export function updateAchievement(catalog: AchievementCatalog | undefined,
   if (!catalog || !definition || !request.eventId.trim()) throw new Error('Invalid achievement update.');
   const key = achievementKey(catalog, request.id);
   const previous = history[key] ?? { progress: 0, credited: [] };
-  if (previous.unlockDate || previous.credited.includes(request.eventId)) return { history };
+  if (isAchievementEarned(definition, previous) || previous.credited.includes(request.eventId)) return { history };
   const { change } = request;
   const value = change.kind === 'award' ? definition.target ?? previous.progress : change.value;
   const progress = change.kind === 'increment' ? previous.progress + value : value;
@@ -78,7 +88,9 @@ export function updateAchievement(catalog: AchievementCatalog | undefined,
   }
   const earned = change.kind === 'award' || (definition.target !== undefined && progress >= definition.target);
   const record: AchievementRecord = { progress: Math.min(progress, definition.target ?? progress),
-    credited: [...previous.credited, request.eventId], ...(earned ? { unlockDate: date() } : {}) };
+    credited: [...previous.credited, request.eventId], ...(earned ? { earned: true, unlockDate: date(),
+      ...(definition.shortDescription !== undefined ? { shortDescription: definition.shortDescription } : {}),
+    } : {}) };
   return { history: { ...history, [key]: record }, unlocked: earned ? definition : undefined };
 }
 
@@ -89,5 +101,7 @@ export function validAchievementHistory(value: unknown): boolean {
       Number.isSafeInteger(entry.progress) && entry.progress >= 0 &&
       Array.isArray(entry.credited) && entry.credited.every((id: unknown) => typeof id === 'string' && id.trim()) &&
       new Set(entry.credited).size === entry.credited.length &&
+      (entry.earned === undefined || typeof entry.earned === 'boolean') &&
+      (entry.shortDescription === undefined || typeof entry.shortDescription === 'string') &&
       (entry.unlockDate === undefined || (typeof entry.unlockDate === 'string' && Number.isFinite(Date.parse(entry.unlockDate))))));
 }

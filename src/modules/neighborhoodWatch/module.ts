@@ -1,3 +1,4 @@
+import tenBlocksArtwork from './ten-blocks.webp';
 import { activeTraumas, addTrauma, treatTrauma, traumaDefinition, traumaMessage, traumaRestricts,
   type TraumaKind } from './traumas';
 import { abandonSafehouse, canClaimBuilding, safehouseCount, safehouseEstablished, changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, waterShortage, residentMissions } from './world';
@@ -954,6 +955,8 @@ const moduleDefinition = {
     unlockStyle: 'banner', entries: [{
     id: 'explore-ten-blocks', name: 'Ten Blocks Explored',
     description: 'Explore ten different blocks beyond your starting location.', target: 10,
+    shortDescription: "You've explored ten location blocks! Your neighborhood is safer already.",
+    artwork: { src: tenBlocksArtwork, alt: 'Ten gold route markers along a neighborhood street grid' },
     celebration: { text: 'You explored ten different blocks.' },
   }, {
     id: 'help-the-neighborhood', name: 'Help the Neighborhood',

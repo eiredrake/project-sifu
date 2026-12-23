@@ -273,8 +273,15 @@ test('exploration milestone unlocks after the tenth distinct reveal away from Ho
       expect(history?.[key].progress).toBe(index + 1);
       expect(result.events.filter(({ type }) => type === 'achievementUnlocked')).toHaveLength(index === 9 ? 1 : 0);
       expect(submitRoll({ ...result.state, pendingRoll: reveal.pendingRoll }, [33], module).state.achievements).toEqual(history);
-      if (index === 9) expect(restoreSession(JSON.parse(JSON.stringify(result)), module).events
-        .some(({ type }) => type === 'achievementUnlocked')).toBe(false);
+      if (index === 9) {
+        const earned = history?.[key];
+        expect(earned).toMatchObject({ unlockDate: expect.any(String),
+          shortDescription: "You've explored ten location blocks! Your neighborhood is safer already." });
+        expect(catalog.entries.find(({ id }) => id === 'explore-ten-blocks')?.artwork?.src).toBeTruthy();
+        const loaded = restoreSession(JSON.parse(JSON.stringify(result)), module);
+        expect(loaded.state.achievements?.[key]).toEqual(earned);
+        expect(loaded.events.some(({ type }) => type === 'achievementUnlocked')).toBe(false);
+      }
     }
   } finally {
     vi.restoreAllMocks();

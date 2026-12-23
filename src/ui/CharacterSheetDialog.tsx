@@ -1,3 +1,5 @@
+import { AchievementList } from '../engine/controls/achievements/AchievementPresentation';
+import type { GameModule } from '../engine/gameModule';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
 import { ToastViewport, type ActiveToast } from '../engine/controls/toast/ToastViewport';
@@ -22,7 +24,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
   readonly inventoryOnly?: boolean;
   readonly onClose: () => void;
 }): ReactElement {
-  const [views, setViews] = useState<GameViews>();
+  const [loadedModule, setLoadedModule] = useState<GameModule>();
   const [error, setError] = useState('');
   const [prompt, setPrompt] = useState<ModuleForm>();
   const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
@@ -33,21 +35,23 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
     const id = ++toastId.current;
     setToasts((items) => [...items.slice(-4), { ...toast, id }]);
   };
-  const activeViews = library.opened?.gameId === game.id ? library.opened.gameModule.gameViews : undefined;
-  const moduleViews = activeViews ?? views;
+  const activeModule = library.opened?.gameId === game.id ? library.opened.gameModule : undefined;
+  const module = activeModule ?? loadedModule;
+  const moduleViews = module?.gameViews;
+  const achievements = module?.achievements;
   const disabled = isRolling || library.isBusy;
   useEffect(() => {
-    if (activeViews) return;
+    if (activeModule) return;
     let current = true;
     void loadModule(game.moduleId).then(({ gameModule }) => {
       if (!current) return;
-      if (gameModule.gameViews) setViews(gameModule.gameViews);
+      if (gameModule.gameViews) setLoadedModule(gameModule);
       else setError('This game system does not provide a character sheet.');
     }).catch((cause: unknown) => {
       if (current) setError(cause instanceof Error ? cause.message : 'Could not open the character sheet.');
     });
     return () => { current = false; };
-  }, [activeViews, game.moduleId]);
+  }, [activeModule, game.moduleId]);
 
   let character: ReturnType<GameViews['character']> | undefined;
   let viewError = error;
@@ -60,11 +64,11 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
   const form: ModuleForm | undefined = character && {
     id: 'character-sheet', title: 'Character Details', submitLabel: '',
     fields: character.fields.map((field) => ({ ...field, id: field.id ?? field.label, kind: 'display' })),
-    panels: character.panels ?? [
+    panels: [...(character.panels ?? [
       { title: 'Statistics', rows: character.fields.map(({ id, label }) => [id ?? label]) },
       { title: 'Inventory', rows: [] },
-      { title: 'Images', layout: 'character-images', rows: [] },
-    ],
+      { title: 'Images', layout: 'character-images' as const, rows: [] },
+    ]), ...(achievements ? [{ title: 'Achievements', rows: [] }] : [])],
   } || undefined;
 
   const actions = character?.actions?.length ? <div className="module-list">
@@ -111,7 +115,9 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
             canEditPrimary={Boolean(moduleViews?.updateCharacterImage)}
             canEditGallery={Boolean(moduleViews?.updateCharacterGallery)}
             onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
-          panelContent={(title) => title === (character.actionsPanel ?? 'Inventory') && (inventoryRows ?? actions)} />
+          panelContent={(title) => title === 'Achievements' && achievements
+            ? <AchievementList catalog={achievements} history={game.snapshot.state.achievements} earnedOnly />
+            : title === (character.actionsPanel ?? 'Inventory') && (inventoryRows ?? actions)} />
         <button type="button" onClick={() => download('character.json', {
           format: 'sifu.character', version: 1, moduleId: game.moduleId, data: character.data,
         })}>Export Character</button>
