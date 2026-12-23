@@ -33,7 +33,7 @@
   block-size: .25rem;
   margin-block-start: .3rem;
   border-radius: 1rem;
-  background: var(--condition-track, var(--border));
+  background: var(--condition-track, #56595a);
   overflow: hidden;
 }
 
