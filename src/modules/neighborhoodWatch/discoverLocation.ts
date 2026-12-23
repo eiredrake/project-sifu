@@ -1,4 +1,5 @@
-import { locationRanges } from './locationTypes';
+import { underground } from './map';
+import { locationRanges, undergroundRanges } from './locationTypes';
 import type { NeighborhoodWatchState } from './state';
 
 /**
@@ -21,7 +22,8 @@ export function discoverLocation(
     return state;
   }
 
-  const range = locationRanges.find(([min, max]) => face >= min && face <= max);
+  const ranges = underground(currentLocationId) ? undergroundRanges : locationRanges;
+  const range = ranges.find(([min, max]) => face >= min && face <= max);
   if (!range) throw new Error('Missing location table range for ' + face);
   const locationType = range[2];
 

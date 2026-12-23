@@ -33,7 +33,7 @@ export function inventoryRows(session: NeighborhoodWatchState, fighting: boolean
             : equipmentSlot(stack.itemId) ? [equip('Equip', inventoryActionPrefix + 'equip:' + ref)] : []),
         ...(weapon ? [equip('Rename', weaponRenamePrefix + ref,
           'Rename ' + name + (isEquipped ? ' (equipped)' : ''))] : []),
-        ...(!fighting && !isEquipped && !isWorn && (stack.itemId === 'water' || stack.itemId === 'food')
+        ...(!fighting && !isEquipped && !isWorn && (['water', 'food', 'flashlight'].includes(stack.itemId))
           ? [equip('Use', useInventoryPrefix + ref)] : []),
         ...(!fighting ? [equip('Discard', discardInventoryPrefix + ref, 'Discard ' + name + ' ×' + stack.quantity)] : []),
       ],
@@ -59,6 +59,7 @@ function targetStack(session: NeighborhoodWatchState, reference: string) {
 export function useInventoryItem(session: NeighborhoodWatchState, id: string): NeighborhoodWatchState {
   const { index } = targetStack(session, id.slice(useInventoryPrefix.length));
   if (index < 0) throw new Error('That item cannot be used.');
+  if (session.inventory[index].itemId === 'flashlight') return { ...session, flashlightOn: !session.flashlightOn };
   return useRation(session, index);
 }
 

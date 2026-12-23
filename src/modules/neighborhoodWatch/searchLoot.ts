@@ -27,6 +27,12 @@ const locationLoot = {
   Garage: table('search-garage', [[35, 'fuel'], [35, 'repair-supplies'], [30, 'homeowners-tools']]),
   'Holy Place': table('search-holy-place', [[40, 'bandages'], [35, 'water'], [25, 'food']]),
   'Parking Lot': table('search-parking-lot', [[40, 'flashlight'], [30, 'water'], [30, 'repair-supplies']]),
+  'Sewer Tunnel': table('search-sewer-tunnel', [[50, 'rope'], [30, 'work-gloves'], [20, 'flashlight']]),
+  'Waste Tunnel': table('search-waste-tunnel', [[50, 'gas-mask'], [30, 'work-gloves'], [20, 'repair-supplies']]),
+  'Subway Tunnel': table('search-subway-tunnel', [[50, 'batteries'], [30, 'flashlight'], [20, 'water']]),
+  'Subway Platform': table('search-subway-platform', [[45, 'water'], [35, 'food'], [20, 'first-aid-supplies']]),
+  'Utility Passage': table('search-utility-passage', [[50, 'electrical-tools'], [30, 'batteries'], [20, 'repair-supplies']]),
+  'Maintenance Room': table('search-maintenance-room', [[45, 'homeowners-tools'], [35, 'flashlight'], [20, 'batteries']]),
   Hospital: table('search-hospital', [[45, 'first-aid-supplies'], [35, 'bandages'], [20, 'medicine']]),
 } satisfies Record<LocationType, ReturnType<typeof table>>;
 

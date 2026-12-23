@@ -31,8 +31,9 @@ import { changeRating, customizationRatings, InsufficientCustomizationPoints, ra
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
-import { connectionKey, exitsFor, locationIds, mapLabels, type LocationId } from './map';
+import { allLocationIds, connectionKey, exitsFor, locationIds, mapLabels, underground, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
+import { hasFlashlight, inDarkness, stumbleAction, stumbleWarning, undergroundBalance, worldExits } from './underground';
 import { locationRanges } from './locationTypes';
 import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
@@ -266,8 +267,27 @@ function visibleHazards(scene: NeighborhoodWatchScene, session: NeighborhoodWatc
   return [...(!scene.dodgeResolved ? [carWarning] : []), ...(eventText ? [eventText] : []), ...blockedExits];
 }
 
+function darkBrief(id: LocationId): ModuleRequest {
+  return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
+    text: 'Underground, location ' + id[0] + ':' + id[1] +
+      '\n\nIt is pitch black. You can feel the passage walls and hear echoes ahead. You need a light to look around or search.' };
+}
+
+const stumbleCheck: Check = { ability: { kind: 'save', id: 'avoid' }, tn: undergroundBalance.stumbleTarget };
+
+/** Saves the hazard before offering its ordinary exploding Avoid check. */
+function maybeStumble(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  const id = session.currentLocationId;
+  const scene = session.scenes?.[id];
+  if (!scene || !session.previousLocationId || !underground(session.previousLocationId) || !inDarkness(session) ||
+      scene.darkStumbleDice || Math.random() >= undergroundBalance.stumbleChance) return session;
+  return { ...session, scenes: { ...session.scenes, [id]: { ...scene, darkStumbleDice: [],
+    log: [...sceneHistory(scene), stumbleWarning] } } };
+}
+
 function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
   session: NeighborhoodWatchState): ModuleRequest {
+  if (inDarkness(session)) return darkBrief(scene.locationId);
   const objective = escortBrief(session);
   const endEscort = escortItem(session);
   const encounter = interactionPrompt(scene)?.actionableItem;
@@ -332,14 +352,15 @@ function searchRestriction(session: NeighborhoodWatchState, scene: NeighborhoodW
 
 /** Uses the same access rule for both the Dashboard and dispatched Search actions. */
 function canSearch(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): boolean {
-  return scene.locationId !== startingSafehouse(session) && searchOutstanding(scene) &&
+  return !inDarkness(session) && scene.locationId !== startingSafehouse(session) && searchOutstanding(scene) &&
     !searchRestriction(session, scene) &&
     (scene.locationType === 'Store' || session.world?.locations[scene.locationId]?.condition !== 'ruined');
 }
 
 /** Explains why Search was refused without changing the scene or drawing loot. */
 function blockedSearch(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): readonly ModuleRequest[] {
-  const message = scene.locationId === startingSafehouse(session) ? 'Search is unavailable at your starting safehouse.'
+  const message = inDarkness(session) ? 'You need a light to search here.'
+    : scene.locationId === startingSafehouse(session) ? 'Search is unavailable at your starting safehouse.'
     : searchOutstanding(scene) ? searchRestriction(session, scene) : undefined;
   return message ? [...locationRequests(session, false),
     { type: 'showToast', toast: { kind: 'warning', message } }] : [];
@@ -347,7 +368,7 @@ function blockedSearch(session: NeighborhoodWatchState, scene: NeighborhoodWatch
 
 /** Lists currently open cardinal exits and identifies a usable arrival route. */
 function escapeRoutes(session: NeighborhoodWatchState) {
-  const open = exitsFor(session.currentLocationId).filter(({ target }) => {
+  const open = worldExits(session).filter(({ target }) => {
     const obstruction = session.exits?.[connectionKey(session.currentLocationId, target)];
     return !obstruction || obstruction.cleared;
   });
@@ -566,21 +587,29 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
 /** Builds the current location heading and module-defined travel actions. */
 function locationRequests(session: NeighborhoodWatchState, restoreLog = true): readonly ModuleRequest[] {
   const location = session.currentLocationId;
-  const exits = exitsFor(location);
+  const exits = worldExits(session);
   const scene = session.scenes?.[location];
   if (inMelee(scene)) return [
     ...(scene ? [sceneText(scene, defaultUnits, locationName(session, location), session)] : []),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...combatControls(session, scene),
   ];
-  if (scene && (openingAnnouncement(scene) || interactionPrompt(scene))) return [
+  if (scene?.darkStumbleDice) return [
+    darkBrief(location), ...showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog),
+    { type: 'requestRoll', actionId: stumbleAction, mode: 'required',
+      diceExpression: '1d10', label: 'Avoid' },
+  ];
+  const dark = inDarkness(session);
+  if (!dark && scene && (openingAnnouncement(scene) || interactionPrompt(scene))) return [
     sceneText(scene, defaultUnits, locationName(session, location), session),
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...(interactionPrompt(scene) ? [] : combatControls(session, scene)),
   ];
   return [
-    ...(scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
-    ...worldControls(session),
+    ...(dark ? [darkBrief(location)] : scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
+    ...(underground(location) && hasFlashlight(session) ? [{ type: 'offerAction' as const, actionId: 'underground:light',
+      label: session.flashlightOn ? 'Turn Off Light' : 'Turn On Light', dashboardIcon: '🔦' }] : []),
+    ...(!dark ? worldControls(session) : []),
     ...(scene && activeTraumas(session.character.fields).length ? [{ type: 'offerAction' as const,
       actionId: 'world:trauma', label: 'Treat Trauma', dashboardIcon: '⚕' }] : []),
     ...(scene ? [{ type: 'offerAction' as const, actionId: 'world:wait',
@@ -588,7 +617,7 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
     ...(restoreLog ? showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog) : []),
     ...alleyControls(session, scene?.alleyEvent),
     ...roadControls(session, scene),
-    ...combatControls(session, scene),
+    ...(!dark ? combatControls(session, scene) : []),
     ...(scene && !scene.dodgeResolved ? [] : exits.map(({ direction, target }) => {
       const obstruction = session.exits?.[connectionKey(location, target)];
       const blocked = obstruction && !obstruction.cleared;
@@ -597,7 +626,8 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
         obstruction.eventOrigin !== undefined && obstruction.eventOrigin !== location;
       const serviceDoor = scene?.alleyEvent?.id === 'motion-light' && scene.alleyEvent.target === target;
       return { type: 'offerAction' as const, actionId: `travel:${target}`,
-        label: direction, direction: direction[0] as 'N' | 'E' | 'S' | 'W', dashboardIcon: { North: '↑', South: '↓', East: '→', West: '←' }[direction],
+        label: direction, direction: direction === 'Up' || direction === 'Down' ? direction : direction[0] as 'N' | 'E' | 'S' | 'W',
+        dashboardIcon: { North: '↑', South: '↓', East: '→', West: '←', Up: '↑', Down: '↓' }[direction],
         ...(!blocked && serviceDoor ? { description: 'Service door' } : {}),
         ...(blocked ? { directionUnavailable: !canReopen, icon: obstruction.kind === 'locked-door' ? 'lock' as const : 'barrier' as const,
           description: canReopen ? 'Reopen gate (' + direction + ')' : label } : {}) };
@@ -982,7 +1012,7 @@ const moduleDefinition = {
       { kind: 'text', text: 'You’re on your own.' },
     ],
   },
-  roomIds: locationIds,
+  roomIds: allLocationIds,
   pendingRollOwner(state) {
     if (state.pendingRoll?.actionId !== 'melee:roll') return;
     const session = state.moduleState as NeighborhoodWatchState | undefined;
@@ -1028,6 +1058,8 @@ const moduleDefinition = {
     if (!session || session.gameOver) return undefined;
     const scene = session.scenes?.[session.currentLocationId];
     const pendingAction = state.pendingRoll?.actionId;
+    if (pendingAction === stumbleAction) return { title: stumbleWarning, narratesRoll: true };
+    if (inDarkness(session) && !inMelee(scene)) return undefined;
     const eventText = scene && pendingAction === 'dodge-car' && !scene.dodgeResolved ? carWarning
       : pendingAction?.startsWith('road:') && scene?.roadEvent && !scene.roadEvent.resolved
         ? roadEventNarration(scene.roadEvent.id)
@@ -1051,6 +1083,38 @@ const moduleDefinition = {
     const combatSession = 'state' in request ? request.state.moduleState as NeighborhoodWatchState | undefined
       : undefined;
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
+    if (combatSession && 'state' in request && request.state.currentRoomId === combatSession.currentLocationId) {
+      if (request.type === 'actionSelected' && request.actionId === 'underground:light') {
+        if (!hasFlashlight(combatSession) || request.state.pendingRoll || inMelee(activeScene)) {
+          throw new Error('You need a carried flashlight and a moment to use it.');
+        }
+        const updated = { ...combatSession, flashlightOn: !combatSession.flashlightOn };
+        return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
+      }
+      if (request.type === 'rollCompleted' && request.actionId === stumbleAction && activeScene?.darkStumbleDice) {
+        const dice = [...activeScene.darkStumbleDice, request.faces[0]];
+        const fields = characterFields(combatSession.character.fields);
+        const check = resolveCheck(dice, fields, stumbleCheck, traitCheckBonus(combatSession, stumbleCheck));
+        if (!check) return [{ type: 'replaceModuleState', moduleState: { ...combatSession,
+          scenes: { ...combatSession.scenes, [activeScene.locationId]: { ...activeScene, darkStumbleDice: dice } } } },
+          { type: 'requestRoll', actionId: stumbleAction, mode: 'required', continuation: true,
+            diceExpression: '1d10', label: 'Avoid' }];
+        const message = check.success ? 'You catch yourself before you fall.' : 'You fall and lose 1 Health.';
+        const saved = { ...combatSession, scenes: { ...combatSession.scenes, [activeScene.locationId]: {
+          ...activeScene, darkStumbleDice: undefined, log: [...sceneHistory(activeScene), message],
+        } } };
+        const updated = check.success ? saved : addTrauma({ ...saved, character: { ...saved.character,
+          fields: { ...fields, health: Math.max(0, fields.health - 1) },
+        } }, 'bruise', 'Dark tunnel fall');
+        return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated), eventResult(message, check.success)];
+      }
+    }
+    if (combatSession && inDarkness(combatSession) &&
+        ((request.type === 'performAction' && request.actionType !== 'edit') ||
+          (request.type === 'actionSelected' && !inMelee(activeScene) &&
+            (request.actionId === 'melee:start' || request.actionId.startsWith('loot:'))))) {
+      throw new Error('You need a light to interact with this scene.');
+    }
     if (request.type === 'performAction' &&
         (request.actionType === 'buy-supplies' || request.itemId.startsWith('occupant:'))) {
       const occupant = combatSession && currentOccupant(combatSession);
@@ -1204,7 +1268,8 @@ const moduleDefinition = {
       }
       const updated = useInventoryItem(combatSession, request.actionId);
       const entry = updated.scenes?.[updated.currentLocationId]?.log?.at(-1) ?? updated.arrivalLog?.at(-1);
-      return [{ type: 'replaceModuleState', moduleState: updated }, ...(entry ? [logText(entry)] : [])];
+      return [{ type: 'replaceModuleState', moduleState: updated },
+        ...(updated.flashlightOn !== combatSession.flashlightOn ? locationRequests(updated) : entry ? [logText(entry)] : [])];
     }
     if (request.type === 'actionSelected' && request.actionId.startsWith(inventoryActionPrefix)) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
@@ -1265,7 +1330,7 @@ const moduleDefinition = {
     }
     if (request.type === 'performAction' && request.actionType === 'edit') {
       const session = request.state.moduleState as NeighborhoodWatchState;
-      const id = locationIds.find((id) => id === request.itemId);
+      const id = allLocationIds.find((id) => id === request.itemId);
       if (!id || !session?.discoveredLocations[id]) throw new Error('Discover this location first.');
       return [{ type: 'requestForm', form: {
         id: `rename-location:${id}`, presentation: 'prompt', title: 'Rename Location', submitLabel: 'Save',
@@ -1274,7 +1339,7 @@ const moduleDefinition = {
     }
     if (request.type === 'formSubmitted' && request.formId.startsWith('rename-location:')) {
       const session = request.state.moduleState as NeighborhoodWatchState;
-      const id = locationIds.find((id) => `rename-location:${id}` === request.formId);
+      const id = allLocationIds.find((id) => `rename-location:${id}` === request.formId);
       if (!id || !session?.discoveredLocations[id]) throw new Error('Discover this location first.');
       const name = request.values.name?.trim();
       if (!name || name.length > 100 || /[\r\n]/.test(name)) {
@@ -1550,7 +1615,7 @@ const moduleDefinition = {
 
     if (request.type === 'actionSelected' && request.actionId === 'search-scene') {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
-      const locationId = locationIds.find((id) => id === request.state.currentRoomId);
+      const locationId = allLocationIds.find((id) => id === request.state.currentRoomId);
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       if (!session || !scene) return [];
       if (!canSearch(session, scene)) return blockedSearch(session, scene);
@@ -1586,7 +1651,7 @@ const moduleDefinition = {
         }
         if (request.actionId.startsWith('travel:')) {
           const target = request.actionId.slice('travel:'.length) as LocationId;
-          const exit = exitsFor(session.currentLocationId).find((item) => item.target === target);
+          const exit = worldExits(session).find((item) => item.target === target);
           if (!exit) return [];
           const key = connectionKey(session.currentLocationId, target);
           const obstruction = session.exits?.[key];
@@ -1602,6 +1667,9 @@ const moduleDefinition = {
             return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next, false), logText(message)];
           }
           if (obstruction && !obstruction.cleared) return locationRequests(session);
+          if (underground(target) || underground(session.currentLocationId)) {
+            return travelTo(underground(target) ? { ...session, enteredUnderground: true } : session, target);
+          }
           const generated = Object.hasOwn(session.exits ?? {}, key)
             ? obstruction : generateObstruction(session, key);
           if (generated && !generated.cleared) {
@@ -1640,7 +1708,7 @@ const moduleDefinition = {
     if (request.type === 'rollCompleted' &&
         (request.actionId === 'reveal-location' || request.actionId === 'discover-location')) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
-      const locationId = locationIds.find((id) => id === request.state.currentRoomId);
+      const locationId = allLocationIds.find((id) => id === request.state.currentRoomId);
       const [face] = request.faces;
     
       if (!session || locationId === undefined || face === undefined) {
@@ -1660,18 +1728,20 @@ const moduleDefinition = {
         scenes: { ...nextSession.scenes, [locationId]: scene } };
       const named = { ...discovered, locationNames: { ...discovered.locationNames,
         [locationId]: known?.name ?? locationName(discovered, locationId) } };
-      const prepared = locationType === 'Road' ? prepareRoad(named, scene) : prepareAlley(named, scene);
+      const visibleScene = inDarkness(named) && scene.encounter ? { ...scene, log: [] } : scene;
+      const prepared = underground(locationId) ? { ...named, scenes: { ...named.scenes, [locationId]: visibleScene } }
+        : locationType === 'Road' ? prepareRoad(named, scene) : prepareAlley(named, scene);
       const preparedScene = prepared.scenes?.[locationId];
-      const updated = visitWorld(session.arrivalLog?.length && preparedScene
+      const updated = maybeStumble(visitWorld(session.arrivalLog?.length && preparedScene
         ? { ...prepared, arrivalLog: undefined, scenes: { ...prepared.scenes,
           [locationId]: { ...preparedScene, log: [...session.arrivalLog, ...sceneHistory(preparedScene)] } } }
-        : { ...prepared, arrivalLog: undefined });
+        : { ...prepared, arrivalLog: undefined }));
       return [
         { type: 'replaceModuleState', moduleState: updated },
         {
           type: 'showText',
           target: 'narration',
-          text: `Location ${locationId}: ${locationType}.`,
+          text: inDarkness(updated) ? 'You feel your way into another passage.' : `Location ${locationId}: ${locationType}.`,
           format: 'plain',
           display: 'append',
         },
@@ -1686,7 +1756,7 @@ const moduleDefinition = {
     if (request.type === 'rollCompleted' &&
         (request.actionId === 'dodge-car' || request.actionId === 'search-scene')) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
-      const locationId = locationIds.find((id) => id === request.state.currentRoomId);
+      const locationId = allLocationIds.find((id) => id === request.state.currentRoomId);
       const scene = locationId ? session?.scenes?.[locationId] : undefined;
       const face = request.faces[0];
       if (!session || !locationId || !scene || face === undefined) return [];
@@ -1760,14 +1830,14 @@ const moduleDefinition = {
       if (session.discoveredLocations[id]) {
         const scene = session.scenes?.[id];
         const fresh = scene ? { ...scene, hiddenFromEncounter: undefined } : undefined;
-        const opening = openingAnnouncement(fresh);
-        const updated = visitWorld({ ...session,
+        const opening = inDarkness(session) ? undefined : openingAnnouncement(fresh);
+        const updated = maybeStumble(visitWorld({ ...session,
           earlierVisits: { ...session.earlierVisits, [id]: [
             ...(session.earlierVisits?.[id] ?? []), scene ? sceneHistory(scene) : [],
           ] },
           ...(fresh ? { arrivalLog: undefined, scenes: { ...session.scenes,
             [id]: { ...fresh, log: [...(session.arrivalLog ?? []), ...(opening ? [opening] : [])] } } } : {}),
-        });
+        }));
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated),
           ...communicationNotices(session, updated)];
       }
@@ -1806,7 +1876,8 @@ const moduleDefinition = {
         state: { ...request.state, moduleState: arrived } }, catalog);
     }
     return [{ type: 'replaceModuleState', moduleState: arrived },
-      ...(neighborhoodState.escort ? [locationHeading(neighborhoodState, locationId)] : []),
+      ...(inDarkness(arrived) ? [darkBrief(locationId)]
+        : neighborhoodState.escort ? [locationHeading(neighborhoodState, locationId)] : []),
       ...(neighborhoodState.arrivalLog?.length ? showSceneLog(undefined, [], neighborhoodState.arrivalLog)
         : [logText('', 'replace')]), {
       type: 'requestRoll',

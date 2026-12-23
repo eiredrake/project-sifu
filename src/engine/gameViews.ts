@@ -35,6 +35,8 @@ export type GameView = {
   };
   readonly data: unknown;
   readonly liveMap?: GridMap;
+  readonly mapLevels?: readonly { readonly id: string; readonly label: string; readonly map: GridMap }[];
+  readonly currentMapLevel?: string;
 };
 
 /** Optional game-data contract provided by an installed module. */

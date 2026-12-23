@@ -46,6 +46,9 @@ export function migrateSavedMelee(session: NeighborhoodWatchState): Neighborhood
         player: { ...player, weapon: equippedWeapon(session) } } };
     }
     const enemy = melee.fighters.enemy;
+    if (scene.encounter?.statBlockId === 'road-gator' && enemy.name === 'Road Gator') {
+      melee = { ...melee, fighters: { ...melee.fighters, enemy: { ...enemy, name: 'Sewer Gator' } } };
+    }
     if (scene.encounter?.statBlockId === scarecrow.id && enemy.immunity?.includes('blunt')) {
       melee = { ...melee, fighters: { ...melee.fighters,
         enemy: { ...enemy, immunity: enemy.immunity.filter((type) => type !== 'blunt') } } };

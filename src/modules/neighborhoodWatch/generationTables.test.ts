@@ -59,7 +59,7 @@ test('Reveal Location retries an unsupported linked encounter and reload preserv
     const revealed = submitRoll(entered.state, [20], module);
     expect(random).toHaveBeenCalledTimes(4);
     expect(revealed.state.moduleState).toMatchObject({ scenes: {
-      AA: { locationType: 'Road', discoveryId: 'road-gator' },
+      AA: { locationType: 'Road', discoveryId: 'quiet-road-ditch' },
     } });
     const persisted = restoreSession(JSON.parse(JSON.stringify(revealed)), module);
     expect(persisted.state).toEqual(revealed.state);

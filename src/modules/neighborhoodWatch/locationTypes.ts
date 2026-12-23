@@ -14,4 +14,10 @@ export const locationRanges = [
 ] as const;
 
 /** A location type the module can assign to a map square. */
-export type LocationType = (typeof locationRanges)[number][2];
+export const undergroundRanges = [
+  [1, 32, 'Sewer Tunnel'], [33, 48, 'Waste Tunnel'], [49, 67, 'Subway Tunnel'],
+  [68, 78, 'Subway Platform'], [79, 95, 'Utility Passage'], [96, 100, 'Maintenance Room'],
+] as const;
+
+export const allLocationRanges = [...locationRanges, ...undergroundRanges];
+export type LocationType = (typeof allLocationRanges)[number][2];

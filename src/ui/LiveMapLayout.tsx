@@ -61,11 +61,22 @@ export function DiscoveredMap({ view, disabled, onEdit }: {
   view?: GameView; disabled: boolean; onEdit: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
-  const map = view?.liveMap;
+  const [levelOverride, setLevelOverride] = useState<{ current?: string; selected: string }>();
+  const current = view?.currentMapLevel;
+  const level = levelOverride && levelOverride.current === current ? levelOverride.selected : current;
+  const map = view?.mapLevels?.find(({ id }) => id === level)?.map ?? view?.liveMap;
   const tile = view?.grid?.cells.find((cell) => cell.label === selected);
   const selectedCell = map?.cells.find((cell) => cell.id === selected);
   if (!map) return <p>No map is available yet.</p>;
   return <>
+      {view?.mapLevels && <label>Map level
+        <select value={level} onChange={(event) => {
+          setLevelOverride({ current, selected: event.currentTarget.value });
+          setSelected(undefined);
+        }}>
+          {view.mapLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>}
       <MapGrid map={{ ...map, cells: map.cells.map((cell) => ({
         ...cell, selected: selected === cell.id,
       })) }} onActivate={setSelected} />

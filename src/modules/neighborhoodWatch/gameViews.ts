@@ -1,3 +1,4 @@
+import { hasEntrance, inDarkness, stumbleAction } from './underground';
 import { validTraumas } from './traumas';
 import { activeConditions } from './conditions';
 import { survivalMeters } from './survival';
@@ -20,15 +21,17 @@ import { adversaryInteraction } from './adversaryActions';
 import { encounterLoot, inMelee, isDefeated } from './meleeFlow';
 import { sceneAdversary } from './melee';
 import { locationEdit, locationName } from './locationNames';
-import { locationRanges } from './locationTypes';
+import { allLocationRanges } from './locationTypes';
 import type { LocationType } from './locationTypes';
-import { locationIds, mapLabels } from './map';
+import { allLocationIds, locationIds, mapLabels, streetId, underground, undergroundIds } from './map';
 import type { LocationId } from './map';
 import { characterFields, type NeighborhoodWatchState, type RatedTrait } from './state';
 import { inventoryRows } from './inventoryRows';
 import { saveLabels } from './savingThrows';
 
 const locationIcons: Record<LocationType, string> = {
+  'Sewer Tunnel': '🚇', 'Waste Tunnel': '🕳', 'Subway Tunnel': '🚇',
+  'Subway Platform': '🚉', 'Utility Passage': '⚙', 'Maintenance Room': '🔧',
   Road: '🛣', Alley: '🧱', House: '🏠', Store: '🛒', 'Cemetery / Graveyard': '🪦',
   'Sewer Entrance': '🚧', Park: '🌳', Garage: '🔧', 'Holy Place': '⛪', 'Parking Lot': '🅿', Hospital: '🏥',
 };
@@ -96,8 +99,8 @@ function formatPlayerTraits(traits: readonly RatedTrait[]): string {
  */
 function readState(state: GameState): NeighborhoodWatchState {
   const session = state.moduleState;
-  const allowedTypes: readonly unknown[] = locationRanges.map((range) => range[2]);
-  const rooms: readonly unknown[] = locationIds;
+  const allowedTypes: readonly unknown[] = allLocationRanges.map((range) => range[2]);
+  const rooms: readonly unknown[] = allLocationIds;
 
   if (!isRecord(session) || !rooms.includes(session.currentLocationId) ||
       typeof session.isCharacterCreated !== 'boolean' ||
@@ -143,6 +146,8 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.character.fields.insanityBanes !== undefined &&
         (!Array.isArray(session.character.fields.insanityBanes) ||
           !session.character.fields.insanityBanes.every((bane: unknown) => typeof bane === 'string' && !!bane.trim()))) ||
+      (session.enteredUnderground !== undefined && typeof session.enteredUnderground !== 'boolean') ||
+      (session.flashlightOn !== undefined && typeof session.flashlightOn !== 'boolean') ||
       (session.gameOver !== undefined && (!session.isCharacterCreated || state.pendingRoll !== null ||
         !isRecord(session.gameOver) || typeof session.gameOver.reason !== 'string' ||
         !session.gameOver.reason.trim() ||
@@ -195,7 +200,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.logOrder !== undefined && (!Array.isArray(session.logOrder) ||
-        !session.logOrder.every((key) => typeof key === 'string' && /^[A-J]{2}:\d+:\d+$/.test(key)) ||
+        !session.logOrder.every((key) => typeof key === 'string' && /^[A-J]{2}(?:-u)?:\d+:\d+$/.test(key)) ||
         new Set(session.logOrder).size !== session.logOrder.length)) ||
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
@@ -213,7 +218,9 @@ function readState(state: GameState): NeighborhoodWatchState {
         (item.customName === undefined || (isCarriedWeapon(item.itemId) && isWeaponName(item.customName)))) ||
       (session.scenes !== undefined && (!isRecord(session.scenes) ||
         Object.values(session.scenes).some((scene) => isRecord(scene) &&
-          ((scene.cover !== undefined && !isCoverList(scene.cover)) ||
+          ((scene.darkStumbleDice !== undefined && (!Array.isArray(scene.darkStumbleDice) ||
+            !scene.darkStumbleDice.every((face: unknown) => face === 10))) ||
+            (scene.cover !== undefined && !isCoverList(scene.cover)) ||
             (scene.surrendered !== undefined && typeof scene.surrendered !== 'boolean') ||
             (scene.interaction !== undefined &&
               !['reassured', 'escorting', 'rescued', 'left', 'custody'].includes(String(scene.interaction))) ||
@@ -252,6 +259,10 @@ function readState(state: GameState): NeighborhoodWatchState {
             : state.pendingRoll.diceExpression !== '1d10' || (state.pendingRoll.actionId === 'melee:flee:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
               !isFleeAttempt((session.scenes[state.currentRoomId] as Record<string, unknown>).fleeAttempt, rooms)
+            : state.pendingRoll.actionId === stumbleAction
+            ? !underground(state.currentRoomId as LocationId) || !isRecord(session.scenes) ||
+              !isRecord(session.scenes[state.currentRoomId]) ||
+              !Array.isArray((session.scenes[state.currentRoomId] as Record<string, unknown>).darkStumbleDice)
             : state.pendingRoll.actionId === 'search-scene' ? false
             : state.pendingRoll.actionId === 'melee:opening-stealth:roll'
             ? !isRecord(session.scenes) || !isRecord(session.scenes[state.currentRoomId]) ||
@@ -362,6 +373,41 @@ export const gameViews: GameViews = {
     const session = readState(state);
     const locations = session.discoveredLocations;
     const discovered = Object.entries(locations) as [LocationId, LocationType][];
+    const buildMap = (ids: readonly LocationId[]) => ({
+        kind: 'grid' as const, shape: 'square' as const, name: 'Neighborhood map',
+        columns: mapLabels.length, rows: mapLabels.length, columnLabels: mapLabels, rowLabels: mapLabels,
+        cells: ids.map((id) => {
+          const place = session.world?.locations[id];
+          const type = locations[id] ?? place?.type;
+          const scene = session.scenes?.[id];
+          const defeated = isDefeated(scene);
+          const danger = (!scene?.dodgeResolved && scene ? 'Skidding car' : undefined) ??
+            (scene?.roadEvent && !scene.roadEvent.resolved && scene.roadEvent.id === 'road-fire' ? 'Fire' : undefined) ??
+            (!defeated && (scene?.encounter?.kind === 'monster' || scene?.encounter?.opening)
+              ? 'Known adversary' : undefined) ??
+            (!defeated || place?.danger === 'Fire damage' ? place?.danger : undefined);
+          const safe = place?.safehouse === 'open';
+          const current = state.currentRoomId === id;
+          const name = locations[id] ? locationName(session, id) : place?.name;
+          const stairs = hasEntrance(session, id);
+          const connection = underground(id) ? 'Up to Street Level' : 'Down to Underground';
+          const tooltip = [type ? [name, type].filter(Boolean).join(' · ') : 'Unexplored', stairs ? connection : undefined]
+            .filter(Boolean).join(' · ');
+          return { id, name: type ? name : `${streetId(id)}: Unexplored`, tooltip,
+            muted: !type, highlighted: current, pulse: current,
+            tint: danger ? 'danger' as const : safe ? 'safe' as const : undefined,
+            text: name,
+            icons: [
+                ...(type ? [{ glyph: locationIcons[type], label: type }] : []),
+                ...(stairs ? [{ glyph: underground(id) ? '↑' : '↓', label: connection }] : []),
+                ...(safe ? [{ glyph: '⌂', label: 'Safehouse' }] : []),
+                ...(danger ? [{ glyph: '⚠', label: danger }] : [])] };
+        }),
+    });
+    const currentMapLevel = underground(session.currentLocationId) ? 'underground' : 'street';
+    const surfaceMap = buildMap(locationIds);
+    const tunnelMap = buildMap(undergroundIds);
+    const liveMap = currentMapLevel === 'street' ? surfaceMap : tunnelMap;
     return {
       fields: [
         { label: 'Current location', value: state.currentRoomId ?? 'Undecided' },
@@ -369,7 +415,7 @@ export const gameViews: GameViews = {
       ],
       grid: {
         columns: 10,
-        cells: locationIds.map((id) => ({
+        cells: (session.enteredUnderground ? allLocationIds : locationIds).map((id) => ({
           label: id,
           description: (() => {
             const place = session.world?.locations[id];
@@ -383,32 +429,11 @@ export const gameViews: GameViews = {
           ...(locations[id] ? { displayName: locationName(session, id), edit: locationEdit(id) } : {}),
         })),
       },
-      ...(state.currentRoomId !== null ? { liveMap: {
-        kind: 'grid' as const, shape: 'square' as const, name: 'Neighborhood map',
-        columns: mapLabels.length, rows: mapLabels.length, columnLabels: mapLabels, rowLabels: mapLabels,
-        cells: locationIds.map((id) => {
-          const place = session.world?.locations[id];
-          const type = locations[id] ?? place?.type;
-          const scene = session.scenes?.[id];
-          const defeated = isDefeated(scene);
-          const danger = (!scene?.dodgeResolved && scene ? 'Skidding car' : undefined) ??
-            (scene?.roadEvent && !scene.roadEvent.resolved && scene.roadEvent.id === 'road-fire' ? 'Fire' : undefined) ??
-            (!defeated && (scene?.encounter?.kind === 'monster' || scene?.encounter?.opening)
-              ? 'Known adversary' : undefined) ??
-            (!defeated || place?.danger === 'Fire damage' ? place?.danger : undefined);
-          const safe = place?.safehouse === 'open';
-          const current = state.currentRoomId === id;
-          const name = locations[id] ? locationName(session, id) : place?.name;
-          const tooltip = type ? [name, type].filter(Boolean).join(' · ') : 'Unexplored';
-          return { id, name: type ? name : `${id}: Unexplored`, tooltip,
-            muted: !type, highlighted: current, pulse: current,
-            tint: danger ? 'danger' as const : safe ? 'safe' as const : undefined,
-            ...(type ? { text: name,
-              icons: [{ glyph: locationIcons[type], label: type },
-                ...(safe ? [{ glyph: '⌂', label: 'Safehouse' }] : []),
-                ...(danger ? [{ glyph: '⚠', label: danger }] : [])] } : {}) };
-        }),
-      } } : {}),
+      ...(state.currentRoomId !== null ? { liveMap } : {}),
+      ...(session.enteredUnderground ? { mapLevels: [
+        { id: 'street', label: 'Street Level', map: surfaceMap },
+        { id: 'underground', label: 'Underground', map: tunnelMap },
+      ], currentMapLevel } : {}),
       data: { currentLocation: state.currentRoomId, discoveredLocations: locations },
     };
   },
@@ -452,6 +477,7 @@ export const gameViews: GameViews = {
   },
   encounter(state) {
     const session = readState(state);
+    if (inDarkness(session) && !inMelee(session.scenes?.[session.currentLocationId])) return undefined;
     const scene = state.currentRoomId ? session.scenes?.[session.currentLocationId] : undefined;
     const encounter = scene?.encounter;
     if (!scene || scene.interaction === 'custody' || scene.interaction === 'rescued' ||

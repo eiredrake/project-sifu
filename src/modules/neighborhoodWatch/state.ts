@@ -94,6 +94,7 @@ export type NeighborhoodWatchScene = Taggable & {
   readonly vehicle?: 'broken-down-vehicle' | 'working-vehicle';
   readonly indoors?: boolean;
   readonly encounterNotice?: string;
+  readonly darkStumbleDice?: readonly number[];
   readonly encounter?: Partial<Pick<NPC | Adversary, 'name' | 'description' | 'icon' | 'image'>> &
     Taggable & Pick<NPC | Adversary, 'kind' | 'id'> & {
     readonly statBlockId: string; readonly opening?: string; readonly alerted?: boolean; readonly variant?: number; readonly loadout?: number };
@@ -139,6 +140,8 @@ export type NeighborhoodWatchState = {
   readonly arrivalLog?: readonly SceneLogEntry[];
   readonly selectedStartId?: LocationId;
   readonly fatalTrauma?: string;
+  readonly enteredUnderground?: boolean;
+  readonly flashlightOn?: boolean;
   readonly character: CharacterSheet<StartingStats>;
   readonly isCharacterCreated: boolean;
   /** Amount paid per skill rank in the draft, indexed by rank minus one. */

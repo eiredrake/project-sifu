@@ -174,15 +174,19 @@ test('an existing Road Gator encounter offers Attack and starts initiative after
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);
   vi.mocked(Math.random).mockReturnValueOnce(.65).mockReturnValueOnce(.45);
   const road = submitRoll(entered.state, [1], module);
-  const restored = reload(road);
+  const old = road.state.moduleState as NeighborhoodWatchState;
+  const scene = old.scenes!.AA!;
+  const restored = reload({ ...road, state: { ...road.state, moduleState: { ...old, scenes: { AA: {
+    ...scene, encounter: { kind: 'monster', id: 'road-gator', statBlockId: 'road-gator' },
+  } } } } });
   const view = module.gameViews?.encounter?.(restored.state);
-  expect(view).toMatchObject({ name: 'Road Gator',
+  expect(view).toMatchObject({ name: 'Sewer Gator',
     interaction: { item: { actions: expect.arrayContaining(['attack']) } } });
   const id = view?.interaction?.item.id;
   if (!id) throw new Error('Expected a Road Gator combat action.');
   const combat = performAction(restored.state, id, 'attack', module);
   expect(combat.state.pendingRoll?.actionId).toBe('melee:roll');
   expect(combat.state.moduleState).toMatchObject({ scenes: { AA: { melee: { phase: 'initiative',
-    fighters: { enemy: { name: 'Road Gator', health: 6, weapon: { name: 'Bite' } } },
+    fighters: { enemy: { name: 'Sewer Gator', health: 6, weapon: { name: 'Bite' } } },
   } } } });
 });

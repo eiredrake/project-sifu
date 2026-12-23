@@ -138,7 +138,7 @@ test('linked discovery tables cover every type and yield distinct Road outcomes'
     return generateScene('AA', 'Road', () => draws.shift() ?? 0);
   });
   expect(new Set(variants.map(({ discoveryId }) => discoveryId)).size).toBe(4);
-  expect(variants[2].encounter?.kind).toBe('monster');
+  expect(variants[2].discoveryId).toBe('quiet-road-ditch');
   for (const [face, , type] of locationRanges) {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const entry = enterRoom(createNeighborhoodWatchSession(), { type: 'enterRoom', roomId: 'AA' }, neighborhoodWatchModule);

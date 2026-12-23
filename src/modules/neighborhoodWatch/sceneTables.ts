@@ -5,7 +5,7 @@ import { createSceneCover } from './cover';
 import { resolveRollTable, type RollTable, type RollTableOutcome, type RollTableResult } from '../../engine/linkedRollTables';
 import type { GearInstance } from './gear';
 import type { LocationType } from './locationTypes';
-import type { LocationId } from './map';
+import { underground, type LocationId } from './map';
 import type { NeighborhoodWatchScene } from './state';
 import { alleyEvents, type AlleyEventId } from './alleyEvents';
 import { brokenVehicle, roadEvents, workingVehicle, type RoadEvent } from './roadEvents';
@@ -71,7 +71,7 @@ const linked = [
     result('quiet-road-streetlight', 'The streetlight illuminates a quiet stretch of road.'),
     encounter('escaped-lunatic', 'A frantic figure in a torn hospital gown steps into the lane.', 'monster'),
     link('serial-killer'),
-    encounter('road-gator', 'A road gator crawls out of a drainage ditch.', 'monster'),
+    result('quiet-road-ditch', 'Water trickles along a drainage ditch.'),
     result('quiet-road-drain', 'A breeze whistles across the road.'),
     result('quiet-road-crosswalk', 'The crosswalk is empty.'),
     encounter('feral-pets', 'Feral pets circle an abandoned car, growling.', 'monster'),
@@ -125,12 +125,54 @@ export const locations: Record<LocationType, { base: string;
   Garage: { base: 'A workbench and a silent lift fill the garage.', destinations: { loot: 'garage-loot' } },
   'Holy Place': { base: 'Rows of worn seats face a quiet alcove.', destinations: { loot: 'holy-place-loot' } },
   'Parking Lot': { base: 'Empty parking bays surround a faded payment kiosk.', destinations: { loot: 'lot-loot' } },
+  'Sewer Tunnel': { base: 'A brick culvert carries a narrow stream beneath a raised walkway.',
+    destinations: { events: 'sewer-underground-events', npcs: 'maintenance-npcs', adversaries: 'sewer-animals', loot: 'maintenance-loot' } },
+  'Waste Tunnel': { base: 'Wastewater gurgles past corroded grates in the floor.',
+    destinations: { events: 'sewer-underground-events', npcs: 'maintenance-npcs', adversaries: 'sewer-animals', loot: 'maintenance-loot' } },
+  'Subway Tunnel': { base: 'Steel rails disappear into a brick-lined bend.',
+    destinations: { events: 'subway-events', npcs: 'subway-npcs', adversaries: 'tunnel-animals', loot: 'subway-loot' } },
+  'Subway Platform': { base: 'Torn route maps hang behind a row of benches along the platform.',
+    destinations: { events: 'subway-events', npcs: 'subway-npcs', adversaries: 'tunnel-animals', loot: 'subway-loot' } },
+  'Utility Passage': { base: 'Bundled cables and labeled pipes line the concrete passage.',
+    destinations: { events: 'utility-events', npcs: 'maintenance-npcs', adversaries: 'tunnel-animals', loot: 'maintenance-loot' } },
+  'Maintenance Room': { base: 'An emergency lamp lights a workbench under a bank of circuit breakers.',
+    destinations: { events: 'utility-events', npcs: 'maintenance-npcs', adversaries: 'tunnel-animals', loot: 'maintenance-loot' } },
   Hospital: { base: 'An empty reception desk faces a corridor lined with closed treatment rooms.',
     destinations: {} },
 };
 
 export const regionalTables = [
   ...linked, alleyEvents,
+  table('sewer-underground-events', [
+    result('sewer-surge', 'Water rushes through an overflow pipe.', { event: 'A surge rumbles through the pipe and subsides.' }, 'event'),
+    result('sewer-steady', 'Water trickles steadily past the walkway.'),
+  ], [40, 60]),
+  table('subway-events', [
+    result('subway-rattle', 'Loose cable hangs above the tracks.', { event: 'A loose cable rattles in the draft.' }, 'event'),
+    result('subway-quiet', 'The tracks are silent.'),
+  ], [35, 65]),
+  table('utility-events', [
+    result('utility-knock', 'A steel pipe crosses the passage.', { event: 'A pipe knocks twice and goes quiet.' }, 'event'),
+    result('utility-quiet', 'The machinery is quiet.'),
+  ], [30, 70]),
+  table('maintenance-npcs', [
+    encounter('maintenance-worker', 'A maintenance worker calls out from farther down the passage.', 'npc'),
+    encounter('underground-scavenger', 'A scavenger stops sorting through a toolbox.', 'npc'),
+  ], [65, 35]),
+  table('subway-npcs', [
+    encounter('stranded-commuter', 'A stranded commuter asks if the street is reachable.', 'npc'),
+    encounter('underground-scavenger', 'A scavenger pauses beside an abandoned bag.', 'npc'),
+  ], [65, 35]),
+  table('sewer-animals', [
+    encounter('rat', 'A rat scrapes at the edge of the walkway.', 'monster'),
+    encounter('road-gator', 'A sewer gator surfaces in the channel.', 'monster'),
+  ], [85, 15]),
+  table('tunnel-animals', [encounter('rat', 'A rat rustles in loose debris.', 'monster'),
+    encounter('cat', 'A cat watches from a recess.', 'monster')], [75, 25]),
+  table('maintenance-loot', [result('spare-light', 'A flashlight rests on a shelf.', { gear: 'flashlight' }, 'loot'),
+    result('spare-parts', 'A box of repair supplies rests on the floor.', { gear: 'repair-supplies' }, 'loot')], [45, 55]),
+  table('subway-loot', [result('lost-water', 'A bottle of water sits by the wall.', { gear: 'water' }, 'loot'),
+    result('lost-batteries', 'A packet of batteries lies on the ground.', { gear: 'batteries' }, 'loot')], [65, 35]),
   table('alley-loot', [result('alley-loot', 'An overturned delivery crate rests near the drain.',
     { gear: 'work-gloves' }, 'loot')]),
   table('house-loot', [result('house-loot', 'A first-aid box sits on the kitchen counter.', { gear: 'bandages' }, 'loot')]),
@@ -207,7 +249,7 @@ export function generateScene(
     ...(alleyEvent ? { alleyEvent: { id: alleyEvent, resolved: alleyEvent === 'no-event' } } : {}),
     ...(roadEvent ? { roadEvent: { id: roadEvent, resolved: roadEvent === 'no-event' } } : {}),
     ...(content.vehicle ? { vehicle: content.vehicle } : {}),
-    indoors: indoorTypes.includes(type), temperatureFahrenheit: 60, snowDepthInches: 0,
+    indoors: underground(id) || indoorTypes.includes(type), temperatureFahrenheit: 60, snowDepthInches: 0,
     visibleGear: content.gear ? [{ id: `${id}:${content.gear}`, gearId: content.gear }] : [],
     ...(encounter ? { encounter } : {}),
     searched: false, revealed: false, dodgeResolved: true,

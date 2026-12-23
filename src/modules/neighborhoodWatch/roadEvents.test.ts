@@ -102,11 +102,12 @@ test('cable failure leaves you on the near side and another route remains usable
 
 
 test('missing combat profiles reroll the same branch and never leak their narration', () => {
-  const rolls = [.65, .25, .45]; // Adversary, escaped lunatic, Road Gator.
+  const rolls = [.65, .25, .45]; // Adversary, escaped lunatic, quiet ditch.
   const random = vi.fn(() => rolls.shift() ?? 0);
   const found = generateScene('AA', 'Road', random);
-  expect(found.encounter?.id).toBe('road-gator');
-  expect(found.log).toEqual(['A road gator crawls out of a drainage ditch.']);
+  expect(found.discoveryId).toBe('quiet-road-ditch');
+  expect(found.encounter).toBeUndefined();
+  expect(found.log).toEqual([]);
   expect(random).toHaveBeenCalledTimes(3);
 
   const unsupported = vi.fn().mockReturnValue(.25).mockReturnValueOnce(.65);

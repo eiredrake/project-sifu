@@ -73,6 +73,8 @@ function military(sniper: boolean, face: number): Template {
 }
 
 const civilianRoles = [
+  ['maintenance-worker', 'Maintenance Worker'], ['stranded-commuter', 'Stranded Commuter'],
+  ['underground-scavenger', 'Scavenger'],
   ['child', 'Child'], ['teenager', 'Teenager'], ['doctor', 'Doctor'], ['nurse', 'Nurse'],
   ['lawyer', 'Lawyer'], ['police-officer', 'Police Officer'], ['fireman', 'Fireman'],
   ['regular-human', 'Average Adult'], ['dentist', 'Dentist'], ['emt', 'EMT'],
@@ -110,7 +112,7 @@ const fieldAnimals = {
     { unarmed: 4, dodge: 3, chase: 7 }, [claws(5), bite(4)],
     ['animal', 'predator', 'wild', 'dangerous', 'tough', 'fast'], 'cautious', 2,
     [{ itemId: 'bear-skin', quantity: 1 }, { itemId: 'food', quantity: 5 }])],
-  'road-gator': ['Road Gator', template('monster', 'A broad-snouted alligator with a muddy, armored back.',
+  'road-gator': ['Sewer Gator', template('monster', 'A broad-snouted alligator with a muddy, armored back.',
     { health: 6, toughness: 2, reaction: 3, strength: 3, dexterity: 2 },
     { unarmed: 3 }, [bite(4)], ['animal', 'predator', 'wild', 'dangerous'], 'territorial', 1)],
   wolf: ['Wolf', template('monster', 'A large, dark-colored furry predator.',

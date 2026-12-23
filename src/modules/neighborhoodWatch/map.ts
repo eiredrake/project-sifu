@@ -5,12 +5,23 @@ export const mapLabels = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as c
 type MapLabel = (typeof mapLabels)[number];
 
 /** A location ID with the column first and the row second. */
-export type LocationId = `${MapLabel}${MapLabel}`;
+export type SurfaceId = `${MapLabel}${MapLabel}`;
+export type LocationId = SurfaceId | `${SurfaceId}-u`;
+
+export function underground(id: LocationId): boolean {
+  return id.endsWith('-u');
+}
+
+export function streetId(id: LocationId): SurfaceId {
+  return id.slice(0, 2) as SurfaceId;
+}
 
 /** All 100 location IDs, in display order from the top row down. */
 export const locationIds = mapLabels.flatMap((row) =>
-  mapLabels.map((column): LocationId => `${column}${row}`),
+  mapLabels.map((column): SurfaceId => `${column}${row}`),
 );
+export const undergroundIds = locationIds.map((id): LocationId => id + '-u' as LocationId);
+export const allLocationIds = [...locationIds, ...undergroundIds];
 type Direction = 'North' | 'East' | 'South' | 'West';
 
 /** Returns the canonical key shared by both sides of a connection. */
@@ -30,5 +41,5 @@ export function exitsFor(location: LocationId): readonly { direction: Direction;
   ] as const).filter((item): item is readonly [Direction, string] =>
     mapLabels.includes(item[1][0] as typeof mapLabels[number]) &&
     mapLabels.includes(item[1][1] as typeof mapLabels[number]))
-    .map(([direction, target]) => ({ direction, target: target as LocationId }));
+    .map(([direction, target]) => ({ direction, target: (underground(location) ? target + '-u' : target) as LocationId }));
 }

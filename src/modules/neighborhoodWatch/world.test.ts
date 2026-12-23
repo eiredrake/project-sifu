@@ -8,7 +8,7 @@ import { createInitialState, type NeighborhoodWatchState } from './state';
 import { changeMission, establishHome, journal, receives, safehouseConstruction, safehouseCount, visitWorld } from './world';
 import { generateScene } from './sceneTables';
 import { submitRoll } from '../../engine/submitRoll';
-import { locationIds, type LocationId } from './map';
+import { locationIds } from './map';
 
 test('a new game starts at a known home and discovers familiar landmarks on arrival', () => {
   const draft = startSession(module);
@@ -18,7 +18,7 @@ test('a new game starts at a known home and discovers familiar landmarks on arri
   const session = home.state.moduleState as NeighborhoodWatchState;
   expect(home.state.pendingRoll).toBeNull();
   expect(session.world?.locations.JJ).toMatchObject({ name: 'Home', safehouse: 'open' });
-  expect(Object.keys(session.world!.locations).every((id) => locationIds.includes(id as LocationId))).toBe(true);
+  expect(Object.keys(session.world!.locations).every((id) => locationIds.some((location) => location === id))).toBe(true);
   expect(Object.keys(session.discoveredLocations)).toEqual(['JJ']);
   const accepted = selectAction(home.state, 'mission:accept:food:JJ', module);
   const reloaded = restoreSession(JSON.parse(JSON.stringify(accepted)), module);

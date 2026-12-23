@@ -1,7 +1,7 @@
 import type { Communication, Mission } from '../../engine/missions';
-import { connectionKey, exitsFor, locationIds, type LocationId } from './map';
+import { connectionKey, exitsFor, locationIds, underground, type LocationId } from './map';
 import { generateScene } from './sceneTables';
-import { locationRanges, type LocationType } from './locationTypes';
+import { allLocationRanges, type LocationType } from './locationTypes';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 import { sceneHistory } from './sceneHistory';
 import { storeFoodStock } from './store';
@@ -75,8 +75,8 @@ export function isNeighborhoodWorld(value: unknown): value is NeighborhoodWorld 
       !missions || typeof missions !== 'object' || Array.isArray(missions)) return false;
   return (startingSafehouseId === undefined || (typeof startingSafehouseId === 'string' &&
     /^[A-J]{2}$/.test(startingSafehouseId) && Boolean(locations[startingSafehouseId]))) &&
-    Object.entries(locations).every(([id, place]) => /^[A-J]{2}$/.test(id) && place &&
-    locationRanges.some(([, , type]) => type === place.type) && typeof place.name === 'string' &&
+    Object.entries(locations).every(([id, place]) => /^[A-J]{2}(?:-u)?$/.test(id) && place &&
+    allLocationRanges.some(([, , type]) => type === place.type) && typeof place.name === 'string' &&
     (place.occupant === undefined || (place.occupant?.id === 'occupant:' + id &&
       typeof place.occupant.name === 'string' && place.occupant.name.trim().length > 0 &&
       (place.occupant.searchAllowed === undefined || typeof place.occupant.searchAllowed === 'boolean'))) &&
@@ -130,7 +130,7 @@ export function visitWorld(session: NeighborhoodWatchState, random = Math.random
   const day = session.time?.day ?? 1;
   const prior = world.locations[id];
   let place: Place = { type, name: session.locationNames?.[id] ?? type, ...prior,
-    condition: prior?.condition ?? (random() < .5 ? 'active' : 'abandoned'), visitedDay: day };
+    condition: prior?.condition ?? (underground(id) || random() >= .5 ? 'abandoned' : 'active'), visitedDay: day };
   if (place.condition === 'active' && type === 'Store' && place.foodStock === undefined) {
     place = { ...place, foodStock: storeFoodStock };
   }
