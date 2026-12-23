@@ -1,4 +1,5 @@
 import { resolveRollTable, type RollTable } from '../../engine/linkedRollTables';
+import { lightSourceTable } from './lightSources';
 import { percentileDice } from './percentileTables';
 import { findGear, gearTable, type GearId } from './gear';
 
@@ -7,8 +8,10 @@ type Row = readonly [min: number, max: number, id: GearId | null];
 /** Defines a weighted ordinary dice table with one concrete item or no-item result per row. */
 function itemTable(id: string, rows: readonly Row[]): RollTable {
   return { id, diceExpression: percentileDice, rows: rows.map(([min, max, gearId]) => ({
-    id: gearId ?? 'no-armor', min, max,
-    outcome: { type: 'result', result: {
+    id: gearId === 'flashlight' && id === 'equipment' ? 'light-sources' : gearId ?? 'no-armor', min, max,
+    outcome: gearId === 'flashlight' && id === 'equipment'
+      ? { type: 'link', link: { type: 'table', tableId: 'light-sources' } }
+      : { type: 'result', result: {
       id: gearId ?? 'no-armor', label: gearId ? gearTable[gearId].name : 'No Armor',
       kind: gearId ? gearTable[gearId].isPortable ? 'gear' : 'scene-object' : 'no-item',
     } },
@@ -45,6 +48,6 @@ export const itemTables = {
 
 /** Resolves a catalog table using the shared resolver. No Armor returns no item. */
 export function rollCatalogItem(table: keyof typeof itemTables, roll: (expression: string) => number) {
-  const result = resolveRollTable(Object.values(itemTables), table, roll);
+  const result = resolveRollTable([...Object.values(itemTables), lightSourceTable], table, roll);
   return result.kind === 'no-item' ? undefined : findGear(result.id);
 }

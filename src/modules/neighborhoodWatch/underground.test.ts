@@ -1,3 +1,7 @@
+import { lightSourceIds } from './lightSources';
+import { carryingCapacity } from './capacity';
+import { rollCatalogItem } from './itemTables';
+import { rollSearchLoot } from './searchLoot';
 import { expect, test, vi } from 'vitest';
 import { restoreSession, selectAction } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
@@ -106,4 +110,26 @@ test('underground discovery covers the full percentile range and Sewer Gators ca
   expect(gator.encounter?.id).toBe('road-gator');
   expect(sceneAdversary(gator.encounter)?.name).toBe('Sewer Gator');
   expect(generateScene('AA', 'Road', () => .65).encounter?.id).not.toBe('road-gator');
+});
+
+test.each(lightSourceIds)('%s occupies one slot and lights the same saved underground scene', (itemId) => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(.99);
+  try {
+    const down = roll(action(roll(start(), 70), 'travel:AA-u'), 1);
+    const dark = roll(action(down, 'travel:BA-u'), 1);
+    const session = dark.state.moduleState as NeighborhoodWatchState;
+    const supplied = { ...session, inventory: [...session.inventory, { itemId, quantity: 1 }] };
+    expect(carryingCapacity(supplied).used - carryingCapacity(session).used).toBe(1);
+    const lit = action({ ...dark, state: { ...dark.state, moduleState: supplied } }, 'underground:light');
+    expect(offered(lit, 'search-scene')).toBe(true);
+    expect((lit.state.moduleState as NeighborhoodWatchState).scenes?.['BA-u']).toEqual(session.scenes?.['BA-u']);
+    const draws = [24, lightSourceIds.indexOf(itemId) * 20 + 1];
+    expect(rollCatalogItem('equipment', () => draws.shift() ?? 1)?.id).toBe(itemId);
+    for (const [type, site] of [['Garage', 'abandoned'], ['Store', 'hardware'], ['Utility Passage', undefined]] as const) {
+      const loot = [.99, lightSourceIds.indexOf(itemId) / 5 + .01];
+      expect(rollSearchLoot(type, false, 0, () => loot.shift() ?? 0, site).gearId).toBe(itemId);
+    }
+  } finally {
+    random.mockRestore();
+  }
 });

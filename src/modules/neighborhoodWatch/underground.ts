@@ -1,3 +1,4 @@
+import { hasCarriedLight } from './lightSources';
 import { exitsFor, streetId, underground, type LocationId } from './map';
 import type { NeighborhoodWatchState } from './state';
 
@@ -19,12 +20,8 @@ export function worldExits(session: NeighborhoodWatchState, id = session.current
   return exits;
 }
 
-export function hasFlashlight(session: NeighborhoodWatchState): boolean {
-  return session.inventory.some(({ itemId, quantity }) => itemId === 'flashlight' && quantity > 0);
-}
-
 export function inDarkness(session: NeighborhoodWatchState, id = session.currentLocationId): boolean {
   return underground(id) && !hasEntrance(session, id) &&
     session.discoveredLocations[id] !== 'Maintenance Room' &&
-    !(session.flashlightOn && hasFlashlight(session));
+    !(session.flashlightOn && hasCarriedLight(session));
 }

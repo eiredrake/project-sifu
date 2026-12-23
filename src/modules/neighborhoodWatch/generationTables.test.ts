@@ -1,3 +1,4 @@
+import { lightSourceTable } from './lightSources';
 import { expect, test, vi } from 'vitest';
 import { resolveRollTable, validateRollTables, type RollTable } from '../../engine/linkedRollTables';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
@@ -33,11 +34,11 @@ function verifyTable(table: RollTable, available: readonly RollTable[]) {
 
 test('every converted world generation table covers all 100 faces and only links to valid tables', () => {
   const standalone = [
-    ...Object.values(itemTables), ...weatherTables, ...groundedVariantTables, obstructionTable.table,
+    ...Object.values(itemTables), lightSourceTable, ...weatherTables, ...groundedVariantTables, obstructionTable.table,
   ];
   validateRollTables([...regionalTables, ...standalone]);
   for (const table of regionalTables) verifyTable(table, regionalTables);
-  for (const table of standalone) verifyTable(table, [table]);
+  for (const table of standalone) verifyTable(table, standalone);
   for (const type of Object.keys(locations) as LocationType[]) {
     const contents = contentsTable(type);
     verifyTable(contents, [contents, ...regionalTables]);

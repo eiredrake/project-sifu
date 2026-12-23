@@ -10,6 +10,7 @@ export const neighborhoodTags = {
   magical: 'neighborhood-watch:magical',
   flammable: 'neighborhood-watch:flammable',
   communications: 'neighborhood-watch:communications',
+  lightSource: 'neighborhood-watch:light-source',
   battery: 'neighborhood-watch:battery',
   electrical: 'neighborhood-watch:electrical',
   hardened: 'neighborhood-watch:hardened',

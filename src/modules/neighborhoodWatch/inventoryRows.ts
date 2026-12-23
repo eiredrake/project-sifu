@@ -2,6 +2,7 @@ import type { InventoryCommand, InventoryRow } from '../../engine/gameViews';
 import type { ModuleForm } from '../../engine/moduleForm';
 import { carryingCapacity, inventoryActionPrefix, requireSpace } from './capacity';
 import { equipmentSlot, findGear } from './gear';
+import { isLightSource, toggleCarriedLight } from './lightSources';
 import { useRation } from './survival';
 import { stackName, stackReference } from './inventoryStack';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
@@ -33,7 +34,7 @@ export function inventoryRows(session: NeighborhoodWatchState, fighting: boolean
             : equipmentSlot(stack.itemId) ? [equip('Equip', inventoryActionPrefix + 'equip:' + ref)] : []),
         ...(weapon ? [equip('Rename', weaponRenamePrefix + ref,
           'Rename ' + name + (isEquipped ? ' (equipped)' : ''))] : []),
-        ...(!fighting && !isEquipped && !isWorn && (['water', 'food', 'flashlight'].includes(stack.itemId))
+        ...(!fighting && !isEquipped && !isWorn && (['water', 'food'].includes(stack.itemId) || isLightSource(stack.itemId))
           ? [equip('Use', useInventoryPrefix + ref)] : []),
         ...(!fighting ? [equip('Discard', discardInventoryPrefix + ref, 'Discard ' + name + ' ×' + stack.quantity)] : []),
       ],
@@ -59,7 +60,7 @@ function targetStack(session: NeighborhoodWatchState, reference: string) {
 export function useInventoryItem(session: NeighborhoodWatchState, id: string): NeighborhoodWatchState {
   const { index } = targetStack(session, id.slice(useInventoryPrefix.length));
   if (index < 0) throw new Error('That item cannot be used.');
-  if (session.inventory[index].itemId === 'flashlight') return { ...session, flashlightOn: !session.flashlightOn };
+  if (isLightSource(session.inventory[index].itemId)) return toggleCarriedLight(session);
   return useRation(session, index);
 }
 

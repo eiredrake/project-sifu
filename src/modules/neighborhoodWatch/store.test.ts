@@ -137,7 +137,7 @@ test('a saved shopkeeper locks old Search actions until the battery quest grants
   expect(reopened.events).toContainEqual(expect.objectContaining({ type: 'actionOffered', actionId: 'search-scene' }));
   const pending = selectAction(reopened.state, 'search-scene', module);
   const searched = submitRoll(pending.state, [9], module);
-  expect(random).toHaveBeenCalledTimes(1);
+  expect(random).toHaveBeenCalledTimes(2);
   const result = restoreSession(JSON.parse(JSON.stringify(searched)), module);
   expect(result.state.moduleState).toMatchObject({ scenes: { BA: { searched: true,
     visibleGear: [{ id: 'BA:search:loot', gearId: 'flashlight', quantity: 1 }],

@@ -64,6 +64,10 @@ function weapon(id: string, name: string, description: string, baseDamage: numbe
 }
 
 /** Neighborhood Watch gear definitions, keyed by the stable inventory and scene ID. */
+function lightSource(id: string, name: string, description: string): GearDefinition {
+  return item(id, name, 'equipment', description, { size: 'small', tags: [tags.lightSource, tags.battery, tags.electrical] });
+}
+
 export const gearTable = {
   money: item('money', 'Money', 'equipment', 'A bundle of usable currency.', { stackRule: 'currency' }),
   'stun-gun': item('stun-gun', 'Stun Gun', 'equipment', 'A handheld electrical stun device.',
@@ -75,7 +79,11 @@ export const gearTable = {
   'deer-skin': item('deer-skin', 'Deer Skin', 'equipment', 'The hide of a deer.', { size: 'medium' }),
   antlers: item('antlers', 'Antlers', 'equipment', 'A pair of antlers.', { size: 'medium' }),
   'snow-shovel': item('snow-shovel', 'snow shovel', 'tool', 'Its handle is intact, and the blade is scuffed from use.', { tags: [tags.tool] }),
-  'flashlight': item('flashlight', 'Light', 'equipment', 'A portable flashlight with a scuffed casing and intact lens.', { tags: [tags.battery, tags.electrical] }),
+  flashlight: lightSource('flashlight', 'Flashlight', 'A portable flashlight with a scuffed casing and intact lens.'),
+  'pen-light': lightSource('pen-light', 'Pen Light', 'A slim light with a pocket clip and a narrow beam.'),
+  headlamp: lightSource('headlamp', 'Headlamp', 'A small lamp on an adjustable head strap.'),
+  'camping-lantern': lightSource('camping-lantern', 'Camping Lantern', 'A compact battery lantern with a folding handle.'),
+  'pocket-torch': lightSource('pocket-torch', 'Pocket Torch', 'A sturdy battery torch small enough for a coat pocket.'),
   'mobile-phone': item('mobile-phone', 'Cellphone', 'equipment', 'A battery powers the handset.', { tags: [tags.communications, tags.battery, tags.electrical] }),
   'bandages': item('bandages', 'bandage roll', 'consumable', 'The wrapper is still sealed.'),
   'work-gloves': item('work-gloves', 'pair of work gloves', 'clothing', 'The palms are reinforced.'),

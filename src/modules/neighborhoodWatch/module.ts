@@ -33,7 +33,8 @@ import type { GameModule } from '../../engine/gameModule';
 import { characterDetails, gameViews, validateName } from './gameViews';
 import { allLocationIds, connectionKey, exitsFor, locationIds, mapLabels, underground, type LocationId } from './map';
 import { discoverLocation } from './discoverLocation';
-import { hasFlashlight, inDarkness, stumbleAction, stumbleWarning, undergroundBalance, worldExits } from './underground';
+import { hasCarriedLight, toggleCarriedLight } from './lightSources';
+import { inDarkness, stumbleAction, stumbleWarning, undergroundBalance, worldExits } from './underground';
 import { locationRanges } from './locationTypes';
 import { noRespawnMessage, resolvePoolOutcome, respawn, respawnAction, respawnDestination } from './poolOutcomes';
 import { characterFields, createInitialState, type NeighborhoodWatchScene, type NeighborhoodWatchState, type TravelObstruction } from './state';
@@ -607,7 +608,7 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
   ];
   return [
     ...(dark ? [darkBrief(location)] : scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
-    ...(underground(location) && hasFlashlight(session) ? [{ type: 'offerAction' as const, actionId: 'underground:light',
+    ...(underground(location) && hasCarriedLight(session) ? [{ type: 'offerAction' as const, actionId: 'underground:light',
       label: session.flashlightOn ? 'Turn Off Light' : 'Turn On Light', dashboardIcon: '🔦' }] : []),
     ...(!dark ? worldControls(session) : []),
     ...(scene && activeTraumas(session.character.fields).length ? [{ type: 'offerAction' as const,
@@ -1085,10 +1086,10 @@ const moduleDefinition = {
     const activeScene = combatSession?.scenes?.[combatSession.currentLocationId];
     if (combatSession && 'state' in request && request.state.currentRoomId === combatSession.currentLocationId) {
       if (request.type === 'actionSelected' && request.actionId === 'underground:light') {
-        if (!hasFlashlight(combatSession) || request.state.pendingRoll || inMelee(activeScene)) {
-          throw new Error('You need a carried flashlight and a moment to use it.');
+        if (!hasCarriedLight(combatSession) || request.state.pendingRoll || inMelee(activeScene)) {
+          throw new Error('You need a carried light source and a moment to use it.');
         }
-        const updated = { ...combatSession, flashlightOn: !combatSession.flashlightOn };
+        const updated = toggleCarriedLight(combatSession);
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated)];
       }
       if (request.type === 'rollCompleted' && request.actionId === stumbleAction && activeScene?.darkStumbleDice) {

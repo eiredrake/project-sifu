@@ -1,3 +1,4 @@
+import { rollLightSource } from './lightSources';
 import { carryingCapacity } from './capacity';
 import { consumeFoundRation } from './survival';
 import type { NeighborhoodWatchState } from './state';
@@ -24,24 +25,24 @@ const locationLoot = {
   'Cemetery / Graveyard': table('search-cemetery', [[40, 'work-gloves'], [35, 'flashlight'], [25, 'water']]),
   'Sewer Entrance': table('search-sewer', [[40, 'work-gloves'], [35, 'rope'], [25, 'flashlight']]),
   Park: table('search-park', [[40, 'water'], [35, 'food'], [25, 'bandages']]),
-  Garage: table('search-garage', [[35, 'fuel'], [35, 'repair-supplies'], [30, 'homeowners-tools']]),
+  Garage: table('search-garage', [[30, 'fuel'], [30, 'repair-supplies'], [25, 'homeowners-tools'], [15, 'flashlight']]),
   'Holy Place': table('search-holy-place', [[40, 'bandages'], [35, 'water'], [25, 'food']]),
   'Parking Lot': table('search-parking-lot', [[40, 'flashlight'], [30, 'water'], [30, 'repair-supplies']]),
   'Sewer Tunnel': table('search-sewer-tunnel', [[50, 'rope'], [30, 'work-gloves'], [20, 'flashlight']]),
   'Waste Tunnel': table('search-waste-tunnel', [[50, 'gas-mask'], [30, 'work-gloves'], [20, 'repair-supplies']]),
   'Subway Tunnel': table('search-subway-tunnel', [[50, 'batteries'], [30, 'flashlight'], [20, 'water']]),
   'Subway Platform': table('search-subway-platform', [[45, 'water'], [35, 'food'], [20, 'first-aid-supplies']]),
-  'Utility Passage': table('search-utility-passage', [[50, 'electrical-tools'], [30, 'batteries'], [20, 'repair-supplies']]),
+  'Utility Passage': table('search-utility-passage', [[45, 'electrical-tools'], [25, 'batteries'], [20, 'repair-supplies'], [10, 'flashlight']]),
   'Maintenance Room': table('search-maintenance-room', [[45, 'homeowners-tools'], [35, 'flashlight'], [20, 'batteries']]),
   Hospital: table('search-hospital', [[45, 'first-aid-supplies'], [35, 'bandages'], [20, 'medicine']]),
 } satisfies Record<LocationType, ReturnType<typeof table>>;
 
 const hardwareLoot = table('search-hardware-store',
-  [[65, 'building-materials', 3], [25, 'homeowners-tools'], [10, 'repair-supplies']]);
+  [[60, 'building-materials', 3], [20, 'homeowners-tools'], [10, 'repair-supplies'], [10, 'flashlight']]);
 const abandonedBuildingLoot: Partial<Record<LocationType, ReturnType<typeof table>>> = {
   Store: table('search-abandoned-store', [[30, 'food', 2], [30, 'water', 2], [25, 'batteries'], [15, 'building-materials']]),
   House: table('search-abandoned-house', [[35, 'food', 2], [30, 'water', 2], [20, 'bandages'], [15, 'building-materials']]),
-  Garage: table('search-abandoned-garage', [[35, 'fuel'], [35, 'building-materials'], [30, 'homeowners-tools']]),
+  Garage: table('search-abandoned-garage', [[30, 'fuel'], [35, 'building-materials'], [20, 'homeowners-tools'], [15, 'flashlight']]),
   'Holy Place': table('search-abandoned-holy-place', [[40, 'bandages'], [35, 'water'], [25, 'building-materials']]),
   Hospital: table('search-abandoned-hospital', [[45, 'first-aid-supplies'], [35, 'bandages'], [10, 'medicine'], [10, 'building-materials']]),
 };
@@ -59,7 +60,8 @@ export function rollSearchLoot(type: LocationType, authorized: boolean, margin: 
   const source = authorized ? authorizedLoot[type] : site === 'hardware' ? hardwareLoot
     : (site === 'abandoned' ? abandonedBuildingLoot[type] : undefined) ?? locationLoot[type];
   if (!source) throw new Error('No Search Loot table is defined for that area.');
-  const loot = source.roll(random);
+  const result = source.roll(random);
+  const loot = result.gearId === 'flashlight' ? { ...result, gearId: rollLightSource(random) } : result;
   return margin >= 5 && gearTable[loot.gearId].stackRule
     ? { ...loot, quantity: loot.quantity + 1 } : loot;
 }

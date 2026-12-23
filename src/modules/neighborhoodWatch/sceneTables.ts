@@ -1,3 +1,4 @@
+import { rollLightSource } from './lightSources';
 import { animalTableIds, rollGroundedVariant, militaryLoadoutTable } from './groundedAdversaries';
 import { percentileDice, percentileTable, rollPercentile } from './percentileTables';
 import { sceneAdversary } from './melee';
@@ -169,7 +170,7 @@ export const regionalTables = [
   ], [85, 15]),
   table('tunnel-animals', [encounter('rat', 'A rat rustles in loose debris.', 'monster'),
     encounter('cat', 'A cat watches from a recess.', 'monster')], [75, 25]),
-  table('maintenance-loot', [result('spare-light', 'A flashlight rests on a shelf.', { gear: 'flashlight' }, 'loot'),
+  table('maintenance-loot', [result('spare-light', 'A portable light rests on a shelf.', { gear: 'flashlight' }, 'loot'),
     result('spare-parts', 'A box of repair supplies rests on the floor.', { gear: 'repair-supplies' }, 'loot')], [45, 55]),
   table('subway-loot', [result('lost-water', 'A bottle of water sits by the wall.', { gear: 'water' }, 'loot'),
     result('lost-batteries', 'A packet of batteries lies on the ground.', { gear: 'batteries' }, 'loot')], [65, 35]),
@@ -241,6 +242,7 @@ export function generateScene(
     ? { description: locations[type].base, event: String(found.data) }
     : found.data as SceneContent;
   const cover = createSceneCover(type);
+  const gear = content.gear === 'flashlight' ? rollLightSource(random) : content.gear;
   return {
     locationId: id, locationType: type, discoveryId: found.id,
     description: encounter ? locations[type].base : content.description,
@@ -250,7 +252,7 @@ export function generateScene(
     ...(roadEvent ? { roadEvent: { id: roadEvent, resolved: roadEvent === 'no-event' } } : {}),
     ...(content.vehicle ? { vehicle: content.vehicle } : {}),
     indoors: underground(id) || indoorTypes.includes(type), temperatureFahrenheit: 60, snowDepthInches: 0,
-    visibleGear: content.gear ? [{ id: `${id}:${content.gear}`, gearId: content.gear }] : [],
+    visibleGear: gear ? [{ id: `${id}:${gear}`, gearId: gear }] : [],
     ...(encounter ? { encounter } : {}),
     searched: false, revealed: false, dodgeResolved: true,
     log: content.event ? [content.event] : [],

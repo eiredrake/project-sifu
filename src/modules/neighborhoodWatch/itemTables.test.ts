@@ -80,9 +80,10 @@ test('every Equipment roll is covered exactly once with its authored weight', ()
   for (const [index, id] of faces.entries()) {
     const face = index + 1;
     expect(itemTables.equipment.rows.filter(({ min, max }) => face >= min && face <= max)).toHaveLength(1);
-    const roll = vi.fn(() => face);
+    const roll = vi.fn(() => 1).mockReturnValueOnce(face);
     expect(rollCatalogItem('equipment', roll)?.id).toBe(id);
-    expect(roll).toHaveBeenCalledExactlyOnceWith('1d100');
+    expect(roll).toHaveBeenCalledTimes(id === 'flashlight' ? 2 : 1);
+    expect(roll).toHaveBeenCalledWith('1d100');
   }
   expect(rollCatalogItem('equipment', () => 100)?.name).toBe('Handcuffs');
   expect(gearTable.handcuffs.restraint).toEqual({ requiresHumanoid: true, excludesSpectral: true });
