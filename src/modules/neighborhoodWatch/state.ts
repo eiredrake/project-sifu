@@ -1,3 +1,4 @@
+import { modernHumanName } from './humanNames';
 import type { Trauma } from './traumas';
 import type { CoverObject } from './cover';
 import type { NeighborhoodWorld } from './world';
@@ -168,16 +169,10 @@ export type TravelObstruction = {
   readonly eventOrigin?: LocationId;
 };
 
-/** Generates one default name for a new character. */
-function generateName(): string {
-  const names = ['Alex Reed', 'Sam Rivera', 'Morgan Bell', 'Jamie Brooks', 'Casey Chen'];
-  return names[Math.floor(Math.random() * names.length)];
-}
-
 const startingCustomizationPoints = 50;
 
 /** Creates a fresh character draft and starter supplies. */
-export function createInitialState(name = generateName()): NeighborhoodWatchState {
+export function createInitialState(name = modernHumanName()): NeighborhoodWatchState {
   return {
     currentLocationId: 'AA',
     world: { locations: {}, missions: {} },

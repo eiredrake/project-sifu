@@ -202,7 +202,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
       ],
       fields: [
         { id: 'points', label: 'Points Left', value: 50 },
-        { id: 'name', value: 'Alex Reed' },
+        { id: 'name', value: 'James Smith' },
         ...formEvent!.form.fields.slice(2),
       ],
     });
@@ -218,7 +218,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     expect(() => submitForm(opened.state, 'create-character', { name: '   ' }, neighborhoodWatchModule))
       .toThrow('Enter a character name.');
     expect(opened.state.moduleState).toMatchObject({
-      isCharacterCreated: false, character: { name: 'Alex Reed' },
+      isCharacterCreated: false, character: { name: 'James Smith' },
     });
     const created = submitForm(withCreationPoints(opened.state), 'create-character', {
       name: '  Riley Chen  ', health: '99',
@@ -230,7 +230,7 @@ test('creates one default name and keeps the draft when the name is rejected', (
     expect(created.events).toContainEqual(expect.objectContaining({
       type: 'rollOffered', actionId: 'random-start',
     }));
-    expect(random).toHaveBeenCalledTimes(1);
+    expect(random).toHaveBeenCalledTimes(3);
   } finally {
     random.mockRestore();
   }

@@ -106,7 +106,10 @@ test('a fresh visit assigns occupants to operating buildings', () => {
 });
 
 test('a saved shopkeeper locks old Search actions until the battery quest grants access', () => {
-  const initial = savedStore('active');
+  const store = savedStore('active');
+  const initial = { ...store, world: { ...store.world!, locations: { BA: {
+    ...store.world!.locations.BA!, occupant: { id: 'occupant:BA', name: 'Luis Vega' },
+  } } } };
   const saved = { state: { currentRoomId: 'BA', pendingRoll: { actionId: 'search-scene', diceExpression: '1d10' },
     moduleState: { ...initial, inventory: [...initial.inventory, { itemId: 'batteries', quantity: 1 }] },
   }, events: [] };

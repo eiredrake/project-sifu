@@ -1,3 +1,4 @@
+import { modernHumanName, registerHumanNames } from './humanNames';
 import tenBlocksArtwork from './ten-blocks.webp';
 import { activeTraumas, addTrauma, treatTrauma, traumaDefinition, traumaMessage, traumaRestricts,
   type TraumaKind } from './traumas';
@@ -79,7 +80,10 @@ function preservesConnectivity(exits: Readonly<Record<string, TravelObstruction 
  * @param isRename - Whether the player is editing a finished character.
  * @returns The module form request.
  */
-function characterForm(session: NeighborhoodWatchState, isRename: boolean, catalog: readonly CreationTrait[] = []): ModuleRequest {
+const rerollNameAction = 'creation:reroll-name';
+
+function characterForm(session: NeighborhoodWatchState, isRename: boolean, catalog: readonly CreationTrait[] = [],
+  replaceName = false): ModuleRequest {
   const ratings = isRename ? [] : customizationRatings(session);
   const kits = isRename ? [] : starterKitFields(session);
   return {
@@ -88,7 +92,8 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
       id: isRename ? 'rename-character' : 'create-character',
       title: isRename ? 'Rename Character' : 'Neighborhood Watch - Character Generation',
       submitLabel: isRename ? 'Save name' : 'Create Character',
-      ...(isRename ? {} : { header: { titleField: 'name', counterField: 'points' }, primaryPlacement: 'tabs' as const, panels: [
+      ...(isRename ? {} : { header: { titleField: 'name', counterField: 'points',
+        nameAction: { id: rerollNameAction, label: 'Reroll name' } }, primaryPlacement: 'tabs' as const, panels: [
         { title: 'Statistics', rows: [
           ['health', 'power', 'sanity'], ['avoid', 'toughness', 'sanity-save'],
           ['strength', 'dexterity', 'reaction'],
@@ -101,7 +106,7 @@ function characterForm(session: NeighborhoodWatchState, isRename: boolean, catal
       fields: [
         ...(isRename ? [] : [{ id: 'points', label: 'Points Left',
           kind: 'display' as const, value: session.character.fields.unspentPoints }]),
-        { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '' },
+        { id: 'name', label: 'Name', kind: 'text', value: session.character.name ?? '', ...(replaceName ? { replaceDraft: true } : {}) },
         ...(isRename ? [] : [
           ...characterDetails(previewStarterKit(session)).filter(({ id }) =>
             !['points', 'conditions', 'skills', 'boons', 'banes', 'xp', 'inventory'].includes(id))
@@ -951,6 +956,7 @@ function generateObstruction(session: NeighborhoodWatchState, key: string): Trav
 
 /** Neighborhood Watch's entry point for the Sifu engine. */
 const moduleDefinition = {
+  registerNames: registerHumanNames,
   achievements: { scope: 'neighborhood-watch', title: 'Milestones', unlockTitle: 'Milestone Unlocked',
     unlockStyle: 'banner', entries: [{
     id: 'explore-ten-blocks', name: 'Ten Blocks Explored',
@@ -1214,6 +1220,12 @@ const moduleDefinition = {
         request.actionId.startsWith(creationActionPrefix))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       if (!session) throw new Error('Open a character before changing ratings.');
+      if (request.actionId === rerollNameAction) {
+        if (session.isCharacterCreated) throw new Error('Character creation choices are locked.');
+        const name = modernHumanName(new Set([(session.character.name ?? '').normalize('NFC').toLocaleLowerCase()]));
+        const updated = { ...session, character: { ...session.character, name } };
+        return [{ type: 'replaceModuleState', moduleState: updated }, characterForm(updated, false, catalog, true)];
+      }
       try {
         const updated = request.actionId === randomizeCharacterAction
           ? randomizeCharacter(session, catalog)

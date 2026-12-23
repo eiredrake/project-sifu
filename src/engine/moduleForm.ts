@@ -35,7 +35,7 @@ export type ModuleForm = {
   readonly layout?: 'columns';
   readonly primaryPlacement?: 'tabs';
   /** Presents a draft title and a numeric counter above tabbed panels. */
-  readonly header?: { readonly titleField: string; readonly counterField: string };
+  readonly header?: { readonly titleField: string; readonly counterField: string; readonly nameAction?: ModuleFormAction };
   /** Ordered panels. Fields omitted from panel rows stay visible above every panel. */
   readonly panels?: readonly {
     readonly title: string;
@@ -49,7 +49,7 @@ export type ModuleForm = {
   readonly title: string;
   readonly submitLabel: string;
   readonly fields: readonly (
-    | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string; readonly optional?: boolean }
+    | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string; readonly optional?: boolean; readonly replaceDraft?: boolean }
     | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
     | { readonly id: string; readonly label: string; readonly kind: 'inventory-list';
         readonly rows: readonly InventoryRow[];

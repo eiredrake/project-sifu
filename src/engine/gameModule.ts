@@ -18,6 +18,7 @@ export type GameLogEntry = {
 export type GameModule = {
   /** Optional reader content shown when starting a new playthrough. */
   readonly introduction?: Narration;
+  readonly registerNames?: import('./naming').RegisterModuleNames;
   readonly achievements?: import('./achievements').AchievementCatalog;
   readonly missions?: (state: GameState) => readonly Mission[];
   /** Identifies actions that can be used without interrupting a pending roll. */

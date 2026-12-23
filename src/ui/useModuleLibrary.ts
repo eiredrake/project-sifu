@@ -1,3 +1,4 @@
+import { loadNameProfiles } from '../engine/naming';
 import type { Narration } from '../engine/controls/narration/narration';
 import { isRuntimeEvent, type EngineEvent, type RuntimeEvent } from '../engine/engineEvents';
 import { isNarrationPreferences, type NarrationPreferences } from './narrationPreferences';
@@ -43,6 +44,13 @@ export function useModuleLibrary() {
   const [readers, setReaders] = useState<readonly {
     id: string; moduleId: string; narration: Narration;
   }[]>([]);
+
+  const namingModule = opened?.gameModule;
+  const namingScope = opened?.manifest.id;
+  useEffect(() => {
+    if (!namingScope || !namingModule?.registerNames) return;
+    return loadNameProfiles(namingScope, namingModule.registerNames);
+  }, [namingModule, namingScope]);
 
   const [runtime, setRuntime] = useState<readonly LiveGameEvent[]>([]);
 

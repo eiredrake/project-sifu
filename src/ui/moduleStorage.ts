@@ -1,3 +1,4 @@
+import { createNameRegistry } from '../engine/naming';
 import { validAchievementCatalog } from '../engine/achievements';
 import { isNarration } from '../engine/controls/narration/narration';
 import { neighborhoodWatchReleaseHashes } from './legacyBundledModules';
@@ -317,6 +318,11 @@ export async function loadModule(id: string): Promise<{
     if (gameModule.achievements !== undefined && !validAchievementCatalog(gameModule.achievements)) {
       throw new TypeError('The module supplied an invalid achievement catalog.');
     }
+    if (gameModule.registerNames !== undefined) {
+      if (typeof gameModule.registerNames !== 'function') throw new TypeError('Invalid module name registration.');
+      const registry = createNameRegistry();
+      gameModule.registerNames((profile) => registry.registerNameProfile(manifest.id, profile), registry);
+    }
     const views = gameModule.gameViews;
     if (views && (typeof views.validate !== 'function' || typeof views.character !== 'function' ||
         typeof views.map !== 'function' || typeof views.renameCharacter !== 'function')) {
@@ -330,6 +336,7 @@ export async function loadModule(id: string): Promise<{
       gameModule: {
         gameViews: views,
         introduction: gameModule.introduction,
+        registerNames: gameModule.registerNames?.bind(gameModule),
         achievements: gameModule.achievements && { ...gameModule.achievements, scope: manifest.id },
         missions: typeof gameModule.missions === 'function' ? gameModule.missions.bind(gameModule) : undefined,
         gameLog: typeof gameModule.gameLog === 'function' ? gameModule.gameLog.bind(gameModule) : undefined,

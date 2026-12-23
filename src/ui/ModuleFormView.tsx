@@ -146,7 +146,8 @@ export function ModuleFormView({
       <label key={field.id}>
         {field.label}
         {field.kind === 'text'
-          ? <input name={field.id} defaultValue={field.value}
+          ? <input name={field.id} {...(field.id === form.header?.titleField
+            ? { value: field.value } : { defaultValue: field.value })}
             onChange={(event) => onDraft(field.id, event.currentTarget.value)} />
           : field.kind === 'file'
             ? <input type="file" name={field.id} accept={field.accept} />
@@ -198,6 +199,10 @@ export function ModuleFormView({
                 }}>{title}</button>
             ))}
             </div>
+            {form.header?.nameAction && <button type="button" disabled={blocked || form.header.nameAction.disabled}
+              onClick={() => { if (form.header?.nameAction) onAction(form.header.nameAction.id); }}>
+              {form.header.nameAction.label}
+            </button>}
             {primaryInTabs && <div className="module-creation-finish">
               {primary && <button type="button" disabled={primary.disabled} onClick={() => {
                 if (confirmation) setConfirming(true);

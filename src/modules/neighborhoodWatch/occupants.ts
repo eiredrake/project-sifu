@@ -1,3 +1,4 @@
+import { modernHumanName } from './humanNames';
 import type { ActionableItem } from '../../engine/actionableItems';
 import type { LocationId } from './map';
 import type { NeighborhoodWatchState } from './state';
@@ -5,11 +6,11 @@ import { isDefeated } from './meleeFlow';
 import type { Place } from './world';
 
 const profiles = {
-  Store: { role: 'shopkeeper', names: ['Mara Chen', 'Luis Vega'], area: 'the back room' },
-  House: { role: 'resident', names: ['Ruth Ellis', 'Sam Ortiz'], area: 'the hall closet' },
-  Hospital: { role: 'staff member', names: ['Jo Ellis', 'Alex Patel'], area: 'the aid station' },
-  'Holy Place': { role: 'caretaker', names: ['Leah Martin', 'Noah Shah'], area: 'the supply cupboard' },
-} as const satisfies Record<string, { role: string; names: readonly string[]; area: string }>;
+  Store: { role: 'shopkeeper', area: 'the back room' },
+  House: { role: 'resident', area: 'the hall closet' },
+  Hospital: { role: 'staff member', area: 'the aid station' },
+  'Holy Place': { role: 'caretaker', area: 'the supply cupboard' },
+} as const satisfies Record<string, { role: string; area: string }>;
 
 export type Occupant = { readonly id: string; readonly name: string; readonly searchAllowed?: boolean };
 
@@ -52,7 +53,22 @@ export function populateOccupants(session: NeighborhoodWatchState): Neighborhood
   const locations = { ...world.locations };
   const missions = { ...world.missions };
   const home = startingSafehouse(session);
-  let changed = home !== undefined && home !== world.startingSafehouseId;
+  const authored = new Map<LocationId, string>();
+  if (home) authored.set(home, 'Ruth Ellis');
+  const used = new Set([...authored.values(), ...Object.values(locations).flatMap((place) =>
+    place?.occupant ? [place.occupant.name] : []), ...Object.values(session.scenes ?? {}).flatMap((scene) =>
+    scene?.encounter?.name ? [scene.encounter.name] : [])].map((name) => name.normalize('NFC').toLocaleLowerCase()));
+  let scenes = session.scenes;
+  const current = scenes?.[session.currentLocationId];
+  const encounter = current?.encounter;
+  // Group encounters and creatures retain their authored names or role labels.
+  if (current && encounter?.kind === 'npc' && !encounter.name &&
+      ['lost-child', 'mugger', 'policeman'].includes(encounter.id) && encounter.statBlockId !== 'test-mugger') {
+    const name = modernHumanName(used);
+    used.add(name.normalize('NFC').toLocaleLowerCase());
+    scenes = { ...scenes, [current.locationId]: { ...current, encounter: { ...encounter, name } } };
+  }
+  let changed = scenes !== session.scenes || (home !== undefined && home !== world.startingSafehouseId);
   for (const [id, mission] of Object.entries(missions)) {
     const kind = id.split(':')[0];
     if (world.locations[mission.home]?.safehouse && (kind === 'access' || kind === 'ammo') &&
@@ -71,9 +87,10 @@ export function populateOccupants(session: NeighborhoodWatchState): Neighborhood
     const profile = occupantProfile(place.type);
     if (!profile) continue;
     const missionId = 'access:' + id;
-    const index = (id.charCodeAt(0) + id.charCodeAt(1)) % profile.names.length;
     if (!place.occupant) {
-      locations[id] = { ...place, occupant: { id: 'occupant:' + id, name: profile.names[index] } };
+      const name = authored.get(id) ?? modernHumanName(used);
+      used.add(name.normalize('NFC').toLocaleLowerCase());
+      locations[id] = { ...place, occupant: { id: 'occupant:' + id, name } };
       changed = true;
     }
     if (!place.safehouse && !missions[missionId]) {
@@ -81,7 +98,7 @@ export function populateOccupants(session: NeighborhoodWatchState): Neighborhood
       changed = true;
     }
   }
-  return changed ? { ...session, world: { ...world, startingSafehouseId: home ?? world.startingSafehouseId, locations, missions } } : session;
+  return changed ? { ...session, scenes, world: { ...world, startingSafehouseId: home ?? world.startingSafehouseId, locations, missions } } : session;
 }
 
 /** Releases a store only when its controlling looters were defeated and the owner is displaced. */

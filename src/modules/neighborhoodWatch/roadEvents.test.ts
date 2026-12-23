@@ -45,7 +45,8 @@ test('Nothing never rolls a subtable and the same event face routes by location'
 /** Enters a Road with a particular event and known seasonal weather. */
 function discover(eventFace: number, seasonRoll = 0) {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0.99)
-    .mockReturnValueOnce(0).mockReturnValueOnce(seasonRoll).mockReturnValueOnce(0);
+    .mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValueOnce(0)
+    .mockReturnValueOnce(seasonRoll).mockReturnValueOnce(0);
   const started = startSession(module);
   const created = submitForm(withCreationPoints(started.state), 'create-character', { name: 'Tester' }, module);
   const entered = selectAction(selectAction(created.state, 'AA', module).state, 'begin', module);

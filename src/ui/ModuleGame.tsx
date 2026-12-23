@@ -237,7 +237,7 @@ export function ModuleGame({
       if (event.type !== 'formRequested' || form?.id !== event.form.id) return event;
       return { ...event, form: { ...event.form, fields: event.form.fields.map((field) => {
         const draft = form.fields.find((previous) => previous.id === field.id);
-        return field.kind === 'text' && draft?.kind === 'text' ? { ...field, value: draft.value } : field;
+        return field.kind === 'text' && !field.replaceDraft && draft?.kind === 'text' ? { ...field, value: draft.value } : field;
       }) } };
     });
     const presentationOnly = events.length > 0 && events.every((event) => event.type === 'narrationRequested' || isRuntimeEvent(event));

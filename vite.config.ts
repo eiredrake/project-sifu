@@ -82,7 +82,11 @@ function bundleStarterPackages(): Plugin {
           entryPoints: [entry],
           bundle: true,
           format: 'esm',
-          loader: { '.webp': 'dataurl' },
+          loader: { '.webp': 'dataurl', '.csv': 'text' },
+          plugins: [{ name: 'module-raw-csv', setup(plugin) {
+            plugin.onResolve({ filter: /\.csv\?raw$/ }, ({ path, resolveDir }) =>
+              ({ path: resolve(resolveDir, path.slice(0, -4)) }));
+          } }],
           target: 'es2022',
           write: false,
           metafile: true,
