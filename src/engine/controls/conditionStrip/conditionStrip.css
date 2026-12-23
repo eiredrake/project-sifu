@@ -75,25 +75,46 @@
 
 .condition-needs { margin-block-start: .6rem; }
 
-.condition-badges li:has(button) { padding: 0; border: 0; }
+.condition-badges > li:has(button) { padding: 0; }
 
-.condition-badges button {
+.condition-badges button,
+.condition-badges button:hover,
+.condition-badges button:active {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: .35rem;
+  padding: .15rem .45rem;
+  min-block-size: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
   color: inherit;
+  font: inherit;
 }
 
-.condition-details ul {
+.condition-details {
+  inline-size: min(36rem, 100%);
+}
+
+.condition-detail-list {
+  display: grid;
+  gap: .6rem;
+  margin: 0;
   padding: 0;
   list-style: none;
+  overflow-wrap: anywhere;
 }
 
-.condition-details li + li {
-  border-block-start: 1px solid var(--border);
-  padding-block-start: 0.65rem;
+.condition-detail-list li {
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
 }
 
-.condition-details p {
-  margin-block: 0.35rem 0.65rem;
+.condition-detail-list p {
+  margin: .35rem 0 0;
+}
+
+.condition-unimplemented {
+  color: var(--condition-red, #d4515a);
 }

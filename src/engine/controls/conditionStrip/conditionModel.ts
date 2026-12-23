@@ -6,14 +6,7 @@ export type ConditionStripModel = {
     readonly id: string;
     readonly label: string;
     readonly icon: 'bandage' | 'virus' | 'skull';
-    readonly details?: readonly {
-      readonly id: string;
-      readonly name: string;
-      readonly bodyPart?: string;
-      readonly source?: string;
-      readonly effect: string;
-      readonly treatment: string;
-    }[];
+    readonly details?: readonly ConditionDetail[];
   }[];
   readonly statuses?: readonly {
     readonly id: string;
@@ -31,4 +24,13 @@ export type ConditionMeter = {
   readonly tone: 'red' | 'gold' | 'teal';
   readonly current: number;
   readonly maximum: number;
+};
+
+export type ConditionDetail = {
+  readonly id: string;
+  readonly name: string;
+  readonly bodyPart?: string;
+  readonly source?: string;
+  readonly effect?: string;
+  readonly treatment?: string;
 };

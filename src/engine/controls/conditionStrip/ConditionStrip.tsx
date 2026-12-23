@@ -1,3 +1,4 @@
+import { ConditionDetails } from './ConditionDetails';
 import { useState } from 'react';
 import { ImageDialog } from '../imagePicker/ImagePickerView';
 import { faMoon } from '@fortawesome/free-solid-svg-icons/faMoon';
@@ -56,11 +57,7 @@ export function ConditionStrip({ model }: { model: ConditionStripModel }) {
     </ul>}
     {badge?.details && <ImageDialog title={badge.label} lightDismiss className="condition-details"
       onClose={() => setSelected(undefined)}>
-      <ul>{badge.details.map(({ id, name, bodyPart, source, effect, treatment }) => <li key={id}>
-        <strong>{name}{bodyPart ? ' · ' + bodyPart : ''}</strong>
-        {source && <p>{source}</p>}
-        <p>{effect} {treatment}</p>
-      </li>)}</ul>
+      <ConditionDetails details={badge.details} />
     </ImageDialog>}
   </div>;
 }

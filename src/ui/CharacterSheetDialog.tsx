@@ -1,3 +1,5 @@
+import { ConditionDetails } from '../engine/controls/conditionStrip/ConditionDetails';
+import type { ConditionStripModel } from '../engine/controls/conditionStrip/conditionModel';
 import { AchievementList } from '../engine/controls/achievements/AchievementPresentation';
 import type { GameModule } from '../engine/gameModule';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
@@ -54,9 +56,11 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
   }, [activeModule, game.moduleId]);
 
   let character: ReturnType<GameViews['character']> | undefined;
+  let condition: ConditionStripModel | undefined;
   let viewError = error;
   try {
     character = moduleViews?.character(game.snapshot.state);
+    if (character && !inventoryOnly) condition = moduleViews?.condition?.(game.snapshot.state);
   } catch (cause) {
     viewError = cause instanceof Error ? cause.message : 'Could not read the character.';
   }
@@ -68,7 +72,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
       { title: 'Statistics', rows: character.fields.map(({ id, label }) => [id ?? label]) },
       { title: 'Inventory', rows: [] },
       { title: 'Images', layout: 'character-images' as const, rows: [] },
-    ]), ...(achievements ? [{ title: 'Achievements', rows: [] }] : [])],
+    ]), ...(condition ? [{ title: 'Traumas', rows: [] }] : []), ...(achievements ? [{ title: 'Achievements', rows: [] }] : [])],
   } || undefined;
 
   const actions = character?.actions?.length ? <div className="module-list">
@@ -117,7 +121,13 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
             onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
           panelContent={(title) => title === 'Achievements' && achievements
             ? <AchievementList catalog={achievements} history={game.snapshot.state.achievements} earnedOnly />
-            : title === (character.actionsPanel ?? 'Inventory') && (inventoryRows ?? actions)} />
+            : title === 'Traumas' ? condition?.badges?.map(({ id, label, details }) => details?.length ? (
+              <section key={id}>
+                <h3>{label}</h3>
+                <ConditionDetails details={details} />
+              </section>
+            ) : null)
+              : title === (character.actionsPanel ?? 'Inventory') && (inventoryRows ?? actions)} />
         <button type="button" onClick={() => download('character.json', {
           format: 'sifu.character', version: 1, moduleId: game.moduleId, data: character.data,
         })}>Export Character</button>

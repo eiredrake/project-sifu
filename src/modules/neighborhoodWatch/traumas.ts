@@ -7,7 +7,7 @@ type Definition = {
   name: string;
   category: Category;
   severity: Severity;
-  effect: string;
+  effect?: string;
   treatment: Treatment;
   duration?: number;
   healthLoss?: number;
@@ -20,7 +20,7 @@ type Definition = {
 };
 
 const definitions = {
-  wound: { name: 'Wound', category: 'wound', severity: 'minor', effect: 'A lasting injury.',
+  wound: { name: 'Wound', category: 'wound', severity: 'minor',
     treatment: 'first-aid-supplies' },
   slash: { name: 'Slash Wound', category: 'wound', severity: 'minor', effect: '−1 to attack rolls.',
     attackPenalty: 1, treatment: 'first-aid-supplies' },
@@ -78,13 +78,13 @@ export function activeTraumas(fields: Fields): readonly Trauma[] {
   return legacy;
 }
 
-export function traumaEffect(trauma: Trauma): string {
-  return trauma.stunSpent ? 'The wound remains. You have already lost the Stun turn.' : definitions[trauma.kind].effect;
+export function traumaEffect(trauma: Trauma): string | undefined {
+  return trauma.stunSpent ? 'The wound remains. You have already lost the Stun turn.' : traumaDefinition(trauma.kind).effect;
 }
 
 export function traumaMessage(trauma: Trauma): string {
   const definition = traumaDefinition(trauma.kind);
-  return definition.name + ' — ' + traumaEffect(trauma) + ' ' + treatmentText[definition.treatment];
+  return definition.name + ' — ' + (traumaEffect(trauma) ?? 'Effect not implemented yet.') + ' ' + treatmentText[definition.treatment];
 }
 
 /** Updates the individual records and legacy summary fields in the same save. */
