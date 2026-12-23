@@ -1,7 +1,7 @@
 import { hasEntrance, inDarkness, stumbleAction } from './underground';
 import { validTraumas } from './traumas';
 import { activeConditions } from './conditions';
-import { survivalMeters } from './survival';
+import { survivalConditions, survivalMeters } from './survival';
 import { isNeighborhoodWorld } from './world';
 import { isCoverList } from './cover';
 import { equippedWeapon, firingIssue, isCarriedWeapon, isEquippedWeaponStack, migrateEquippedWeapon } from './weaponEquipment';
@@ -323,7 +323,7 @@ export const gameViews: GameViews = {
       { id: 'sanity', label: 'Sanity', icon: 'mind', tone: 'teal' },
     ] as const;
     return {
-      badges: activeConditions(fields),
+      badges: [...activeConditions(fields), ...survivalConditions(session)],
       meters: pools.map((pool) => ({ ...pool, current: fields[pool.id], maximum: poolMaximum(fields, pool.id) })),
       needs: survivalMeters(session),
     };

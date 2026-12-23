@@ -9,16 +9,17 @@ import { ConditionDetails } from './ConditionDetails';
 test('the Dashboard shows one badge per active category while the shared list shows every injury', () => {
   const cut = addTrauma(createInitialState('Barry'), 'slash', 'Sickle', 'arm');
   const bruised = addTrauma(cut, 'bruise', 'Mugger');
-  const ill = addTrauma(bruised, 'infection', 'Flooded Drain');
+  const broken = addTrauma(bruised, 'limb', 'Fall', 'arm');
+  const ill = addTrauma(broken, 'infection', 'Flooded Drain');
   const poisoned = addTrauma(ill, 'poisoning', 'Snake');
   const badges = activeConditions(poisoned.character.fields);
-  expect(badges.map(({ details }) => details?.length)).toEqual([2, 1, 1]);
+  expect(badges.map(({ details }) => details?.length)).toEqual([3, 1, 1]);
   const strip = renderToStaticMarkup(<ConditionStrip model={{ meters: [], badges }} />);
   for (const { label } of badges) expect(strip.split(label)).toHaveLength(2);
 
   const list = renderToStaticMarkup(<ConditionDetails details={badges.flatMap(({ details }) => details ?? [])} />);
-  for (const text of ['Slash Wound · arm', 'Impact Wound', 'Minor Disease', 'Dangerous Poison',
-    '−1 to attack rolls.', 'Use 1 Antitoxin or seek treatment at a hospital.']) {
+  for (const text of ['Slash Wound · arm', 'Impact Wound', 'Broken Limb · arm', 'Minor Disease', 'Dangerous Poison',
+    '−1 to attack rolls.', 'Seek medical attention at a hospital to heal this wound.', 'Use 1 Antitoxin or seek treatment at a hospital.']) {
     expect(list).toContain(text);
   }
 });

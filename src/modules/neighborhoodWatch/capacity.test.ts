@@ -57,7 +57,7 @@ test('ammo counts by type, and survival consumption from six rations frees a slo
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
     const start = submitRoll(entered.state, [53], module);
-    const state = { ...stateOf(start), blocksTraveled: 4 };
+    const state = { ...stateOf(start), blocksTraveled: 15 };
     const next = selectAction({ ...start.state, moduleState: state }, 'travel:BA', module);
     expect(carryingCapacity(state).used).toBe(4);
     expect(carryingCapacity(stateOf(next)).used).toBe(3);

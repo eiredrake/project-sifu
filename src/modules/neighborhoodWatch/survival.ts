@@ -5,11 +5,11 @@ import { hasCreationTrait } from './creationTraits';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import type { LocationId } from './map';
 import type { NeighborhoodWatchState, SceneLogEntry } from './state';
-import { advanceTime, startTime } from './weather';
+import { advanceTime, minutesPerTick, startTime } from './weather';
 
 const rations = [
-  { itemId: 'water', interval: 5, label: 'Thirst', icon: 'droplet', tone: 'teal', clock: 'lastDrink', use: 'You drink 1 Water.' },
-  { itemId: 'food', interval: 10, label: 'Hunger', icon: 'utensils', tone: 'gold', clock: 'lastMeal', use: 'You eat 1 Food.' },
+  { itemId: 'water', interval: 16, label: 'Thirst', icon: 'droplet', tone: 'teal', clock: 'lastDrink', use: 'You drink 1 Water.' },
+  { itemId: 'food', interval: 24, label: 'Hunger', icon: 'utensils', tone: 'gold', clock: 'lastMeal', use: 'You eat 1 Food.' },
 ] as const;
 
 type Ration = typeof rations[number];
@@ -35,7 +35,7 @@ function missedRations(session: NeighborhoodWatchState): Set<Ration['itemId']> {
   return missed;
 }
 
-export const survivalBalance = { exhaustionPerTick: 1, exhaustionLimit: 12, restRecovery: 8, restTicks: 4 } as const;
+export const survivalBalance = { exhaustionPerTick: 1, exhaustionLimit: 40, restRecovery: 8, waitTicks: 1, restTicks: 4 } as const;
 
 /** Adapts legacy movement and ration markers until a game next advances survival time. */
 function survivalClock(session: NeighborhoodWatchState) {
@@ -107,9 +107,35 @@ export function survivalMeters(session: NeighborhoodWatchState): NonNullable<Con
   ];
 }
 
+type SurvivalBadge = NonNullable<ConditionStripModel['badges']>[number];
+type SurvivalCondition = SurvivalBadge & { title: string; detail: string };
+
+/** Supplies the same condition wording to both views and the onset prompt. */
+export function survivalConditions(session: NeighborhoodWatchState): readonly SurvivalCondition[] {
+  const missed = missedRations(session);
+  const conditions: SurvivalCondition[] = rations.flatMap((ration) => {
+    if (!missed.has(ration.itemId)) return [];
+    const water = ration.itemId === 'water';
+    const label = water ? 'Dehydrated' : 'Starving';
+    const hours = rationInterval(session, ration) * minutesPerTick / 60;
+    const effect = 'You lose 1 Health whenever the ' + hours + '-hour ' + ration.label.toLowerCase() +
+      ' interval comes due and you cannot ' + (water ? 'drink Water' : 'eat Food') + '.';
+    const treatment = water ? 'Drink 1 Water to reset Thirst.' : 'Eat 1 Food to reset Hunger.';
+    const id = ration.itemId;
+    return [{ id, label, icon: ration.icon, title: water ? 'You’re dehydrated' : 'You’re starving',
+      detail: effect + ' ' + treatment, details: [{ id, name: label, effect, treatment }] }];
+  });
+  if (survivalClock(session).exhaustion >= survivalBalance.exhaustionLimit) {
+    const treatment = 'Rest at an established safehouse to reduce Exhaustion.';
+    conditions.push({ id: 'exhaustion', label: 'Exhausted', icon: 'moon', title: 'You’re exhausted',
+      detail: treatment, details: [{ id: 'exhaustion', name: 'Exhausted', omitEffect: true, treatment }] });
+  }
+  return conditions;
+}
+
 /** Advances simulated time and applies rations as each interval becomes due. */
 export function advanceSurvival(session: NeighborhoodWatchState, ticks: number, rest = false): {
-  session: NeighborhoodWatchState; entries: readonly SceneLogEntry[];
+  session: NeighborhoodWatchState; entries: readonly SceneLogEntry[]; notice?: ModuleRequest;
 } {
   const clock = { ...survivalClock(session) };
   const inventory = [...session.inventory];
@@ -166,10 +192,18 @@ export function advanceSurvival(session: NeighborhoodWatchState, ticks: number, 
   if (rest && elapsedTicks === ticks && health > 0) {
     clock.exhaustion = Math.max(0, clock.exhaustion - survivalBalance.restRecovery);
   }
-  return { entries, session: { ...session, time, inventory, survival: clock, fatalTrauma,
+  const updated = { ...session, time, inventory, survival: clock, fatalTrauma,
     missedRations: [...missed], character: { ...session.character,
       fields: { ...(fields.traumas || traumas.length ? traumaFields(fields, traumas) : fields), health },
-    } } };
+    } };
+  const before = new Set(survivalConditions(session).map(({ id }) => id));
+  const onset = survivalConditions(updated).filter(({ id }) => !before.has(id));
+  if (!onset.length) return { entries, session: updated };
+  entries.push(...onset.map(({ title, detail }) => ({ text: title + '. ' + detail, emphasis: 'warning' as const })));
+  return { entries, session: updated, notice: { type: 'showToast', toast: { kind: 'warning',
+    presentation: 'scene-result', message: onset.map(({ title }) => title).join(' · '),
+    detail: onset.map(({ detail }) => detail).join(' '),
+  } } };
 }
 
 /** Commits one successful block of travel and the rations due on arrival. */
@@ -183,5 +217,6 @@ export function travelTo(session: NeighborhoodWatchState, destination: LocationI
       previousLocationId: session.currentLocationId, blocksTraveled: (session.blocksTraveled ?? 0) + 1,
       arrivalLog: advanced.entries } },
     { type: 'enterRoom', roomId: destination },
+    ...(advanced.notice ? [advanced.notice] : []),
   ];
 }

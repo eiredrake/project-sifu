@@ -52,9 +52,9 @@ test.each([['opponent', 7], ['ambush-character', 6]] as const)(
 );
 
 test.each([
-  ['light-eater', 'food', 12],
-  ['camelback', 'water', 7],
-  ['always-thirsty', 'water', 4],
+  ['light-eater', 'food', 26],
+  ['camelback', 'water', 18],
+  ['always-thirsty', 'water', 15],
 ] as const)(
   '%s applies its ration interval through the travel action',
   (trait, ration, due) => {

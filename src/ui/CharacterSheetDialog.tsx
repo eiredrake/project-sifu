@@ -72,7 +72,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
       { title: 'Statistics', rows: character.fields.map(({ id, label }) => [id ?? label]) },
       { title: 'Inventory', rows: [] },
       { title: 'Images', layout: 'character-images' as const, rows: [] },
-    ]), ...(condition ? [{ title: 'Traumas', rows: [] }] : []), ...(achievements ? [{ title: 'Achievements', rows: [] }] : [])],
+    ]), ...(condition ? [{ title: 'Conditions', rows: [] }] : []), ...(achievements ? [{ title: 'Achievements', rows: [] }] : [])],
   } || undefined;
 
   const actions = character?.actions?.length ? <div className="module-list">
@@ -121,7 +121,7 @@ export function CharacterSheetDialog({ game, library, isRolling, inventoryOnly, 
             onSave={(target, source) => library.saveCharacterImage(game, target, source)} />}
           panelContent={(title) => title === 'Achievements' && achievements
             ? <AchievementList catalog={achievements} history={game.snapshot.state.achievements} earnedOnly />
-            : title === 'Traumas' ? condition?.badges?.map(({ id, label, details }) => details?.length ? (
+            : title === 'Conditions' ? condition?.badges?.map(({ id, label, details }) => details?.length ? (
               <section key={id}>
                 <h3>{label}</h3>
                 <ConditionDetails details={details} />

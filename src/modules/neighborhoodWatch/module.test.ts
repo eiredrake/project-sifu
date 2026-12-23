@@ -169,7 +169,9 @@ test('two outdoor tiles share daily weather and revisits preserve discovery afte
   const west = selectAction(other.state, 'travel:AA', module);
   const eastAgain = selectAction(west.state, 'travel:BA', module);
   random.mockReturnValueOnce(0.5);
-  const nextDay = selectAction(eastAgain.state, 'travel:AA', module);
+  const late = eastAgain.state.moduleState as import('./state').NeighborhoodWatchState;
+  const nextDay = selectAction({ ...eastAgain.state, moduleState: { ...late,
+    time: { ...late.time!, minuteOfDay: 23 * 60 + 30 } } }, 'travel:AA', module);
   expect(nextDay.state.moduleState).toMatchObject({
     time: { day: 2, weather: { label: 'Snowing' } },
     locationNames: { AA: 'My Road' }, scenes: { AA: { discoveryId: original.discoveryId } },

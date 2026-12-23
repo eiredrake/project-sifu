@@ -5,7 +5,7 @@ export type ConditionStripModel = {
   readonly badges?: readonly {
     readonly id: string;
     readonly label: string;
-    readonly icon: 'bandage' | 'virus' | 'skull';
+    readonly icon: 'bandage' | 'virus' | 'skull' | 'utensils' | 'droplet' | 'moon';
     readonly details?: readonly ConditionDetail[];
   }[];
   readonly statuses?: readonly {
@@ -32,5 +32,6 @@ export type ConditionDetail = {
   readonly bodyPart?: string;
   readonly source?: string;
   readonly effect?: string;
+  readonly omitEffect?: boolean;
   readonly treatment?: string;
 };

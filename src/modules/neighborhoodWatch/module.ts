@@ -44,7 +44,7 @@ import type { ModulePreferences } from '../../engine/modulePreferences';
 import { findGear, gearTable, type GearInstance } from './gear';
 import { locationEdit, locationName } from './locationNames';
 import { generateScene, locations } from './sceneTables';
-import { changeWeather, startTime, type NeighborhoodTime } from './weather';
+import { clockText, changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, roadEventNarration, workingVehicle } from './roadEvents';
 import { scarecrow, sceneAdversary } from './melee';
 import { encounterLoot, inMelee, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
@@ -216,7 +216,7 @@ function sceneDescription(
   const depth = preferences.measurements === 'metric'
     ? `${Math.round((snowInches ?? 0) * 2.54)} cm` : `${snowInches ?? 0} inches`;
   return [
-    `Current Location: ${name} Rename location\nTemperature: ${temperature}\nWeather: ${weather.label}`,
+    `Current Location: ${name} Rename location\nTemperature: ${temperature}\nWeather: ${weather.label}\n${clockText(time)}`,
     description,
     snowInches ? `Snow lies ${depth} deep.` : '',
     scene.vehicle === brokenVehicle.id ? brokenVehicle.description :
@@ -268,9 +268,9 @@ function visibleHazards(scene: NeighborhoodWatchScene, session: NeighborhoodWatc
   return [...(!scene.dodgeResolved ? [carWarning] : []), ...(eventText ? [eventText] : []), ...blockedExits];
 }
 
-function darkBrief(id: LocationId): ModuleRequest {
+function darkBrief(id: LocationId, time?: NeighborhoodTime): ModuleRequest {
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
-    text: 'Underground, location ' + id[0] + ':' + id[1] +
+    text: 'Underground, location ' + id[0] + ':' + id[1] + '\n' + clockText(time) +
       '\n\nIt is pitch black. You can feel the passage walls and hear echoes ahead. You need a light to look around or search.' };
 }
 
@@ -288,7 +288,7 @@ function maybeStumble(session: NeighborhoodWatchState): NeighborhoodWatchState {
 
 function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
   session: NeighborhoodWatchState): ModuleRequest {
-  if (inDarkness(session)) return darkBrief(scene.locationId);
+  if (inDarkness(session)) return darkBrief(scene.locationId, session.time);
   const objective = escortBrief(session);
   const endEscort = escortItem(session);
   const encounter = interactionPrompt(scene)?.actionableItem;
@@ -596,7 +596,7 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
     ...combatControls(session, scene),
   ];
   if (scene?.darkStumbleDice) return [
-    darkBrief(location), ...showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog),
+    darkBrief(location, session.time), ...showSceneLog(scene, session.earlierVisits?.[location], session.arrivalLog),
     { type: 'requestRoll', actionId: stumbleAction, mode: 'required',
       diceExpression: '1d10', label: 'Avoid' },
   ];
@@ -607,7 +607,7 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
     ...(interactionPrompt(scene) ? [] : combatControls(session, scene)),
   ];
   return [
-    ...(dark ? [darkBrief(location)] : scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
+    ...(dark ? [darkBrief(location, session.time)] : scene ? sceneRequests(scene, session) : [locationHeading(session, location)]),
     ...(underground(location) && hasCarriedLight(session) ? [{ type: 'offerAction' as const, actionId: 'underground:light',
       label: session.flashlightOn ? 'Turn Off Light' : 'Turn On Light', dashboardIcon: '🔦' }] : []),
     ...(!dark ? worldControls(session) : []),
@@ -963,7 +963,7 @@ function locationHeading(session: NeighborhoodWatchState, id: LocationId): Modul
   const endEscort = escortItem(session);
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
     text: [session.discoveredLocations[id] ? 'Current Location: ' + locationName(session, id) +
-      ' Rename location' : undefined, escortBrief(session)].filter(Boolean).join('\n\n'),
+      ' Rename location' : undefined, clockText(session.time), escortBrief(session)].filter(Boolean).join('\n\n'),
     actionableItems: [...(session.discoveredLocations[id] ? [locationEdit(id)] : []),
       ...(endEscort ? [endEscort] : [])] };
 }
@@ -1595,7 +1595,7 @@ const moduleDefinition = {
         }
         if (verb === 'rest' || verb === 'wait') {
           const resting = verb === 'rest';
-          const advanced = advanceSurvival(combatSession, resting ? survivalBalance.restTicks : 1, resting);
+          const advanced = advanceSurvival(combatSession, resting ? survivalBalance.restTicks : survivalBalance.waitTicks, resting);
           const advancedFields = advanced.session.character.fields;
           const entries = [resting ? (advancedFields.health > 0 ? 'You rest in the safehouse.' : 'Your rest is interrupted.')
             : 'You wait for a while.', ...advanced.entries];
@@ -1605,7 +1605,7 @@ const moduleDefinition = {
           } : advanced.session;
           next = logSurvival(recovered, entries);
           return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next, false),
-            ...entries.map((entry) => logText(entry))];
+            ...entries.map((entry) => logText(entry)), ...(advanced.notice ? [advanced.notice] : [])];
         }
         next = { ...combatSession, character: { ...combatSession.character,
           fields: { ...fields, health: poolMaximum(fields, 'health') },
@@ -1877,8 +1877,7 @@ const moduleDefinition = {
         state: { ...request.state, moduleState: arrived } }, catalog);
     }
     return [{ type: 'replaceModuleState', moduleState: arrived },
-      ...(inDarkness(arrived) ? [darkBrief(locationId)]
-        : neighborhoodState.escort ? [locationHeading(neighborhoodState, locationId)] : []),
+      inDarkness(arrived) ? darkBrief(locationId, arrived.time) : locationHeading(arrived, locationId),
       ...(neighborhoodState.arrivalLog?.length ? showSceneLog(undefined, [], neighborhoodState.arrivalLog)
         : [logText('', 'replace')]), {
       type: 'requestRoll',
