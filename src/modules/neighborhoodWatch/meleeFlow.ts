@@ -7,7 +7,7 @@ import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './w
 import { hasCreationTrait } from './creationTraits';
 import { phobiaAgainst } from './phobias';
 import type { ModuleRequest } from '../../engine/moduleRequests';
-import { beginAttack, naturalTenDamageMessage, defenses, playerAttackPhrase, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
+import { beginAttack, naturalTenDamageMessage, defenses, playerAttackPhrase, sceneAdversary, hitTarget, incomingAttackAnnouncement, incomingAttackOutcome, npcDefense, opponent,
   resolveIncomingAttack,
   migrateFight, mugger, rollFight, scarecrow, startFight, type CombatResult, type Fighter, type Fight, type Side } from './melee';
 import { characterFields, type NeighborhoodWatchScene, type NeighborhoodWatchState, type SceneLogEntry } from './state';
@@ -164,7 +164,9 @@ export function meleeScenePrompt(scene?: NeighborhoodWatchScene) {
   if (fight.defense === 'Block' && (fight.phase === 'damage' || fight.phase === 'absorb')) {
     return { title: announcement, detail: 'Resolving your block…', backgroundRoll: true };
   }
-  if (fight.phase === 'absorb') return { title: 'Hit!', detail: announcement };
+  if (fight.phase === 'damage' || fight.phase === 'absorb') {
+    return { title: 'Hit!', detail: incomingAttackOutcome(fight, true) };
+  }
   return { title: announcement };
 }
 

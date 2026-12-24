@@ -287,6 +287,16 @@ export function incomingAttackAnnouncement(fight: Fight): string {
     weapon.name.toLowerCase() + (weapon.ranged ? ' at you.' : '.');
 }
 
+/** Describes the committed enemy attack after its hit check resolves. */
+export function incomingAttackOutcome(fight: Fight, hit: boolean): string {
+  const { name, weapon } = fight.fighters.enemy;
+  const attacker = 'The ' + name;
+  const attack = weapon.name.toLowerCase();
+  if (attack === 'bite') return attacker + (hit ? ' bites you!' : ' tries to bite you and misses.');
+  if (weapon.ranged) return attacker + ' fires its ' + attack + (hit ? ' and hits you!' : ' and misses.');
+  return attacker + ' attacks with its ' + attack + (hit ? ' and hits you!' : ' and misses.');
+}
+
 /** Enters the next initiative slot, skipping only the surprised side's first-round turn. */
 function enterTurn(fight: Fight, index: number, round: number, lines: readonly string[]): Step {
   const roundLines = fight.phase === 'initiative' || round !== fight.round
@@ -374,7 +384,8 @@ function finishAttack(fight: Fight, damage: number, lines: readonly string[], re
     ? fight.defense === 'Block'
       ? { title: 'Blocked!', detail: loss === 0 ? 'You successfully block the damage.'
         : 'You reduce the damage to ' + loss + '.' }
-      : { title: loss === 0 ? 'You took no damage.' : 'You take ' + loss + ' damage.' }
+      : { title: loss === 0 ? 'You took no damage.' : 'You take ' + loss + ' damage.',
+          detail: incomingAttackOutcome(fight, true) }
     : { title: 'Hit!', detail: loss === 0 ? target.name + ' takes no damage.'
       : target.name + ' takes ' + loss + ' damage.' };
   const result = fight.naturalTenHit && side === 'enemy'
@@ -442,6 +453,7 @@ function resolveHit(fight: Fight, total: number, math: string, objects?: readonl
     attacker.weapon.name + ': ' + math +
     ' vs ' + (fight.defense === 'Cover' ? 'Take Cover' : fight.defense ?? 'base defense') + ' TN ' + tn + '. ' + (hit ? 'Hit.' : 'Miss.')];
   if (hit) {
+    if (fight.acting === 'enemy') lines.push(incomingAttackOutcome(fight, true));
     const damage = attacker.weapon.fixedDamage;
     if (fight.acting === 'enemy' && damage !== undefined) {
       lines.push(attacker.name + ' deals ' + damage + ' ' + attacker.weapon.type + ' damage before mitigation.');
@@ -453,7 +465,9 @@ function resolveHit(fight: Fight, total: number, math: string, objects?: readonl
   if (fight.acting === 'enemy' && fight.defense === 'Dodge') lines.push('You dodge the attack.');
   if (fight.acting === 'enemy' && fight.defense === 'Parry') lines.push('You parry the attack.');
   const result = fight.acting === 'player' ? { title: playerAttackPhrase(attacker.weapon) + '… miss!' }
-    : { title: fight.defense === 'Parry' ? 'Parried!' : 'Miss!' };
+    : { title: fight.defense === 'Parry' ? 'Parried!' : 'Miss!',
+      detail: incomingAttackOutcome(fight, false) };
+  if (result.detail) lines.push(result.detail);
   return { ...advanceTurn(fight, lines), result };
 }
 

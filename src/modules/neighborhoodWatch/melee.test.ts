@@ -1,3 +1,4 @@
+import { incomingAttackOutcome } from './melee';
 import { withCreationPoints, withScarecrowEncounter } from './creationTestFixtures';
 import { expect, test, vi } from 'vitest';
 import { restoreSession, selectAction, startSession, submitForm } from '../../engine/session';
@@ -194,7 +195,8 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   expect(module.scenePrompt?.(restored.state)?.title).toBe(warning);
   const miss = selectAction(restored.state, 'melee:Dodge', module);
   expect(miss.events).toContainEqual(expect.objectContaining({ type: 'toastRequested',
-    toast: expect.objectContaining({ presentation: 'scene-result', message: 'Miss!' }) }));
+    toast: expect.objectContaining({ presentation: 'scene-result', message: 'Miss!',
+      detail: 'The Possessed Scarecrow attacks with its sickle and misses.' }) }));
   expect(fight(miss)?.phase).toBe('turn');
   expect(miss.state.pendingRoll).toBeNull();
   expect(fight(miss)?.incomingAttack).toBeUndefined();
@@ -203,7 +205,8 @@ test('an announced incoming attack rolls before Dodge and restores its total wit
   const exact = submitRoll(incoming.state, [6], module);
   const hit = selectAction(exact.state, 'melee:Dodge', module);
   const damage = hit;
-  expect(module.scenePrompt?.(damage.state)).toMatchObject({ title: 'Hit!' });
+  expect(module.scenePrompt?.(damage.state)).toMatchObject({ title: 'Hit!',
+    detail: 'The Possessed Scarecrow attacks with its sickle and hits you!' });
   expect(damage.events).toContainEqual(expect.objectContaining({ type: 'rollRequested', label: 'Roll Toughness' }));
   expect(fight(damage)).toMatchObject({ phase: 'absorb', remaining: 6 });
   expect(damage.state.pendingRoll?.owner).toBeUndefined();
@@ -404,4 +407,11 @@ test('only the first attack die grants +2 before mitigation, and damage dice sti
   const normalDamage = rollFight(exploding.fight, 2);
   expect(normalDamage.fight.remaining).toBe(12);
   expect(normalDamage.lines).not.toContain('+2 damage from a natural 10.');
+});
+
+test('incoming bite results name the Rat and say whether it hit or missed', () => {
+  const rat = { ...scarecrow, name: 'Rat', weapon: { ...scarecrow.weapon, name: 'Bite' } };
+  const fight = startFight(scarecrow, rat);
+  expect(incomingAttackOutcome(fight, true)).toBe('The Rat bites you!');
+  expect(incomingAttackOutcome(fight, false)).toBe('The Rat tries to bite you and misses.');
 });
