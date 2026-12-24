@@ -142,3 +142,30 @@ test('swapping to a smaller weapon rejects the swap when its predecessor will no
   expect(() => act(rifle, 'Equip Small Pistol')).toThrow('Free up 2 slots.');
   expect(stateOf(rifle).equippedWeaponStack?.itemId).toBe('rifle');
 });
+
+test('a full character can equip a backpack from the scene and cannot swap to a bag that is too small', () => {
+  const initial = saved([{ itemId: 'book', quantity: 10 }]);
+  const scene = { ...generateScene('AA', 'Road', () => 0), visibleGear: [
+    { id: 'pack', gearId: 'adult-backpack' as const },
+    { id: 'bag', gearId: 'small-bag' as const },
+  ] };
+  const full = { ...initial.state, currentRoomId: 'AA', moduleState: { ...stateOf(initial),
+    discoveredLocations: { AA: 'Road' }, scenes: { AA: scene },
+  } };
+  const live = restoreSession({ state: full, events: [] }, module);
+  expect(live.events).toContainEqual(expect.objectContaining({ actionableItems: expect.arrayContaining([
+    expect.objectContaining({ id: 'pack', actions: ['examine', 'pick-up', 'pick-up-and-equip'] }),
+  ]) }));
+  expect(performAction(live.state, 'pack', 'pick-up', module).state).toEqual(live.state);
+  const wearing = performAction(live.state, 'pack', 'pick-up-and-equip', module);
+  const restored = restoreSession(JSON.parse(JSON.stringify(wearing)), module);
+  expect(carryingCapacity(stateOf(restored))).toMatchObject({ used: 10, total: 20 });
+  expect(stateOf(restored).capacityGear?.bag).toMatchObject({ itemId: 'adult-backpack', instanceId: 'pack' });
+  expect(stateOf(restored).scenes?.AA?.visibleGear?.map(({ id }) => id)).toEqual(['bag']);
+  const loaded = { ...restored.state, moduleState: { ...stateOf(restored), inventory: [{ itemId: 'book', quantity: 13 }] } };
+  const rejected = performAction(loaded, 'bag', 'pick-up-and-equip', module);
+  expect(rejected.state).toEqual(loaded);
+  expect(rejected.events).toContainEqual(expect.objectContaining({
+    toast: expect.objectContaining({ message: expect.stringContaining('Free up') }),
+  }));
+});

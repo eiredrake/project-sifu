@@ -16,7 +16,7 @@ import { equippedWeapon, migrateEquippedWeapon, renameWeapon, weaponEquipChoices
 import { advanceTurn } from './melee';
 import { discardInventory, discardInventoryPrefix, examineInventoryPrefix, inventoryPrompt,
   useInventoryItem, useInventoryPrefix } from './inventoryRows';
-import { carryingCapacity, changeInventory, inventoryActionPrefix } from './capacity';
+import { carryingCapacity, changeInventory, inventoryActionPrefix, stackReference } from './capacity';
 import { equipmentRollId } from './itemTables';
 export { itemTables, rollCatalogItem } from './itemTables';
 import { traitCatalog } from './traitCatalog';
@@ -323,7 +323,9 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
       encounter?.phrase].filter(Boolean).join('\n\n'),
     actionableItems: [locationEdit(scene.locationId), ...(person ? [person] : []), ...(encounter ? [encounter] : []), ...(endEscort ? [endEscort] : []), ...visibleGear(scene).map(({ id, gearId }) => ({
       id, phrase: gearTable[gearId].name,
-      actions: gearTable[gearId].isPortable ? ['examine', 'pick-up'] as const : ['examine'] as const,
+      actions: gearTable[gearId].isPortable ? ['examine', 'pick-up',
+        ...(!inMelee(scene) && gearTable[gearId].capacity ? ['pick-up-and-equip'] as const : []),
+      ] as const : ['examine'] as const,
     } as const))] };
 }
 
@@ -409,8 +411,11 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
       ...(offersCombat(offered) ? [fleeAction(session, true)] : []),
       ...(loot.length ? [{ type: 'offerAction' as const, actionId: 'loot-encounter', label: 'Loot',
         placement: 'encounter' as const, actionSymbol: 'loot' as const,
-        choices: loot.map(({ id, gearId, quantity }) => ({ actionId: 'loot:' + id,
-          label: gearTable[gearId].name + (quantity && quantity > 1 ? ' ×' + quantity : '') })) }] : []),
+        choices: loot.flatMap(({ id, gearId, quantity }) => [
+          { actionId: 'loot:' + id, label: gearTable[gearId].name + (quantity && quantity > 1 ? ' ×' + quantity : '') },
+          ...(gearTable[gearId].capacity ? [{ actionId: 'loot-equip:' + id,
+            label: 'Pick Up and Equip ' + gearTable[gearId].name }] : []),
+        ]) }] : []),
     ];
   }
   return [...controls, {
@@ -1505,28 +1510,44 @@ const moduleDefinition = {
         ...locationRequests(choice.session), notice];
     }
     if (request.type === 'performAction' ||
-        (request.type === 'actionSelected' && request.actionId.startsWith('loot:'))) {
+        (request.type === 'actionSelected' && /^(loot|loot-equip):/.test(request.actionId))) {
       const session = request.state.moduleState as NeighborhoodWatchState | undefined;
       const scene = session?.scenes?.[session.currentLocationId];
+      const directEquip = request.type === 'performAction' ? request.actionType === 'pick-up-and-equip'
+        : request.actionId.startsWith('loot-equip:');
       const action = request.type === 'performAction' ? request.actionType : 'pick-up';
       const item = scene && (request.type === 'performAction'
         ? visibleGear(scene).find(({ id }) => id === request.itemId)
-        : encounterLoot(scene).find(({ id }) => 'loot:' + id === request.actionId));
+        : encounterLoot(scene).find(({ id }) => (directEquip ? 'loot-equip:' : 'loot:') + id === request.actionId));
       if (!session || !scene || request.state.currentRoomId !== scene.locationId || !item ||
-          buildingExterior(session) || !['examine', 'pick-up'].includes(action) ||
+          buildingExterior(session) || !['examine', 'pick-up', 'pick-up-and-equip'].includes(action) ||
           session.inventory.some(({ instanceId }) => instanceId === item.id) ||
           session.equippedWeaponStack?.instanceId === item.id ||
           Object.values(session.capacityGear ?? {}).some(({ instanceId }) => instanceId === item.id)) {
         throw new Error('That item action is no longer available.');
       }
-      const pickedUp = action === 'pick-up';
+      const pickedUp = directEquip || action === 'pick-up';
       const definition = findGear(item.gearId);
       if (!definition || (pickedUp && !definition.isPortable)) {
         throw new Error('That item action is no longer available.');
       }
       const inventory = pickedUp ? [...session.inventory,
         { itemId: item.gearId, instanceId: item.id, quantity: item.quantity ?? 1 }] : session.inventory;
-      if (pickedUp) {
+      let equipped = { ...session, inventory };
+      if (directEquip) {
+        if (!definition.capacity || inMelee(scene) || request.state.pendingRoll) {
+          return [eventResult('You can’t equip that item right now.', false)];
+        }
+        const index = inventory.length - 1;
+        try {
+          equipped = changeInventory(equipped,
+            inventoryActionPrefix + 'equip:' + index + ':' + stackReference(inventory[index]));
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          return [{ type: 'showToast', toast: { kind: 'error',
+            message: 'No room to equip ' + definition.name + '. ' + error.message } }];
+        }
+      } else if (pickedUp) {
         const { excess } = carryingCapacity({ inventory, capacityGear: session.capacityGear });
         if (excess) {
           const slots = excess === 1 ? ' slot' : ' slots';
@@ -1534,12 +1555,16 @@ const moduleDefinition = {
             message: 'No room for ' + definition.name + '. Free up ' + excess + slots + '.' } }];
         }
       }
-      const message = pickedUp ? `You pick up ${item.quantity && item.quantity > 1 ? item.quantity + ' × ' : 'the '}${definition.name}.` : definition.examination;
+      const bonus = definition.capacity;
+      const message = directEquip && bonus ? 'You equip the ' + definition.name + '. It adds ' +
+        bonus.bonus + (bonus.smallOnly ? ' small-item' : ' inventory') + ' slots.'
+        : pickedUp ? `You pick up ${item.quantity && item.quantity > 1 ? item.quantity + ' × ' : 'the '}${definition.name}.`
+          : definition.examination + (bonus ? ' Adds ' + bonus.bonus +
+            (bonus.smallOnly ? ' small-item' : ' inventory') + ' slots when equipped.' : '');
       const updatedScene = { ...scene,
         visibleGear: visibleGear(scene).filter(({ id }) => !pickedUp || id !== item.id),
         log: [...sceneHistory(scene), message] };
-      const updated = { ...session, scenes: { ...session.scenes, [scene.locationId]: updatedScene },
-        inventory };
+      const updated = { ...equipped, scenes: { ...equipped.scenes, [scene.locationId]: updatedScene } };
       return [{ type: 'replaceModuleState', moduleState: updated },
         ...(request.state.pendingRoll
           ? pickedUp ? [sceneText(updatedScene, defaultUnits, locationName(updated, scene.locationId), updated)] : []
