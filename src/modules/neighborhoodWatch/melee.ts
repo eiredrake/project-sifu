@@ -57,6 +57,7 @@ export type Fighter = Pick<Adversary, 'tags'> & {
   readonly wornImmunities?: readonly DamageType[];
   readonly vulnerability?: readonly DamageType[];
   readonly modifier?: number;
+  readonly phobiaAttackPenalty?: number;
 };
 
 /** Neighborhood Watch's authored adversary combat data. */
@@ -250,7 +251,7 @@ export function rollBonus(fight: Fight): number {
   switch (fight.phase) {
     case 'initiative': return attacker.reaction + (attacker.initiativeModifier ?? 0);
     case 'attack': return attacker.dexterity + skill(attacker, attacker.weapon.skill) + modifier(attacker) -
-      (attacker.traumaAttackPenalty ?? 0);
+      (attacker.traumaAttackPenalty ?? 0) - (attacker.phobiaAttackPenalty ?? 0);
     case 'damage': return attacker.weapon.damage +
       (attacker.weapon.ranged ? skill(attacker, 'projectiles') : attacker.strength);
     case 'absorb': return fight.defense === 'Block' ? defender.strength + defenseSkill(defender) +

@@ -29,7 +29,7 @@ test('grounded discovery uses the correct human templates, specific profiles, an
   expect(sceneAdversary(scene('Park', 7, 8).encounter)).toMatchObject({ name: 'Bear', health: 8, xp: 2 });
   expect(sceneAdversary(scene('Park', 7, 9).encounter)).toMatchObject({ name: 'Wolf', health: 6, xp: 1 });
   expect(Array.from({ length: 10 }, (_, index) => scene('Park', 7, index + 1).encounter?.id)).toEqual([
-    'dog', 'cat', 'rat', 'raven', 'snake', 'farm-animal', 'deer', 'bear', 'wolf', 'monkey',
+    'dog', 'cat', 'rat', 'raven', 'snake', 'farm-animal', 'deer', 'bear', 'wolf', 'gorilla',
   ]);
 });
 

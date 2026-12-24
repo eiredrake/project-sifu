@@ -195,7 +195,7 @@ test('resident quest progress and an unlocked achievement survive a full game ro
   } } } };
   for (const [index, id] of ids.entries()) {
     const result = selectAction(game.snapshot.state, 'mission:complete:' + id, module);
-    expect(result.events.filter(({ type }) => type === 'achievementUnlocked')).toHaveLength(index === 2 ? 1 : 0);
+    expect(result.events.filter(({ type }) => type === 'achievementUnlocked')).toHaveLength(index >= 1 ? 1 : 0);
     game = updateGame(game, result, module);
     const copy = importGame(JSON.parse(JSON.stringify(exportGame(game))), game.moduleId, module, [], 'import');
     game = { ...copy, snapshot: restoreSession(copy.snapshot, module) };

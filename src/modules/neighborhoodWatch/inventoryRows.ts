@@ -3,7 +3,8 @@ import type { ModuleForm } from '../../engine/moduleForm';
 import { carryingCapacity, inventoryActionPrefix, requireSpace } from './capacity';
 import { equipmentSlot, findGear } from './gear';
 import { isLightSource, toggleCarriedLight } from './lightSources';
-import { useRation } from './survival';
+import { poolMaximum } from './creationOptions';
+import { logSurvival, useRation } from './survival';
 import { stackName, stackReference } from './inventoryStack';
 import type { CarriedStack, NeighborhoodWatchState } from './state';
 import { isCarriedWeapon, weaponEquipPrefix, weaponRenamePrefix } from './weaponEquipment';
@@ -24,7 +25,9 @@ export function inventoryRows(session: NeighborhoodWatchState, fighting: boolean
     const isWorn = key.startsWith('worn-');
     const weapon = isCarriedWeapon(stack.itemId);
     const equip = (kind: InventoryCommand, id: string, label = kind + ' ' + name) => ({ kind, id, label });
-    return { id: ref, name, quantity: stack.quantity, status: isEquipped ? 'Equipped' : isWorn ? 'Worn' : undefined,
+    return { id: ref, name, quantity: stack.quantity,
+      ...(stack.itemId === 'first-aid-kit' ? { detail: (stack.firstAidUses ?? 5) + ' uses per kit' } : {}),
+      status: isEquipped ? 'Equipped' : isWorn ? 'Worn' : undefined,
       commands: [
         ...(findGear(stack.itemId) ? [equip('Examine', examineInventoryPrefix + ref)] : []),
         ...(isEquipped ? [equip('Unequip', weaponEquipPrefix + 'unarmed:' + stackReference(stack))]
@@ -34,7 +37,7 @@ export function inventoryRows(session: NeighborhoodWatchState, fighting: boolean
             : equipmentSlot(stack.itemId) ? [equip('Equip', inventoryActionPrefix + 'equip:' + ref)] : []),
         ...(weapon ? [equip('Rename', weaponRenamePrefix + ref,
           'Rename ' + name + (isEquipped ? ' (equipped)' : ''))] : []),
-        ...(!fighting && !isEquipped && !isWorn && (['water', 'food'].includes(stack.itemId) || isLightSource(stack.itemId))
+        ...(!fighting && !isEquipped && !isWorn && (['water', 'food', 'first-aid-kit'].includes(stack.itemId) || isLightSource(stack.itemId))
           ? [equip('Use', useInventoryPrefix + ref)] : []),
         ...(!fighting ? [equip('Discard', discardInventoryPrefix + ref, 'Discard ' + name + ' ×' + stack.quantity)] : []),
       ],
@@ -61,7 +64,19 @@ export function useInventoryItem(session: NeighborhoodWatchState, id: string): N
   const { index } = targetStack(session, id.slice(useInventoryPrefix.length));
   if (index < 0) throw new Error('That item cannot be used.');
   if (isLightSource(session.inventory[index].itemId)) return toggleCarriedLight(session);
-  return useRation(session, index);
+  const stack = session.inventory[index];
+  if (stack.itemId !== 'first-aid-kit') return useRation(session, index);
+  const fields = session.character.fields;
+  if (fields.health <= 0 || fields.health >= poolMaximum(fields, 'health')) {
+    throw new Error('First aid is unavailable at this Health.');
+  }
+  const inventory = [...session.inventory];
+  const uses = (stack.firstAidUses ?? 5) - 1;
+  const remaining = stack.quantity > 1 ? [{ ...stack, quantity: stack.quantity - 1, instanceId: undefined }] : [];
+  inventory.splice(index, 1, ...(uses > 0 ? [{ ...stack, quantity: 1, firstAidUses: uses }] : []), ...remaining);
+  return logSurvival({ ...session, inventory, character: { ...session.character,
+    fields: { ...fields, health: fields.health + 1 },
+  } }, ['You use the First Aid Kit and recover 1 Health.']);
 }
 
 /** Presents an item's read-only details in the shared inventory prompt. */

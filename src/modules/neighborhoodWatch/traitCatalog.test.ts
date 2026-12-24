@@ -10,7 +10,7 @@ import type { EngineResult } from '../../engine/applyModuleRequests';
 afterEach(() => vi.restoreAllMocks());
 
 test('the exported catalog has the Boons and Banes at their listed prices', () => {
-  expect(traitCatalog.map(({ name, points }) => [name, points])).toEqual([
+  expect(traitCatalog.filter(({ id }) => !id.includes('-phobia-')).map(({ name, points }) => [name, points])).toEqual([
     ['Likable', 1], ['Quick Reaction', 1], ['Always Watchful', 3], ['Light Eater', 2],
     ['Camelback', 2], ['Eagle Eyes', 2], ['Seen Worse', 2], ['Makeshift Mechanic', 2],
     ['Surefooted', 1], ['Iron Stomach', 1], ['Martial Artist', 3], ['Master Martial Artist', 5],

@@ -56,7 +56,7 @@ export type Trauma = {
 type Fields = NeighborhoodWatchState['character']['fields'];
 
 const treatmentText = {
-  'first-aid-supplies': 'Use 1 First Aid Supplies or seek treatment at a hospital.',
+  'first-aid-supplies': 'Use 1 First Aid Supplies, spend an entire First Aid Kit, or seek treatment at a hospital.',
   medicine: 'Use 1 Medicine or seek treatment at a hospital.',
   antitoxin: 'Use 1 Antitoxin or seek treatment at a hospital.',
   hospital: 'Seek medical attention at a hospital to heal this wound.',
@@ -127,6 +127,13 @@ export function treatmentInstruction(trauma: Trauma): string {
   return treatmentText[traumaDefinition(trauma.kind).treatment];
 }
 
+/** Lists field supplies that can clear this trauma. */
+export function traumaSupplies(trauma: Trauma): readonly string[] {
+  const treatment = traumaDefinition(trauma.kind).treatment;
+  if (treatment === 'hospital') return [];
+  return treatment === 'first-aid-supplies' ? [treatment, 'first-aid-kit'] : [treatment];
+}
+
 /** Verifies the selected record, route, and supplies before clearing that trauma. */
 export function treatTrauma(session: NeighborhoodWatchState, id: number, atHospital: boolean): NeighborhoodWatchState {
   const fields = session.character.fields;
@@ -137,7 +144,8 @@ export function treatTrauma(session: NeighborhoodWatchState, id: number, atHospi
   const inventory = [...session.inventory];
   if (!atHospital) {
     if (treatment === 'hospital') throw new Error(treatmentInstruction(trauma));
-    const index = inventory.findIndex(({ itemId, quantity }) => itemId === treatment && quantity > 0);
+    const index = traumaSupplies(trauma).map((supply) => inventory.findIndex(({ itemId, quantity }) =>
+      itemId === supply && quantity > 0)).find((position) => position >= 0) ?? -1;
     if (index < 0) throw new Error(treatmentInstruction(trauma));
     const stack = inventory[index];
     if (stack.quantity === 1) inventory.splice(index, 1);

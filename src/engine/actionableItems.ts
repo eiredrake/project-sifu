@@ -3,7 +3,7 @@ import type { Taggable } from './tags';
 /** Shared action identifiers and their default display labels. */
 export const itemActionLabels = {
   examine: 'Examine', 'pick-up': 'Pick Up', open: 'Open', close: 'Close',
-  help: 'Help', rescue: 'Rescue', arrest: 'Arrest', leave: 'Leave',
+  help: 'Help', rescue: 'Rescue', arrest: 'Arrest', restrain: 'Restrain', leave: 'Leave',
   'ask-about-crisis': 'Ask About the Crisis', 'buy-supplies': 'Buy Supplies', 'authorize-search': 'Ask to Search', 'enter-building': 'Enter Building',
   flee: 'Flee', stealth: 'Stealth',
   attack: 'Attack', 'talk-to': 'Talk To', 'run-away': 'Run Away', edit: 'Edit',

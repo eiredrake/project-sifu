@@ -218,6 +218,8 @@ function readState(state: GameState): NeighborhoodWatchState {
         isRecord(item) && typeof item.itemId === 'string' && item.itemId.trim() &&
         typeof item.quantity === 'number' && Number.isSafeInteger(item.quantity) && item.quantity > 0 &&
         (item.instanceId === undefined || typeof item.instanceId === 'string') &&
+        (item.firstAidUses === undefined || (item.itemId === 'first-aid-kit' && Number.isInteger(item.firstAidUses) &&
+          Number(item.firstAidUses) >= 1 && Number(item.firstAidUses) <= 5)) &&
         (item.customName === undefined || (isCarriedWeapon(item.itemId) && isWeaponName(item.customName)))) ||
       (session.scenes !== undefined && (!isRecord(session.scenes) ||
         Object.values(session.scenes).some((scene) => isRecord(scene) &&

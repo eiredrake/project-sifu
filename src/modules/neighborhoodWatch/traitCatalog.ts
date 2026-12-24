@@ -1,9 +1,11 @@
+import { phobiaTraits } from './phobias';
 import type { CreationTrait } from './creationTraits';
 
 const npcReactions = 'NPC reaction rolls are not implemented yet.';
 
 /** Player traits from the Neighborhood Watch module export. */
 export const traitCatalog = [
+  ...phobiaTraits,
   { id: 'likable', name: 'Likable', kind: 'boons', points: 1,
     description: '+1 to NPC reaction rolls.', unavailable: npcReactions },
   { id: 'quick-reaction', name: 'Quick Reaction', kind: 'boons', points: 1,

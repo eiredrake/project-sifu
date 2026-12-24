@@ -1,5 +1,7 @@
 import type { ActionableItem, ItemActionType } from '../../engine/actionableItems';
 import { connectionKey, exitsFor, interiorId, type LocationId } from './map';
+import { sceneAdversary } from './melee';
+import { findGear } from './gear';
 import { sceneHistory } from './sceneHistory';
 import type { NeighborhoodWatchScene, NeighborhoodWatchState } from './state';
 
@@ -26,12 +28,12 @@ function canArrest(scene: NeighborhoodWatchScene): boolean {
 }
 
 /** Supplies one actionable target and its currently valid choices. */
-export function interactionPrompt(scene?: NeighborhoodWatchScene) {
+export function interactionPrompt(scene?: NeighborhoodWatchScene, session?: NeighborhoodWatchState) {
   if (!scene) return undefined;
   const id = interactionId(scene);
   if (canArrest(scene)) return {
     title: scene.surrendered ? 'The mugger surrenders.' : 'The mugger is subdued.',
-    actionableItem: { id, phrase: 'Mugger', actions: ['arrest', 'leave'] } satisfies ActionableItem,
+    actionableItem: { id, phrase: 'Mugger', actions: ['arrest', ...(session && restraintIndex(session, scene) >= 0 ? ['restrain'] as const : []), 'leave'] } satisfies ActionableItem,
   };
   if (!isProtectedChild(scene) || (scene.interaction && scene.interaction !== 'reassured')) return undefined;
   const reassured = scene.interaction === 'reassured';
@@ -39,6 +41,13 @@ export function interactionPrompt(scene?: NeighborhoodWatchScene) {
     title: reassured ? 'The child asks you to take them somewhere safe.' : 'A lost child by the curb calls for help.',
     actionableItem: { id, phrase: 'Lost child', actions: [reassured ? 'rescue' : 'help', 'leave'] } satisfies ActionableItem,
   };
+}
+
+/** Locates carried restraint gear for an eligible non-spectral humanoid. */
+function restraintIndex(session: NeighborhoodWatchState, scene: NeighborhoodWatchScene): number {
+  const tags = (scene.melee?.fighters.enemy ?? sceneAdversary(scene.encounter))?.tags ?? [];
+  if (!tags.includes('neighborhood-watch:humanoid') || tags.includes('neighborhood-watch:spectral')) return -1;
+  return session.inventory.findIndex(({ itemId }) => Boolean(findGear(itemId)?.restraint));
 }
 
 /** Builds a stable ID scoped to the location and encounter instance. */
@@ -97,7 +106,7 @@ export function chooseInteraction(session: NeighborhoodWatchState, scene: Neighb
       scenes: origin ? { ...session.scenes, [escort.origin]: { ...origin, interaction: 'left' } } : session.scenes };
     return appendOutcome(abandoned, 'You end the escort.');
   }
-  const item = interactionPrompt(scene)?.actionableItem;
+  const item = interactionPrompt(scene, session)?.actionableItem;
   if (!scene || item?.id !== itemId || !(item.actions as readonly ItemActionType[]).includes(action)) {
     throw new Error('That encounter action is no longer available.');
   }
@@ -118,6 +127,15 @@ export function chooseInteraction(session: NeighborhoodWatchState, scene: Neighb
     'The lost child follows you.', 'escorting');
   }
   if (action === 'help') return appendOutcome(session, 'You talk to the lost child and reassure them.', 'reassured');
+  if (action === 'restrain') {
+    const index = restraintIndex(session, scene);
+    if (index < 0) throw new Error('You need a suitable restraint.');
+    const stack = session.inventory[index];
+    const inventory = session.inventory.flatMap((item, position) => position !== index ? [item] :
+      item.quantity > 1 ? [{ ...item, quantity: item.quantity - 1 }] : []);
+    return appendOutcome({ ...session, inventory },
+      'You restrain the mugger with ' + findGear(stack.itemId)!.name + ' and take them into custody.', 'custody');
+  }
   if (action === 'arrest') return appendOutcome(session, 'You take the mugger into custody.', 'custody');
   return appendOutcome(session, isProtectedChild(scene) ? 'You leave the child by the curb.'
     : 'You leave the mugger and continue exploring.', 'left');

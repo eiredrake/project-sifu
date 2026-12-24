@@ -11,6 +11,14 @@ export const buyFoodAction = 'world:buy-food';
 export const buyMaterialsAction = 'world:buy-materials';
 const materialStock = 12;
 const materialPrice = 3;
+const sleepingItems = { bedroll: 'Bedroll', 'sleeping-bag': 'Sleeping Bag' } as const;
+type SleepingItem = keyof typeof sleepingItems;
+export const buySleepingPrefix = 'world:buy-sleeping:';
+
+/** Checks a shop command's sleeping-gear identifier. */
+export function isSleepingItem(id: string): id is SleepingItem {
+  return Object.hasOwn(sleepingItems, id);
+}
 
 export function isHardwareStore(session: NeighborhoodWatchState): boolean {
   const id = session.currentLocationId;
@@ -42,6 +50,10 @@ export function shopPrompt(session: NeighborhoodWatchState): ModuleForm {
       ...(stock > 0 ? [{ kind: 'choice' as const, id: 'food', label: 'Food', description: 'One ration',
         preview: '$' + foodPrice, action: { id: buyFoodAction, label: 'Buy Food ($' + foodPrice + ')',
           disabled: funds < foodPrice } }] : []),
+      ...Object.entries(sleepingItems).filter(([id]) => (place.sleepingStock?.[id as SleepingItem] ?? 1) > 0)
+        .map(([id, label]) => ({ kind: 'choice' as const, id, label, description: '', preview: '$8',
+          action: { id: buySleepingPrefix + id, label: 'Buy ' + label + ' ($8)', disabled: funds < 8 },
+        })),
       ...(isHardwareStore(session) ? [{ kind: 'display' as const, id: 'materials-stock', label: '',
         value: 'Building Materials in stock: ' + materials }] : []),
       ...(materials > 0 ? [{ kind: 'choice' as const, id: 'materials', label: 'Building Materials', description: 'One unit',
@@ -51,13 +63,14 @@ export function shopPrompt(session: NeighborhoodWatchState): ModuleForm {
 }
 
 /** Buys one unit and saves its payment, inventory, and stock together. */
-export function buyStoreItem(session: NeighborhoodWatchState, itemId: 'food' | 'building-materials'): NeighborhoodWatchState {
+export function buyStoreItem(session: NeighborhoodWatchState, itemId: 'food' | 'building-materials' | SleepingItem): NeighborhoodWatchState {
   const place = storeAtPlayer(session);
   const food = itemId === 'food';
-  const stock = food ? place?.foodStock ?? storeFoodStock
+  const sleeping = isSleepingItem(itemId);
+  const stock = sleeping ? place?.sleepingStock?.[itemId] ?? 1 : food ? place?.foodStock ?? storeFoodStock
     : isHardwareStore(session) ? place?.materialStock ?? materialStock : 0;
-  const price = food ? foodPrice : materialPrice;
-  const label = food ? 'Food' : 'Building Materials';
+  const price = sleeping ? 8 : food ? foodPrice : materialPrice;
+  const label = sleeping ? sleepingItems[itemId] : food ? 'Food' : 'Building Materials';
   const world = session.world;
   if (!place || !world || stock <= 0) throw new Error(label + ' is currently unavailable.');
   let remaining = price;
@@ -72,7 +85,8 @@ export function buyStoreItem(session: NeighborhoodWatchState, itemId: 'food' | '
   if (index < 0) inventory.push({ itemId, quantity: 1 });
   else inventory[index] = { ...inventory[index], quantity: inventory[index].quantity + 1 };
   const bought = { ...session, inventory, world: { ...world, locations: { ...world.locations,
-    [session.currentLocationId]: { ...place, ...(food ? { foodStock: stock - 1 } : { materialStock: stock - 1 }) },
+    [session.currentLocationId]: { ...place, ...(sleeping ? { sleepingStock: { ...place.sleepingStock, [itemId]: stock - 1 } }
+      : food ? { foodStock: stock - 1 } : { materialStock: stock - 1 }) },
   } } };
   requireSpace(bought);
   return bought;

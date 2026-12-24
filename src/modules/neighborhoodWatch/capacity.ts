@@ -22,6 +22,7 @@ export function carryingCapacity(session: Pick<NeighborhoodWatchState, 'inventor
   for (const { itemId, quantity } of session.inventory) {
     if (quantity <= 0) continue;
     const gear = findGear(itemId);
+    if (gear?.stackRule === 'currency') continue;
     if (gear?.stackRule) grouped.set(itemId, (grouped.get(itemId) ?? 0) + quantity);
     else {
       const size = gear?.size ?? 'small';

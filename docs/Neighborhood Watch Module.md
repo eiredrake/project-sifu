@@ -5,18 +5,6 @@
 6-8 | Beligerent
 9-10 | Indifferent
 
-## Die Roll | Creature
-1 | Ghoul
-2 | Mi'go
-3 | Great Unclean One
-4 | Star Spawn
-5 | Formless Beast
-6 | Corner Hound
-7 | Hunter in the Dark
-8 | Tentacled Horror
-9 | Shoggoth
-10 | The Hungerer
-
 ## | A | B | C | D | E | F | G | H | I | J
 A |  |  |  |  |  |  |  |  |  |
 B |  |  |  |  |  |  |  |  |  |
@@ -29,18 +17,18 @@ H |  |  |  |  |  |  |  |  |  |
 I |  |  |  |  |  |  |  |  |  |
 J |  |  |  |  |  |  |  |  |  |
 
-## Die Roll | Location
-1 | Road
-2 | Alley
-3 | House
-4 | Store
-5 | Cemetery/Graveyard
-6 | Sewer Entrance
-7 | Park
-8 | Garage
-9 | Holy Place
-10 | Parking Lot
-11 | Hospital
+## d100 Roll | Location |
+1-20 | Road | 20%
+21-32 | Alley | 12%
+33-52 | House | 20%
+53-64 | Store | 12%
+65-69 | Cemetery/Graveyard | 5%
+70-73 | Sewer Entrance | 4%
+74-81 | Park | 8%
+82-87 | Garage | 6%
+88-91 | Holy Place | 4%
+92-98 | Parking Lot | 7%
+99-100 | Hospital | 2%
 
 ## Die Roll | Contents |
 1 | Nothing |
@@ -56,16 +44,6 @@ J |  |  |  |  |  |  |  |  |  |
 8-9 | Friendly
 10 | Helpful
 
-## Die Roll | Adversary | Notes
-1 | Scarecrow |
-2-3 | Animated Doll |
-4-5 | Wizard |
-6 | Animated Furniture |
-7 | Animated Vehicle |
-8 | Sewer Clown |
-9 | Dream Monster |
-10 | Animated Plants |
-
 ## Property | Value type | Example
 Name | string | Edwardo the Bold
 Health Pool | integer | 10
@@ -73,7 +51,7 @@ Power Pool | integer | 10
 Sanity Pool | integer | 10
 Strength | integer | 1-5
 Dexterity | integer | 1-5
-Inventory | array | { food: 3, water: 3} etc
+Inventory | array | { food: 1, water: 1} etc
 Skills | array | { blades: 2, guns: 1} etc
 Boons | array | { increased toughness: 1}
 Banes | array | { bad eyesite: 1}
@@ -136,41 +114,79 @@ Money
 9 | Warm Hat | 2 |
 10 | Gloves | 2 |
 
+## Kit | Cost | Contents
+Scavenger | 0 | Small bag, flashlight, batteries
+Street Fighter | 0 | Baseball bat, leather jacket
+Firefighter | 2 | Ax, Fire Resistant Jacket, Helmet, Radio
+Gang Member | 1 | Leather jacket, knife, light pistol, 5x Bullets
+Police Officer | 3 | Civillian Vest, Light Pistol, Radio, Handcuffs, First Aid Kit, Duty Belt, 10x Bullets
+Emergency Medical Technition | 3 | First Aid Kit, Medicine, Antitoxin
+Mechanic | 1 | Vehicle Tools, Club,
+
+## All kits include: Top, Pants, Footwear, 1x food and 1x water.
+
 ## 1 | Lockpicks | User can pick locks
 2 | Two Way Radio | User can communicate via radio
 3 | Cellphone | User can communicate via phone
 4 | Light | User casts light to see in the dark
 5 | Binoculars | User can look up to two room away when not inside a building
 6 | Street Map | User can look into 1 block in any direction.
-7 | Rope | User can climb up and down
+7 | Rope | User can climb up and down. User can also restrain adversaries as with handcuffs
 8 | Gas Mask | User is immune to gas attacks
 9 | Bedroll | User can recover health after sleeping
-10 | First Aid Kit | User can recover health in the field by patching wounds. 1-5 uses
+10 | First Aid Kit | User can recover health in the field by patching wounds. 1-5 uses. Or user may heal one trauma which uses the whole kit
 11 | Shooters Earmuffs | User is immune to sound based attacks and events.
 12 | Duty Belt | User adds +5 slots to carrying capacity for small items
 13 | Handcuffs | User can apply them to humanoids that are not spectral to restrain them.
+14 | Sleeping Bag | User can sleep in any abandoned indoor area.
+15 | Climbing Gear | Mechanically same as rope.
 
 ## Question: more than 10 items. How should we randomize it?
 
 ## Weapon | Base Damage | Tags | Notes
 Hand to Hand | 0 | blunt, small |
 Brass Nuckles | 1 | blunt, small |
-Shard of Glass | 1 | sharp, slash, stab, small |
-Broken Bottle | 1 | sharp, slash, stab, small |
+Shard of Glass | 1 | sharp, slash, stab, small, improvised |
+Broken Bottle | 1 | sharp, slash, stab, small, improvised |
 Kitchen Knife | 1 | blade, sharp, slash, stab, small |
 Combat Knife | 2 | blade, sharp, slash, stab, medium |
 Hatchet | 1 | sharp, chop, small, tool |
 Ax | 2 | sharp, chop, large, tool |
-Cheap Sword | 2 | blade, sharp, slash, stab, large, fragile |
-Real Sword | 2 | blade, sharp, slash, stab, large |
+Cheap Sword | 2 | blade, sharp, slash, stab, large, fragile, martial arts |
+Real Sword | 2 | blade, sharp, slash, stab, large, martial arts |
 Baseball Bat | 2 | blunt, medium, sturdy |
-Bo Staff | 2 | blunt, large, sturdy, wood |
+Bo Staff | 2 | blunt, large, sturdy, wood, martial arts |
 Metal Pipe | 2 | blunt, medium, sturdy |
 Screwdriver | 0 | stab, small, tool |
 Baton | 2 | blunt, medium, sturdy |
+Blunt Martial Arts Weapon | 2 | blunt, medium sturdy, martial arts |
+Bladed Martial Arts Weapon | 2 | blade, slash, stab, large, martial arts |
+Wooden Stake | 1 | stab, small, improvised, vampire |
 
 ## All melee weapons get the following base tags: weapon, melee
 All melee weapons do (BASE DAMAGE) + (STRENGTH or DEXTERITY) + (SKILL)
+
+## Die Roll | Creature
+1 | Ghoul
+2 | Mi'go
+3 | Great Unclean One
+4 | Star Spawn
+5 | Formless Beast
+6 | Corner Hound
+7 | Hunter in the Dark
+8 | Tentacled Horror
+9 | Shoggoth
+10 | The Hungerer
+
+## Die Roll | Adversary | Notes
+1 | Scarecrow |
+2-3 | Animated Doll |
+4-5 | Wizard |
+6 | Animated Furniture |
+7 | Animated Vehicle |
+8 | Sewer Clown |
+9 | Dream Monster |
+10 | Animated Plants |
 
 ## Weapon | Base Damage | Tags | Notes
 Bow | 1 | manual, short range |
@@ -188,17 +204,6 @@ Stun gun | 4 | short range | Target skips turn
 ## All ranged weapons get the following base tags: weapon, ranged
 All ranged weapons do  (BASE DAMAGE) + (SKILL) + 1d10
 
-## Kit | Cost | Contents
-Scavenger | 0 | Small bag, flashlight, batteries
-Street Fighter | 0 | Baseball bat, leather jacket
-Firefighter | 2 | Ax, Fire Resistant Jacket, Helmet, Radio
-Gang Member | 1 | Leather jacket, knife, light pistol, 5x Bullets
-Police Officer | 3 | Civillian Vest, Light Pistol, Radio, Handcuffs, First Aid Kit, Duty Belt, 10x Bullets
-Emergency Medical Technition | 3 | First Aid Kit, Medicine, Antitoxin
-Mechanic | 1 | Vehicle Tools, Club,
-
-## All kits include: Top, Pants, Footwear, 3x food and 3x water.
-
 ## 1-2 | Homeowners Tools
 3-4 | Woodworkers Tools
 5-6 | Electrical Tools
@@ -213,6 +218,40 @@ Mechanic | 1 | Vehicle Tools, Club,
 8 | Heavy Military Vehicle
 9 | Armored Car
 10 | Construction Vehicle
+
+## Bane | Cost | Efect
+Uncooth | 1 | Subtract 1 to rolls for NPC reactions
+Poor eyesight | 2 | Subtract 2 from Notice and Investigation rolls
+Butterfingers | 1 | -2 on Tool Use when under immediate pressure
+Heavy Footed | 1 | -2 on Stealth rolls
+Squeamish | 1 | -2 Sanity Save when confronted with a gruesome injury or corpse
+Weak Stomach | 1 | -2 Toughness against illness from spoiled food or dirty water
+Claustrophobic | 2 | -2 Sanity save against frightening or supernatural events when in cramped enclosed spaces, like sewer tunnels
+Slow Starter | 2 | -1 Initiative when a fight starts unexpectedly.
+Always Thirsty | 2 | Need water every 4 blocks instead of 5
+White-Knuckle Driver | 1 | -2 to Drive rolls during a chase or sudden road hazard.
+Minorly Deranged | 1 | Pick or Roll on minor derangements table
+Majorly Deranged | 3 | Pick or roll on the major derangement table.
+
+## A character may select up to 10 points worth of banes, which gives them 10 points to spend elsewhere.
+
+## Boon | Cost | Effect
+Likable | 1 | Add +1 to rolls for NPC Reactions
+Quick Reaction | 1 | Add +1 to initiative rolls
+Always Watchful | 3 | Can only be surprised by a 1 on a notice check  to detect ambushes
+Light Eater | 2 | You add +2 to the number of blocks before you need to eat.
+Camelback | 2 | You add +2 to the number of blocks you need to become thirsty.
+Eagle Eyes | 2 | Add +2 to Notice rolls and Investigation rolls
+Seen Worse | 2 | +2 Sanity Save for the first time you witness a supernatural event each day
+Makeshift Mechanic | 2 | +2 Mechanical when making temporary repairs with improvised materials
+Surefooted | 1 | +1 to Avoid falls when there is bad footing
+Iron Stomach | 1 | +2 Toughness against illness from spoiled food or dirty water.
+Martial Artist | 3 | Adds +2 to Brawling, Blades and Blunt weapon Damage. Allows for parry and block mechanics
+Master Martial Artist | 5 | Adds +2 to Avoid, Block and Parry rolls.  Treats adversary immunity to blunt/blades as resistance 5 instead of immunity
+Polymath | 1 | Subtracts -1 from the cost of learning new skills.
+Mystic | 5 | Allows the user to understand and use magic.
+
+## A character may select any number of boons so long as they have the points to pay for them.
 
 ## Die Roll | Civillian | Notes
 1 | Child |
@@ -235,59 +274,6 @@ Mechanic | 1 | Vehicle Tools, Club,
 8 | Ghost |
 9 | Revenant |
 10 | Banshee |
-
-## Boon | Cost | Effect
-Likable | 1 | Add +1 to rolls for NPC Reactions
-Quick Reaction | 1 | Add +1 to initiative rolls
-Always Watchful | 3 | Can only be surprised by a 1 on a notice check  to detect ambushes
-Light Eater | 2 | You add +2 to the number of blocks before you need to eat.
-Camelback | 2 | You add +2 to the number of blocks you need to become thirsty.
-Eagle Eyes | 2 | Add +2 to Notice rolls and Investigation rolls
-Seen Worse | 2 | +2 Sanity Save for the first time you witness a supernatural event each day
-Makeshift Mechanic | 2 | +2 Mechanical when making temporary repairs with improvised materials
-Surefooted | 1 | +1 to Avoid falls when there is bad footing
-Iron Stomach | 1 | +2 Toughness against illness from spoiled food or dirty water.
-Martial Artist | 3 | Adds +2 to Brawling, Blades and Blunt weapon Damage. Allows for parry and block mechanics
-Master Martial Artist | 5 | Adds +2 to Avoid, Block and Parry rolls.  Treats adversary immunity to blunt/blades as resistance 5 instead of immunity
-Polymath | 1 | Subtracts -1 from the cost of learning new skills.
-Mystic | 5 | Allows the user to understand and use magic.
-
-## A character may select any number of boons so long as they have the points to pay for them.
-
-## Status | Effect |
-Normal | none |
-Restrained | character cannot fight or run |
-Poisoned | character loses 1 health pool each round until dead or anti-venom is applied or medicine is applied |
-Diseased |  |
-Broken Limb |  |
-Drowning |  |
-Burning |  |
-Unconcious |  |
-Dead |  |
-Possessed |  |
-
-## Statistic | Purpose |
-Name | The name of the adversary |
-Description | A text description (255 characters max) |
-Health Pool | Tracks how much damage they can take |
-Toughness | Subtracts from incoming damage |
-Reaction | Adds to the initative roll |
-Strength | Melee damage and block absorption |
-Dexterity | Attack rolls and sets the base for fixed defense. |
-Skills | Self explanatory |
-Immunities | Damage types the adversary is immune to |
-Resistances | Damage types the adversary subtracts from the damage | Listed as: Blunt(4) where 4 is the damage reduction
-Vulnerabilities | Damage types that the adversary cannot use Toughness against. |
-Weapons | Weapons the adversary is carrying |
-Loot | Any loot the adversary may leave behind |
-Tags | Any tags the adversary might possess |
-Personality | Simple notes for an AI to use to narrate the adversary. |
-Sanity Loss | the amount of sanity pool loss caused by seeing the creature | Default as 0. Only certain adversaries will cause san loss
-Sanity Save | The target number to avoid or lessen a sanity loss | Default as 0. Only certain adversaries will cause san loss
-Experience | The number of experience points gained for defeating the creature | Default as 0.
-
-## Note: you cannot have both resistance and vulnerability to the same damage type
-You also cannot have immunity and vulnerability to the same damage type.
 
 ## Die Roll | Adversary | Notes
 1 | Dog |
@@ -315,19 +301,45 @@ You also cannot have immunity and vulnerability to the same damage type.
 9 | Organized Crime Capo |
 10 | Organized Crime Boss |
 
-## Bane | Cost | Efect
-Uncooth | 1 | Subtract 1 to rolls for NPC reactions
-Poor eyesight | 2 | Subtract 2 from Notice and Investigation rolls
-Butterfingers | 1 | -2 on Tool Use when under immediate pressure
-Heavy Footed | 1 | -2 on Stealth rolls
-Squeamish | 1 | -2 Sanity Save when confronted with a gruesome injury or corpse
-Weak Stomach | 1 | -2 Toughness against illness from spoiled food or dirty water
-Claustrophobic | 2 | -2 Sanity save against frightening or supernatural events when in cramped enclosed spaces, like sewer tunnels
-Slow Starter | 2 | -1 Initiative when a fight starts unexpectedly.
-Always Thirsty | 2 | Need water every 4 blocks instead of 5
-White-Knuckle Driver | 1 | -2 to Drive rolls during a chase or sudden road hazard.
+## Statistic | Purpose |
+Name | The name of the adversary |
+Description | A text description (255 characters max) |
+Health Pool | Tracks how much damage they can take |
+Toughness | Subtracts from incoming damage |
+Reaction | Adds to the initative roll |
+Strength | Melee damage and block absorption |
+Dexterity | Attack rolls and sets the base for fixed defense. |
+Skills | Self explanatory |
+Immunities | Damage types the adversary is immune to |
+Resistances | Damage types the adversary subtracts from the damage | Listed as: Blunt(4) where 4 is the damage reduction
+Vulnerabilities | Damage types that the adversary cannot use Toughness against. |
+Weapons | Weapons the adversary is carrying |
+Loot | Any loot the adversary may leave behind |
+Tags | Any tags the adversary might possess |
+Personality | Simple notes for an AI to use to narrate the adversary. |
+Sanity Loss | the amount of sanity pool loss caused by seeing the creature | Default as 0. Only certain adversaries will cause san loss
+Sanity Save | The target number to avoid or lessen a sanity loss | Default as 0. Only certain adversaries will cause san loss
+Experience | The number of experience points gained for defeating the creature | Default as 0.
 
-## A character may select up to 10 points worth of banes, which gives them 10 points to spend elsewhere.
+## Note: you cannot have both resistance and vulnerability to the same damage type
+You also cannot have immunity and vulnerability to the same damage type.
+
+## Status | Effect |
+Normal | none |
+Restrained | character cannot fight or run |
+Poisoned | character loses 1 health pool each round until dead or anti-venom is applied or medicine is applied |
+Diseased |  |
+Broken Limb |  |
+Drowning |  |
+Burning |  |
+Unconcious |  |
+Dead |  |
+Possessed |  |
+Starving |  |
+Exhausted |  |
+Dehydrated |  |
+Blinded |  |
+Deafened |  |
 
 ## Die Roll | Civillian | Notes
 1 | Soldier |
@@ -446,6 +458,9 @@ Personality | vacant
 Sanity Loss | 1
 Sanity Save | 2
 Experience | 1
+
+## Derangement | Cost | Efect
+Minor Phobia | 1 | Subtract 2 from attack rolls against the tag the user has phobia against. Outside of chargen the Tag should be determined by whatever is going on when the phobia is gained. Example: fighting a spider, gain a phobia against spiders.
 
 ## Statistic | Value
 Name | Police Officer
@@ -658,6 +673,9 @@ Sanity Loss | 0
 Sanity Save | 0
 Experience | 4
 
+## Derangement | Cost | Efect
+Major Phobia | 3 | When confronted with the tag the user has phobia against, the user must FLEE. If they cannot they may fight but with a -2 penalty on attack rolls.. Outside of chargen the Tag should be determined by whatever is going on when the phobia is gained. Example: fighting a spider, gain a phobia against spiders.
+
 ## Statistic | Value
 Name | Deer
 Description | A decent sized deer looks at you with dark soft eyes
@@ -828,6 +846,21 @@ Experience | 3
 
 ## When a Banshee screams it does Power Pool damage, otherwise it does Health Pool damage. A player character using ear protection is immune to sonic damage.
 
+## Achievment | Trigger | Text
+Explorer | Explore 10 blocks | You've explored ten location blocks! Your neighborhood is safer already
+Patroller | Explore 50 blocks | You've explored half the map! Your feet must be tired!
+Neighborhood Watchman | Explore the whole map | You've explored the whole map! You know this place like the back of your hand.
+Scrapper | Defeat your first adversary | Your hands hurt and your knuckles are bloody but you're ready.
+Fuck 12 | Defeat a police officer | You've undoubtedly made an enemy.
+Citizens Arrest | Make your first arrest | You clapped the cuffs on them, now they're the police's problem
+Itsa me! | Discover the sewer tunnels level | You knew there were tunnels down there. But you didn't know what to expect.
+Handy | Repair something. | You read a repair manual once and it was finally useful
+Fire watch | Put out a fire | You managed to put out a fire that could have endangered the whole neighborhood. Well done!
+It's a car. But my name's not Jack | Steal a car | You've got some wheels, now you just need to keep them.
+Riot breaker | Defeat rioters | You didn't expect to be out there breaking up riots.
+Ghost Slappers | Defeat your first supernatural entity | You didn't believe in such things, until you encountered one.
+|  |
+
 ## Statistic | Value
 Name | Monkey
 Description | A small, dark color furry predator.
@@ -848,33 +881,22 @@ Sanity Loss | 0
 Sanity Save | 0
 Experience | 0
 
-## When a Banshee screams it does Power Pool damage, otherwise it does Health Pool damage. A player character using ear protection is immune to sonic damage.
-
-
-### Building interiors and neighbors
-
-Revealed houses, stores, garages, hospitals, and holy places have a street
-exterior and a linked, saved interior. Enter Building and Exit Building
-do not advance block travel. Interiors keep their own encounters, searches,
-shop stock, and mission progress.
-
-Missions raise the trust of their resident giver. Missions marked as helping
-the neighborhood also raise Neighbors standing. A trusted house resident
-can authorize Search in a specified area. Shops can still sell to strangers.
-
-Established safehouses offer Rest before repairs are complete. After repairs,
-returning to a safehouse with both types of rations in stock withdraws one of
-each when they fit. Safehouse supply deliveries replenish that stock.
-
-
-### Story progression
-
-The Quest Log tracks evidence about the barrier. Clue sources rotate among
-NPC conversations, Search, and street evidence. Street evidence catches up
-at 15%, 25%, 35%, and 45% revealed. Once the map is fully revealed, even a
-single accessible street block can surface all remaining clues.
-
-The fourth clue reveals the cause. Surveying up to six distinct surface
-blocks during Discovery grants two XP per block. Escalation begins after
-50% of the surface is revealed and 12 XP has been spent on upgrades.
-Bears and the Possessed Scarecrow are reserved for Escalation generation.
+## Statistic | Value
+Name | Gorilla
+Description | A large, dark colored furry primate.
+Health Pool | 8
+Toughness | 4
+Reaction | 5
+Strength | 5
+Dexterity | 3
+Skills | Brawling: 4, Dodge: 3, Chase: 7
+Immunities | none
+Resistances | none
+Vulnerabilities | none
+Weapons | Bite (4), Fists (5)
+Loot | 5x food
+Tags | animal, predator, wild, dangerous, tough, fast, primate
+Personality | cautious, angry
+Sanity Loss | 0
+Sanity Save | 0
+Experience | 2

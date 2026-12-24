@@ -19,6 +19,7 @@ export type Place = {
   readonly danger?: string;
   readonly stash?: readonly CarriedStack[];
   readonly foodStock?: number;
+  readonly sleepingStock?: Readonly<Partial<Record<'bedroll' | 'sleeping-bag', number>>>;
   readonly materialStock?: number;
   readonly supplyFood?: number;
   readonly supplyWater?: number;
@@ -83,6 +84,9 @@ export function isNeighborhoodWorld(value: unknown): value is NeighborhoodWorld 
     Object.entries(locations).every(([id, place]) => /^[A-J]{2}(?:-[ui])?$/.test(id) && place &&
     allLocationRanges.some(([, , type]) => type === place.type) && typeof place.name === 'string' &&
     validStock(place.supplyFood) && validStock(place.supplyWater) &&
+    (place.sleepingStock === undefined || (place.sleepingStock && typeof place.sleepingStock === 'object' &&
+      !Array.isArray(place.sleepingStock) && Object.entries(place.sleepingStock).every(([item, count]) =>
+        ['bedroll', 'sleeping-bag'].includes(item) && validStock(count)))) &&
     (place.repaired === undefined || typeof place.repaired === 'boolean') &&
     (place.occupant === undefined || (place.occupant?.id === 'occupant:' + id &&
       validStock(place.occupant.trust) && typeof place.occupant.name === 'string' && place.occupant.name.trim().length > 0 &&

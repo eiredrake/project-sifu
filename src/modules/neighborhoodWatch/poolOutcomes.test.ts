@@ -100,7 +100,7 @@ test('repeated Wrong Shadow breakdowns save earned Banes and stop play at zero M
     };
     current = submitRoll(next, [1], module);
     expect(stateOf(current).character.fields).toMatchObject({
-      sanityMax: max, sanity: max, purchasedSanityMax: 10, insanityBanes: ['Phobia: Shadows'],
+      sanityMax: max, sanity: max, purchasedSanityMax: 10, insanityBanes: ['Minor Phobia (spectral)'],
     });
     expect(reload(current).state).toEqual(current.state);
   }

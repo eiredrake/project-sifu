@@ -109,7 +109,7 @@ test('Police Officer clothing and armor are worn, and equipping one pistol leave
   );
 
   const full = { ...restored, state: { ...restored.state, moduleState: { ...stateOf(restored),
-    inventory: [...stateOf(restored).inventory, { itemId: 'book', quantity: 2 }],
+    inventory: [...stateOf(restored).inventory, { itemId: 'book', quantity: 7 }],
   } } };
   expect(() => act(full, 'Unequip Small Pistol')).toThrow('Free up 1 slot.');
   expect(() => act(full, 'Unequip Civilian Vest')).toThrow('Free up 1 slot.');

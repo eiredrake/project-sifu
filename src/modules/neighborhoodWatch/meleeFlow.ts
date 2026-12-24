@@ -5,6 +5,7 @@ import { availableCover } from './cover';
 import { changeInventory } from './capacity';
 import { chamberShot, equippedWeapon, firingIssue, weaponEquipPrefix } from './weaponEquipment';
 import { hasCreationTrait } from './creationTraits';
+import { phobiaAgainst } from './phobias';
 import type { ModuleRequest } from '../../engine/moduleRequests';
 import { beginAttack, naturalTenDamageMessage, defenses, playerAttackPhrase, sceneAdversary, hitTarget, incomingAttackAnnouncement, npcDefense, opponent,
   resolveIncomingAttack,
@@ -259,7 +260,10 @@ export function meleeStep(session: NeighborhoodWatchState, scene: NeighborhoodWa
       highlight = { text: feedback, emphasis: 'highlight' };
     }
     const cover = availableCover(scene.cover, 'enemy');
-    fight = beginAttack(fight, npcDefense(fight, cover), cover);
+    fight = beginAttack({ ...fight, fighters: { ...fight.fighters,
+      player: { ...fight.fighters.player,
+        phobiaAttackPenalty: phobiaAgainst(session, fight.fighters.enemy) ? 2 : undefined },
+    } }, npcDefense(fight, cover), cover);
     lines = [weapon.ranged ? name + ' fires ' + weapon.name + ' at ' + fight.fighters.enemy.name + '.'
       : playerAttackPhrase(weapon) + '.'];
   } else if (fight.phase === 'defend') {

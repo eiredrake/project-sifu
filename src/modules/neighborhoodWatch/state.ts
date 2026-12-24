@@ -119,7 +119,7 @@ export type NeighborhoodWatchScene = Taggable & {
 };
 
 /** The player's location, character sheet, and supplies in Neighborhood Watch. */
-export type CarriedStack = CharacterInventory[number] & { readonly instanceId?: string; readonly customName?: string };
+export type CarriedStack = CharacterInventory[number] & { readonly instanceId?: string; readonly customName?: string; readonly firstAidUses?: number };
 
 export type NeighborhoodWatchState = {
   readonly defaultDefense?: Defense;

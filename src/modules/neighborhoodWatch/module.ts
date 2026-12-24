@@ -1,11 +1,13 @@
 import { modernHumanName, registerHumanNames } from './humanNames';
 import tenBlocksArtwork from './ten-blocks.webp';
-import { activeTraumas, addTrauma, treatTrauma, traumaDefinition, traumaMessage, traumaRestricts,
+import { activeTraumas, addTrauma, treatTrauma, traumaSupplies, traumaDefinition, traumaMessage, traumaRestricts,
   type TraumaKind } from './traumas';
+import { milestoneChanges, revisedMilestones } from './milestones';
+import { acquiredPhobia, phobiaAgainst } from './phobias';
 import { availableClue, canFileReport, clueAction, fileReport, recoverClue, reportAction,
   stageMessage, storyBalance, storyJournal, updateStory } from './story';
 import { abandonSafehouse, canClaimBuilding, safehouseCount, safehouseEstablished, changeMission, claimBuilding, establishHome, journal, moveStash, settleEscort, visitWorld, residentMissions, isBuilding, enterBuilding, withdrawSafehouseSupplies } from './world';
-import { buyStoreItem, buyFoodAction, buyMaterialsAction, isHardwareStore, openStoreAction, shopPrompt, storeAtPlayer } from './store';
+import { buyStoreItem, buyFoodAction, buyMaterialsAction, buySleepingPrefix, isSleepingItem, isHardwareStore, openStoreAction, shopPrompt, storeAtPlayer } from './store';
 import { currentOccupant, occupantItem, occupantProfile, populateOccupants, settleOccupantControl, startingSafehouse } from './occupants';
 import { adversaryInteraction } from './adversaryActions';
 import { percentileValues } from './percentileTables';
@@ -49,7 +51,7 @@ import { generateScene, locations } from './sceneTables';
 import { clockText, changeWeather, startTime, type NeighborhoodTime } from './weather';
 import { brokenVehicle, roadChecks, roadEventNarration, workingVehicle } from './roadEvents';
 import { scarecrow, sceneAdversary } from './melee';
-import { encounterLoot, inMelee, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
+import { encounterLoot, inMelee, isDefeated, meleeControls, meleeScenePrompt, openingAnnouncement, meleeStep, migrateSavedMelee } from './meleeFlow';
 
 /** Reads visible gear, including the shovel in saves from before instance IDs. */
 function visibleGear(scene: NeighborhoodWatchScene): readonly GearInstance[] {
@@ -293,7 +295,7 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
   if (inDarkness(session)) return darkBrief(scene.locationId, session.time);
   const objective = escortBrief(session);
   const endEscort = escortItem(session);
-  const encounter = interactionPrompt(scene)?.actionableItem;
+  const encounter = interactionPrompt(scene, session)?.actionableItem;
   const occupant = currentOccupant(session);
   const person = occupantItem(session, Boolean(storeAtPlayer(session)));
   const lock = !session.world?.locations[scene.locationId]?.safehouse && searchOutstanding(scene)
@@ -388,7 +390,11 @@ function escapeRoutes(session: NeighborhoodWatchState) {
 /** Offers a non-mutating escape menu alongside the player's attack action. */
 function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene,
   continuation = false): readonly ModuleRequest[] {
-  const controls = meleeControls(session, scene, continuation);
+  const forced = mustFleePhobia(session, scene);
+  const offered = meleeControls(session, scene, continuation);
+  const controls = offered.filter((control) =>
+    !forced || control.type !== 'offerAction' || !['melee:start', 'melee:attack'].includes(control.actionId));
+  if (openingAnnouncement(scene) && forced) return [fleeAction(session, true)];
   if (openingAnnouncement(scene)) return [
     { type: 'offerAction', actionId: 'melee:start', label: 'Roll Initiative', startsRoll: true,
       placement: 'encounter', actionSymbol: 'combat' },
@@ -400,7 +406,7 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
   if (scene?.melee?.phase !== 'turn' || scene.melee.acting !== 'player') {
     const loot = scene ? encounterLoot(scene) : [];
     return [...controls,
-      ...(offersCombat(controls) ? [fleeAction(session, true)] : []),
+      ...(offersCombat(offered) ? [fleeAction(session, true)] : []),
       ...(loot.length ? [{ type: 'offerAction' as const, actionId: 'loot-encounter', label: 'Loot',
         placement: 'encounter' as const, actionSymbol: 'loot' as const,
         choices: loot.map(({ id, gearId, quantity }) => ({ actionId: 'loot:' + id,
@@ -415,6 +421,13 @@ function combatControls(session: NeighborhoodWatchState, scene?: NeighborhoodWat
     type: 'offerAction', actionId: 'melee:inventory', label: 'Inventory',
     opens: 'inventory',
   }, fleeAction(session)];
+}
+
+/** Tests whether a matching Major Phobia currently requires the player to escape. */
+function mustFleePhobia(session: NeighborhoodWatchState, scene?: NeighborhoodWatchScene): boolean {
+  return !isDefeated(scene) && !scene?.hiddenFromEncounter && !scene?.surrendered &&
+    phobiaAgainst(session, scene?.melee?.fighters.enemy ?? sceneAdversary(scene?.encounter)) === 'Major' &&
+    escapeRoutes(session).open.length > 0;
 }
 
 /** Checks whether the module offered a fight before initiative. */
@@ -572,10 +585,14 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   const place = session.world?.locations[session.currentLocationId];
   const scene = session.scenes?.[session.currentLocationId];
   if (!place || buildingExterior(session) || place.danger || (scene?.encounter && !scene.melee)) return [];
+  const sleep = scene?.indoors && session.inventory.some(({ itemId }) => findGear(itemId)?.sleepingGear) &&
+    (place.safehouse === 'open' || place.condition === 'abandoned');
+  const sleepAction = sleep ? [{ type: 'offerAction' as const, actionId: 'world:sleep',
+    label: 'Sleep', dashboardIcon: '🛏' }] : [];
   const worldIcons: Readonly<Record<string, string>> = { rest: '🛏', claim: '🏠', abandon: '🚪', treat: '⚕', restore: '⚡' };
   const offer = (id: string, label: string): Extract<ModuleRequest, { type: 'offerAction' }> =>
     ({ type: 'offerAction', actionId: 'world:' + id, label, dashboardIcon: worldIcons[id] });
-  if (place.safehouse === 'open') return [offer('abandon', 'Abandon Safehouse'), offer('rest', 'Rest'),
+  if (place.safehouse === 'open') return [offer('abandon', 'Abandon Safehouse'), offer('rest', 'Rest'), ...sleepAction,
     { type: 'offerAction', actionId: 'stash', label: 'Stash', dashboardIcon: '📦', choices: [
       ...session.inventory.map((stack, index) => ({ actionId: 'world:store:' + index,
         label: 'Store ' + (findGear(stack.itemId)?.name ?? stack.itemId) + ' ×' + stack.quantity })),
@@ -585,9 +602,9 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   if (place.safehouse === 'claimed') return [{ type: 'offerAction',
     actionId: 'mission:complete:claim:' + session.currentLocationId, label: 'Finish Construction', dashboardIcon: '🏠' }];
   if (canClaimBuilding(place)) {
-    return [offer('claim', 'Claim building')];
+    return [offer('claim', 'Claim building'), ...sleepAction];
   }
-  if (place.condition !== 'active') return [];
+  if (place.condition !== 'active') return sleepAction;
   return place.type === 'Hospital' ? [offer('treat', 'Get treatment')]
     : offersPowerRecovery(session) ? [{ ...offer('restore', 'Replenish Power Pool'),
         description: 'Replenish your personal Power Pool' }]
@@ -802,6 +819,8 @@ function handleRoad(session: NeighborhoodWatchState, actionId: string, face?: nu
     if (!event) return [];
     if (choice === 'continue') return finishRoad(session, { ...scene, roadEvent: resolved }, 'You leave the vehicle alone.');
     if (choice === 'detour') return finishRoad(session, { ...scene, roadEvent: resolved }, 'You decide to take another route.');
+    if (choice === 'extinguish' && !session.inventory.some(({ itemId }) =>
+      ['extinguisher', 'fire-extinguisher'].includes(itemId))) return [];
     if (choice === 'extinguish') return finishRoad(cleared, { ...scene, roadEvent: resolved }, 'You put out the roadside fire.');
     if (!Object.hasOwn(roadChecks, choice)) return [];
   } else if (!event || event.resolved || !Object.hasOwn(roadChecks, choice) ||
@@ -952,6 +971,7 @@ function handleAlley(
   const resolved = { ...event, resolved: true, choice: undefined, dice: undefined };
   if (face === undefined) {
     if (!controls.some((control) => control.type === 'offerAction' && control.actionId === actionId)) return [];
+    if (choice === 'extinguish' && !session.inventory.some(({ itemId }) => itemId === 'extinguisher')) return [];
     if (choice === 'extinguish') return finishAlley(cleared, scene, resolved, 'You put out the dumpster fire.');
     if (choice === 'turn-back') return finishAlley(session, scene, resolved, 'You turn back from the flooded grate.');
     if (choice === 'walk-away') return finishAlley(session, scene, resolved, 'You walk away from the grate.');
@@ -1049,16 +1069,16 @@ const moduleDefinition = {
   registerNames: registerHumanNames,
   achievements: { scope: 'neighborhood-watch', title: 'Milestones', unlockTitle: 'Milestone Unlocked',
     unlockStyle: 'banner', entries: [{
-    id: 'explore-ten-blocks', name: 'Ten Blocks Explored',
+    id: 'explore-ten-blocks', name: 'Explorer',
     description: 'Explore ten different blocks beyond your starting location.', target: 10,
     shortDescription: "You've explored ten location blocks! Your neighborhood is safer already.",
     artwork: { src: tenBlocksArtwork, alt: 'Ten gold route markers along a neighborhood street grid' },
-    celebration: { text: 'You explored ten different blocks.' },
+    celebration: { text: "You've explored ten location blocks! Your neighborhood is safer already." },
   }, {
     id: 'help-the-neighborhood', name: 'Help the Neighborhood',
     description: 'Complete three jobs for safehouse residents.', target: 3,
     celebration: { text: 'You completed three jobs for safehouse residents.' },
-  }] },
+  }, ...revisedMilestones] },
   introduction: {
     title: 'INTRODUCTION',
     mode: 'scroll',
@@ -1131,8 +1151,11 @@ const moduleDefinition = {
     if (eventText) return { title: eventText, narratesRoll: true };
     if (buildingExterior(session) && !inMelee(scene)) return undefined;
     const opening = openingAnnouncement(scene);
-    return (!state.pendingRoll ? interactionPrompt(scene) : undefined) ??
-      (opening ? { title: opening, placement: 'encounter' } : meleeScenePrompt(scene));
+    const prompt = (!state.pendingRoll ? interactionPrompt(scene, session) : undefined) ??
+      (opening ? { title: opening, placement: 'encounter' as const } : meleeScenePrompt(scene));
+    return prompt && !pendingAction && mustFleePhobia(session, scene) &&
+      (opening || (scene?.melee?.phase === 'turn' && scene.melee.acting === 'player'))
+      ? { ...prompt, detail: 'Your phobia forces you to flee while an exit is open.' } : prompt;
   },
 
   gameOver(state) {
@@ -1319,6 +1342,12 @@ const moduleDefinition = {
       if (!combatSession || !scene || request.state.currentRoomId !== scene.locationId) return [];
       if (isProtectedChild(scene) || (request.type === 'actionSelected' &&
           buildingExterior(combatSession) && !inMelee(scene))) return [];
+      if (request.type === 'actionSelected' &&
+          ['melee:start', 'melee:attack', 'melee:opening-stealth'].includes(request.actionId) &&
+          mustFleePhobia(combatSession, scene)) {
+        const action = escapeRoutes(combatSession).arrival ? 'melee:flee:return' : 'melee:flee:random';
+        return [...flee(combatSession, scene, action), eventResult('Your phobia forces you to flee.', false)];
+      }
       if ((request.type === 'actionSelected' && request.actionId === 'melee:opening-stealth') ||
           (request.type === 'rollCompleted' && request.actionId === openingStealthRollId)) {
         return openingStealth(combatSession, scene,
@@ -1464,7 +1493,7 @@ const moduleDefinition = {
       return [{ type: 'replaceModuleState', moduleState: { ...session, locationNames } }];
     }
     if (request.type === 'performAction' &&
-        ['help', 'rescue', 'arrest', 'leave'].includes(request.actionType)) {
+        ['help', 'rescue', 'arrest', 'restrain', 'leave'].includes(request.actionType)) {
       if (!combatSession || request.state.currentRoomId !== combatSession.currentLocationId ||
           request.state.pendingRoll || inMelee(activeScene)) {
         throw new Error('That encounter action is no longer available.');
@@ -1588,12 +1617,16 @@ const moduleDefinition = {
         return [{ type: 'requestForm', form: shopPrompt(combatSession) }];
       }
       if (request.type === 'actionSelected' &&
-          (request.actionId === buyFoodAction || request.actionId === buyMaterialsAction)) {
+          (request.actionId === buyFoodAction || request.actionId === buyMaterialsAction ||
+            request.actionId.startsWith(buySleepingPrefix))) {
         const food = request.actionId === buyFoodAction;
+        const sleeping = request.actionId.slice(buySleepingPrefix.length);
+        const item = isSleepingItem(sleeping) ? sleeping : food ? 'food' : 'building-materials';
+        if (request.actionId.startsWith(buySleepingPrefix) && !isSleepingItem(sleeping)) return [];
         try {
-          const updated = buyStoreItem(combatSession, food ? 'food' : 'building-materials');
+          const updated = buyStoreItem(combatSession, item);
           return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated, false),
-            { type: 'showToast', toast: { kind: 'success', message: food ? 'You buy 1 Food.' : 'You buy 1 Building Materials.' } }];
+            { type: 'showToast', toast: { kind: 'success', message: 'You buy 1 ' + gearTable[item].name + '.' } }];
         } catch (error) {
           if (!(error instanceof Error)) throw error;
           return [...locationRequests(combatSession, false),
@@ -1613,8 +1646,9 @@ const moduleDefinition = {
           !combatSession.world?.locations[combatSession.currentLocationId]?.danger;
         if (verb === 'trauma') {
           const fields = activeTraumas(combatSession.character.fields).flatMap((trauma) => {
-            const { name, treatment } = traumaDefinition(trauma.kind);
-            const allowed = atHospital || combatSession.inventory.some(({ itemId, quantity }) => itemId === treatment && quantity > 0);
+            const { name } = traumaDefinition(trauma.kind);
+            const allowed = atHospital || combatSession.inventory.some(({ itemId, quantity }) =>
+              traumaSupplies(trauma).includes(itemId) && quantity > 0);
             return [{ kind: 'display' as const, id: 'detail:' + trauma.id, label: '', value: traumaMessage(trauma) },
               ...(allowed ? [{ kind: 'choice' as const, id: 'treat:' + trauma.id, label: 'Treat ' + name,
                 description: '', preview: '', action: { id: 'world:treat-trauma:' + trauma.id, label: 'Treat ' + name },
@@ -1714,15 +1748,20 @@ const moduleDefinition = {
             ...locationRequests(updated, false),
             { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } }];
         }
-        if (verb === 'rest' || verb === 'wait') {
-          const resting = verb === 'rest';
+        if (verb === 'rest' || verb === 'wait' || verb === 'sleep') {
+          const sleeping = verb === 'sleep';
+          const resting = verb === 'rest' || sleeping;
           const advanced = advanceSurvival(combatSession, resting ? survivalBalance.restTicks : survivalBalance.waitTicks, resting);
           const advancedFields = advanced.session.character.fields;
-          const entries = [resting ? (advancedFields.health > 0 ? 'You rest in the safehouse.' : 'Your rest is interrupted.')
+          const healed = sleeping && advancedFields.health > 0
+            ? Math.max(0, Math.min(2, poolMaximum(advancedFields, 'health') - advancedFields.health)) : 0;
+          const entries = [sleeping ? (advancedFields.health > 0 ? 'You sleep and recover ' + healed + ' Health.'
+            : 'Your sleep is interrupted.') : resting ? (advancedFields.health > 0 ? 'You rest in the safehouse.' : 'Your rest is interrupted.')
             : 'You wait for a while.', ...advanced.entries];
           const recovered = resting && advancedFields.health > 0 ? { ...advanced.session,
             character: { ...advanced.session.character,
-              fields: { ...advancedFields, power: poolMaximum(advancedFields, 'power') } },
+              fields: { ...advancedFields, health: advancedFields.health + healed,
+              power: sleeping ? advancedFields.power : poolMaximum(advancedFields, 'power') } },
           } : advanced.session;
           next = logSurvival(recovered, entries);
           return [{ type: 'replaceModuleState', moduleState: next }, ...locationRequests(next, false),
@@ -1873,9 +1912,6 @@ const moduleDefinition = {
         },
         ...locationRequests(updated),
         ...communicationNotices(session, updated),
-        { type: 'updateAchievement', id: 'explore-ten-blocks', eventId: 'reveal:' + locationId,
-          change: { kind: 'set', value: locationIds.filter((id) => updated.discoveredLocations[id] &&
-            id !== (session.world?.startingSafehouseId ?? session.selectedStartId)).length } },
       ];
     }
         
@@ -2081,9 +2117,10 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
     const enteredRoom = responses.some((response) => response.type === 'enterRoom');
     const shortage = (enteredRoom && !(request.type === 'actionSelected' && request.actionId.startsWith('building:')) &&
       !(request.type === 'performAction' && request.actionType === 'enter-building')) || (request.type === 'actionSelected' &&
-      ['world:wait', 'world:rest'].includes(request.actionId));
+      ['world:wait', 'world:rest', 'world:sleep'].includes(request.actionId));
     const sanityCause = request.type === 'rollCompleted' && request.actionId === 'alley:sanity'
-      ? 'Phobia: Shadows' : 'Phobia: Supernatural Events';
+      ? 'Minor Phobia (spectral)' : acquiredPhobia(previous?.scenes?.[previous.currentLocationId]?.melee?.fighters.enemy ??
+        sceneAdversary(previous?.scenes?.[previous.currentLocationId]?.encounter));
     for (const response of responses) {
       if (response.type !== 'replaceModuleState') {
         output.push(response);
@@ -2101,8 +2138,11 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
       const moduleState = recordLogOrder(previous, announcement ? logSurvival(progressed, [announcement]) : progressed);
       if (announcement && request.type !== 'sessionRestored') poolLog.push(logText(announcement),
         eventResult(announcement, true));
-      previous = moduleState;
       output.push({ ...response, moduleState });
+      if (request.type !== 'sessionRestored') {
+        output.push(...milestoneChanges(previous, moduleState, 'actionId' in request ? request.actionId ?? '' : ''));
+      }
+      previous = moduleState;
       if (outcome.destination) return [...output, { type: 'enterRoom', roomId: outcome.destination }];
       if (moduleState.gameOver) {
         const entry = responses.find((instruction) => instruction.type === 'enterRoom');

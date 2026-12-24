@@ -34,6 +34,7 @@ export type GearDefinition = Taggable & {
   readonly stackRule?: 'ration' | 'ammunition' | 'currency';
   readonly capacity?: { readonly slot: CapacitySlot; readonly bonus: number; readonly smallOnly?: boolean };
   readonly wornImmunities?: readonly DamageType[];
+  readonly sleepingGear?: true;
   readonly restraint?: { readonly requiresHumanoid: true; readonly excludesSpectral: true };
   readonly armorBonus?: number;
   readonly clothingNote?: number | null;
@@ -46,7 +47,7 @@ export type GearDefinition = Taggable & {
 /** Defines one item, keeping the existing examination and pickup conventions. */
 function item(id: string, name: string, category: Category, description: string,
   data: Partial<Pick<GearDefinition, 'tags' | 'armorBonus' | 'clothingNote' |
-    'baseDamage' | 'damageType' | 'notes' | 'size' | 'stackRule' | 'capacity' | 'wornImmunities' | 'restraint'>> = {}): GearDefinition {
+    'baseDamage' | 'damageType' | 'notes' | 'size' | 'stackRule' | 'capacity' | 'wornImmunities' | 'sleepingGear' | 'restraint'>> = {}): GearDefinition {
   return { id, name, category, description, examination: description,
     isPortable: category !== 'vehicle' && id !== 'hand-to-hand', ...data };
 }
@@ -117,10 +118,13 @@ export const gearTable = {
   'two-way-radio': item('two-way-radio', 'Two-Way Radio', 'equipment', 'A handheld radio for two-way communication.', { tags: [tags.communications, tags.battery, tags.electrical] }),
   'binoculars': item('binoculars', 'Binoculars', 'equipment', 'A compact pair of field binoculars.'),
   'street-map': item('street-map', 'Street Map', 'equipment', 'A folded map of the surrounding streets.'),
-  'rope': item('rope', 'Rope', 'equipment', 'A coil of utility rope.', { size: 'medium' }),
+  'rope': item('rope', 'Rope', 'equipment', 'A coil of utility rope.', { size: 'medium', restraint: { requiresHumanoid: true, excludesSpectral: true } }),
   'gas-mask': item('gas-mask', 'Gas Mask', 'equipment', 'A face mask with a filter housing.'),
-  'bedroll': item('bedroll', 'Bedroll', 'equipment', 'A rolled sleeping mat and bedding.'),
-  'first-aid-kit': item('first-aid-kit', 'First Aid Kit', 'equipment', 'A case containing basic first aid equipment.', { size: 'medium' }),
+  bedroll: item('bedroll', 'Bedroll', 'equipment', 'Sleep indoors when sheltered and recover Health.', { sleepingGear: true }),
+  'sleeping-bag': item('sleeping-bag', 'Sleeping Bag', 'equipment', 'Sleep indoors when sheltered and recover Health.', { sleepingGear: true }),
+  'climbing-gear': item('climbing-gear', 'Climbing Gear', 'equipment', 'Climbing equipment that can also restrain an eligible humanoid.',
+    { restraint: { requiresHumanoid: true, excludesSpectral: true } }),
+  'first-aid-kit': item('first-aid-kit', 'First Aid Kit', 'equipment', 'Five field treatments. Spend the entire kit to treat one eligible wound.', { size: 'medium' }),
   'shooters-earmuffs': item('shooters-earmuffs', 'Shooter’s Earmuffs', 'equipment',
     'While worn, they protect against sound-based attacks and events.', { wornImmunities: ['sound'] }),
   'duty-belt': item('duty-belt', 'Duty Belt', 'equipment', 'Adds five slots for small items when worn.',
@@ -165,17 +169,24 @@ export const gearTable = {
   'working-vehicle': item('working-vehicle', 'Working Vehicle', 'vehicle', 'A working vehicle is parked beside the road.'),
   'hand-to-hand': weapon('hand-to-hand', 'Hand to Hand', 'An unarmed strike.', 0, 'melee', ['blunt', 'small'], 'blunt'),
   'brass-knuckles': weapon('brass-knuckles', 'Brass Knuckles', 'A metal grip for striking.', 1, 'melee', ['blunt', 'small'], 'blunt'),
-  'shard-of-glass': weapon('shard-of-glass', 'Shard of Glass', 'A jagged piece of broken glass.', 1, 'melee', ['sharp', 'slash', 'stab', 'small'], 'slashing'),
-  'broken-bottle': weapon('broken-bottle', 'Broken Bottle', 'A bottle with a jagged broken edge.', 1, 'melee', ['sharp', 'slash', 'stab', 'small'], 'slashing'),
+  'shard-of-glass': weapon('shard-of-glass', 'Shard of Glass', 'A jagged piece of broken glass.', 1, 'melee', ['sharp', 'slash', 'stab', 'small', 'improvised'], 'slashing'),
+  'broken-bottle': weapon('broken-bottle', 'Broken Bottle', 'A bottle with a jagged broken edge.', 1, 'melee', ['sharp', 'slash', 'stab', 'small', 'improvised'], 'slashing'),
   'kitchen-knife': weapon('kitchen-knife', 'Kitchen Knife', 'A small knife with a sharp blade.', 1, 'melee', ['blade', 'sharp', 'slash', 'stab', 'small', 'bladed'], 'piercing'),
   'combat-knife': weapon('combat-knife', 'Combat Knife', 'A sturdy knife made for close combat.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'medium'], 'piercing'),
   'hatchet': weapon('hatchet', 'Hatchet', 'A compact chopping tool.', 1, 'melee', ['sharp', 'chop', 'small', 'tool'], 'slashing'),
   'ax': weapon('ax', 'Ax', 'A long-handled chopping tool.', 2, 'melee', ['sharp', 'chop', 'large', 'tool'], 'slashing'),
-  'cheap-sword': weapon('cheap-sword', 'Cheap Sword', 'An inexpensive, fragile sword.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'large', 'fragile'], 'slashing'),
-  'real-sword': weapon('real-sword', 'Real Sword', 'A functional sword with a sharpened blade.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'large'], 'slashing'),
+  'cheap-sword': weapon('cheap-sword', 'Cheap Sword', 'An inexpensive, fragile sword.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'large', 'fragile', 'martial-arts'], 'slashing'),
+  'real-sword': weapon('real-sword', 'Real Sword', 'A functional sword with a sharpened blade.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'large', 'martial-arts'], 'slashing'),
   'baseball-bat': weapon('baseball-bat', 'Baseball Bat', 'A sturdy bat.', 2, 'melee', ['blunt', 'medium', 'sturdy'], 'blunt'),
-  'bo-staff': weapon('bo-staff', 'Bo Staff', 'A long wooden staff.', 2, 'melee', ['blunt', 'large', 'sturdy', 'wood'], 'blunt'),
+  'bo-staff': weapon('bo-staff', 'Bo Staff', 'A long wooden staff.', 2, 'melee', ['blunt', 'large', 'sturdy', 'wood', 'martial-arts'], 'blunt'),
   'metal-pipe': weapon('metal-pipe', 'Metal Pipe', 'A sturdy length of metal pipe.', 2, 'melee', ['blunt', 'medium', 'sturdy'], 'blunt'),
+  baton: weapon('baton', 'Baton', 'A sturdy striking baton.', 2, 'melee', ['blunt', 'medium', 'sturdy'], 'blunt'),
+  'blunt-martial-arts-weapon': weapon('blunt-martial-arts-weapon', 'Blunt Martial Arts Weapon', 'A sturdy martial arts striking weapon.',
+    2, 'melee', ['blunt', 'medium', 'sturdy', 'martial-arts'], 'blunt'),
+  'bladed-martial-arts-weapon': weapon('bladed-martial-arts-weapon', 'Bladed Martial Arts Weapon', 'A large training-style weapon with a sharp edge.',
+    2, 'melee', ['blade', 'slash', 'stab', 'large', 'martial-arts'], 'slashing'),
+  'wooden-stake': weapon('wooden-stake', 'Wooden Stake', 'A sharpened improvised stake.',
+    1, 'melee', ['stab', 'small', 'improvised', 'vampire'], 'piercing'),
   'screwdriver': weapon('screwdriver', 'Screwdriver', 'A screwdriver with a narrow tip.', 0, 'melee', ['stab', 'small', 'tool'], 'piercing'),
   'cheap-katana': weapon('cheap-katana', 'Cheap Katana', 'An inexpensive katana suitable for parrying and blocking.', 2, 'melee', ['blade', 'sharp', 'slash', 'stab', 'medium', 'bladed'], 'slashing'),
   'sickle': weapon('sickle', 'Sickle', 'A curved blade used by the Possessed Scarecrow.', 1, 'melee', ['blade', 'sharp', 'slash', 'tool', 'bladed'], 'slashing'),

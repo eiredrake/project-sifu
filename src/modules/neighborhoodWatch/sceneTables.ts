@@ -191,6 +191,12 @@ const escalationRoadTable = table('road-monster', [
   ...linked.find(({ id }) => id === 'road-monster')!.rows.map(({ outcome }, index) =>
     index === 1 ? encounter('scarecrow', 'A pumpkin-headed figure steps into the road, sickle in hand.', 'monster') : outcome),
 ]);
+const escalationParkTable = table('park-animals', [
+  ...animalTableIds.map((id) => result(id, 'There’s an animal nearby.', {
+    statBlockId: id, event: 'There’s an animal nearby.',
+  }, 'monster')),
+  encounter('gorilla', 'A gorilla watches from beside the trees.', 'monster'),
+], [10, 10, 10, 10, 10, 10, 10, 10, 10, 5, 5]);
 const regionalIds = new Set(regionalTables.map(({ id }) => id));
 
 /** Routes the shared Contents ranges to the location's existing destination tables. */
@@ -211,7 +217,8 @@ function resolveDiscovery(type: LocationType, random: () => number, stage: Story
   found: RollTableResult; encounter?: NeighborhoodWatchScene['encounter'];
 } {
   const tables = [contentsTable(type), ...regionalTables.map((regional) =>
-    stage === 'Escalation' && regional.id === escalationRoadTable.id ? escalationRoadTable : regional)];
+    stage !== 'Escalation' ? regional : regional.id === escalationRoadTable.id ? escalationRoadTable
+      : regional.id === escalationParkTable.id ? escalationParkTable : regional)];
   const contentsFace = rollPercentile(random);
   for (let attempt = 0; attempt < maxEncounterAttempts; attempt += 1) {
     let first = true;

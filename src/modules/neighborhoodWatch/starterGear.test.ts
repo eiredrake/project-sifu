@@ -34,7 +34,7 @@ test('a kit survives draft reload and grants its contents exactly once', () => {
   const created = create();
   const state = stateOf(created);
   expect(state.inventory.map(({ itemId }) => itemId)).toEqual([
-    'food', 'water', 'baseball-bat',
+    'food', 'water', 'baseball-bat', 'money',
   ]);
   expect(module.gameViews?.character(created.state)?.inventoryRows).toContainEqual(
     expect.objectContaining({ name: 'Baseball Bat', quantity: 1 }),
@@ -128,16 +128,16 @@ test.each([
       cost === 0 ? 'Free' : cost + (cost === 1 ? ' point' : ' points') })]),
   }));
   expect(fields).toContainEqual(expect.objectContaining({ id: 'extra-starting-gear',
-    counter: { primary: '$60 remaining', secondary: slots + '/10 slots used' } }));
+    counter: { primary: '$60 remaining', secondary: slots + (id === 'police-officer' ? '/15 slots used' : '/10 slots used') } }));
   const finished = submitForm(saved.state, 'create-character', { name: 'Barry' }, module);
   const character = stateOf(restoreSession(JSON.parse(JSON.stringify(finished)), module));
   const ammo = id === 'gang-member' || id === 'police-officer'
-    ? [{ itemId: 'pistol-ammunition', quantity: 6 }] : [];
+    ? [{ itemId: 'pistol-ammunition', quantity: id === 'police-officer' ? 10 : 6 }] : [];
   expect(character.inventory).toEqual([
     { itemId: 'food', quantity: 3 },
     { itemId: 'water', quantity: 3 },
     ...items.map((itemId) => ({ itemId, quantity: 1 })),
-    ...ammo,
+    ...ammo, { itemId: 'money', quantity: 60 },
   ]);
   expect(character.capacityGear).toMatchObject({
     top: { itemId: 'top' }, pants: { itemId: 'pants' }, footwear: { itemId: 'footwear' },
@@ -168,11 +168,11 @@ test('kit switches debit only the difference and reject an unaffordable switch a
 test('an overloaded draft cannot select a kit that exceeds its carrying capacity', () => {
   const draft = startSession(module);
   const state = { ...draft.state, moduleState: { ...stateOf(draft),
-    inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 2 }],
+    inventory: [...stateOf(draft).inventory, { itemId: 'rope', quantity: 2 }, { itemId: 'rifle', quantity: 2 }],
   } };
   const rejected = selectAction(state, 'creation:kit:police-officer', module);
   expect(rejected.state).toEqual(state);
-  expect(rejected.events).toContainEqual({ type: 'toastRequested', toast: { kind: 'error', message: 'Free up 2 slots.' } });
+  expect(rejected.events).toContainEqual({ type: 'toastRequested', toast: { kind: 'error', message: 'Free up 3 slots.' } });
   expect(state.moduleState.starterKitId).toBeUndefined();
   expect(state.moduleState.character.fields.unspentPoints).toBe(50);
   });
@@ -270,4 +270,28 @@ test('purchased Food and Water stack with the kit rations and survive draft relo
   const finished = submitForm(withCreationPoints(resumed.state), 'create-character', { name: 'Barry' }, module);
   expect(stateOf(finished).inventory.filter(({ itemId }) => itemId === 'food' || itemId === 'water'))
     .toEqual([{ itemId: 'food', quantity: 4 }, { itemId: 'water', quantity: 4 }]);
+});
+
+test('the separate ration caps survive a kit switch and refunded cash becomes the saved wallet', () => {
+  let state = startSession(module).state;
+  for (const item of ['food', 'water']) {
+    for (let quantity = 0; quantity < 2; quantity += 1) {
+      state = selectAction(state, 'creation:extra-gear:add:' + item, module).state;
+    }
+    const rejected = selectAction(state, 'creation:extra-gear:add:' + item, module);
+    expect(rejected.state).toEqual(state);
+    expect(rejected.events).toContainEqual(expect.objectContaining({
+      toast: expect.objectContaining({ message: expect.stringContaining('up to 2 extra') }),
+    }));
+  }
+  state = selectAction(state, 'creation:kit:police-officer', module).state;
+  expect(selectAction(state, 'creation:extra-gear:add:water', module).state).toEqual(state);
+  state = selectAction(state, 'creation:extra-gear:remove:food', module).state;
+  const finalized = submitForm(withCreationPoints(state), 'create-character', { name: 'Barry' }, module);
+  const resumed = restoreSession(JSON.parse(JSON.stringify(finalized)), module);
+  expect(stateOf(resumed).inventory).toEqual(expect.arrayContaining([
+    { itemId: 'food', quantity: 4 }, { itemId: 'water', quantity: 5 }, { itemId: 'money', quantity: 54 },
+    { itemId: 'pistol-ammunition', quantity: 10 },
+  ]));
+  expect(stateOf(resumed).capacityGear?.belt).toMatchObject({ itemId: 'duty-belt' });
 });
