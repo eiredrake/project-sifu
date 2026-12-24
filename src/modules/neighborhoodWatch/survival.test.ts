@@ -263,6 +263,9 @@ test('survival conditions combine into one onset prompt, survive reload, and cle
   expect(module.gameViews?.condition?.(current)?.badges?.map(({ label }) => label)).toEqual(['Exhausted']);
   const rested = selectAction(current, 'world:rest', module);
   expect(module.gameViews?.condition?.(rested.state)?.badges).toEqual([]);
+  const refreshed = restoreSession(JSON.parse(JSON.stringify(rested)), module);
+  expect(stateOf(refreshed).survival?.exhaustion).toBe(0);
+  expect(module.gameViews?.condition?.(refreshed.state)?.badges).toEqual([]);
 });
 
 test('automatic consumption suppresses unmet-need alerts', () => {

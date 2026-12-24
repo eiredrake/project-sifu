@@ -35,7 +35,7 @@ function missedRations(session: NeighborhoodWatchState): Set<Ration['itemId']> {
   return missed;
 }
 
-export const survivalBalance = { exhaustionPerTick: 1, exhaustionLimit: 40, restRecovery: 8, waitTicks: 1, restTicks: 4 } as const;
+export const survivalBalance = { exhaustionPerTick: 1, exhaustionLimit: 40, waitTicks: 1, restTicks: 4 } as const;
 
 /** Adapts legacy movement and ration markers until a game next advances survival time. */
 function survivalClock(session: NeighborhoodWatchState) {
@@ -126,7 +126,7 @@ export function survivalConditions(session: NeighborhoodWatchState): readonly Su
       detail: effect + ' ' + treatment, details: [{ id, name: label, effect, treatment }] }];
   });
   if (survivalClock(session).exhaustion >= survivalBalance.exhaustionLimit) {
-    const treatment = 'Rest at an established safehouse to reduce Exhaustion.';
+    const treatment = 'Complete a Rest to reset Exhaustion. Rest at a safehouse, or use sleeping gear in an abandoned indoor location.';
     conditions.push({ id: 'exhaustion', label: 'Exhausted', icon: 'moon', title: 'You’re exhausted',
       detail: treatment, details: [{ id: 'exhaustion', name: 'Exhausted', omitEffect: true, treatment }] });
   }
@@ -190,7 +190,7 @@ export function advanceSurvival(session: NeighborhoodWatchState, ticks: number, 
     }
   }
   if (rest && elapsedTicks === ticks && health > 0) {
-    clock.exhaustion = Math.max(0, clock.exhaustion - survivalBalance.restRecovery);
+    clock.exhaustion = 0;
   }
   const updated = { ...session, time, inventory, survival: clock, fatalTrauma,
     missedRations: [...missed], character: { ...session.character,
