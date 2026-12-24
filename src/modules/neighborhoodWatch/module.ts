@@ -585,14 +585,12 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
   const place = session.world?.locations[session.currentLocationId];
   const scene = session.scenes?.[session.currentLocationId];
   if (!place || buildingExterior(session) || place.danger || (scene?.encounter && !scene.melee)) return [];
-  const sleep = scene?.indoors && session.inventory.some(({ itemId }) => findGear(itemId)?.sleepingGear) &&
-    (place.safehouse === 'open' || place.condition === 'abandoned');
-  const sleepAction = sleep ? [{ type: 'offerAction' as const, actionId: 'world:sleep',
-    label: 'Sleep', dashboardIcon: '🛏' }] : [];
+  const canRestAwayFromSafehouse = scene?.indoors && place.condition === 'abandoned' &&
+    !place.safehouse && session.inventory.some(({ itemId }) => findGear(itemId)?.sleepingGear);
   const worldIcons: Readonly<Record<string, string>> = { rest: '🛏', claim: '🏠', abandon: '🚪', treat: '⚕', restore: '⚡' };
   const offer = (id: string, label: string): Extract<ModuleRequest, { type: 'offerAction' }> =>
     ({ type: 'offerAction', actionId: 'world:' + id, label, dashboardIcon: worldIcons[id] });
-  if (place.safehouse === 'open') return [offer('abandon', 'Abandon Safehouse'), offer('rest', 'Rest'), ...sleepAction,
+  if (place.safehouse === 'open') return [offer('abandon', 'Abandon Safehouse'), offer('rest', 'Rest'),
     { type: 'offerAction', actionId: 'stash', label: 'Stash', dashboardIcon: '📦', choices: [
       ...session.inventory.map((stack, index) => ({ actionId: 'world:store:' + index,
         label: 'Store ' + (findGear(stack.itemId)?.name ?? stack.itemId) + ' ×' + stack.quantity })),
@@ -601,10 +599,11 @@ function worldControls(session: NeighborhoodWatchState): readonly ModuleRequest[
     ] }];
   if (place.safehouse === 'claimed') return [{ type: 'offerAction',
     actionId: 'mission:complete:claim:' + session.currentLocationId, label: 'Finish Construction', dashboardIcon: '🏠' }];
+  const restAction = canRestAwayFromSafehouse ? [offer('rest', 'Rest')] : [];
   if (canClaimBuilding(place)) {
-    return [offer('claim', 'Claim building'), ...sleepAction];
+    return [offer('claim', 'Claim building'), ...restAction];
   }
-  if (place.condition !== 'active') return sleepAction;
+  if (place.condition !== 'active') return restAction;
   return place.type === 'Hospital' ? [offer('treat', 'Get treatment')]
     : offersPowerRecovery(session) ? [{ ...offer('restore', 'Replenish Power Pool'),
         description: 'Replenish your personal Power Pool' }]
@@ -1748,9 +1747,10 @@ const moduleDefinition = {
             ...locationRequests(updated, false),
             { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } }];
         }
-        if (verb === 'rest' || verb === 'wait' || verb === 'sleep') {
-          const sleeping = verb === 'sleep';
-          const resting = verb === 'rest' || sleeping;
+        if (verb === 'rest' || verb === 'wait') {
+          const resting = verb === 'rest';
+          const sleeping = resting &&
+            combatSession.world?.locations[combatSession.currentLocationId]?.safehouse !== 'open';
           const advanced = advanceSurvival(combatSession, resting ? survivalBalance.restTicks : survivalBalance.waitTicks, resting);
           const advancedFields = advanced.session.character.fields;
           const healed = sleeping && advancedFields.health > 0
@@ -2117,7 +2117,7 @@ export function createNeighborhoodWatchModule(catalog: readonly CreationTrait[] 
     const enteredRoom = responses.some((response) => response.type === 'enterRoom');
     const shortage = (enteredRoom && !(request.type === 'actionSelected' && request.actionId.startsWith('building:')) &&
       !(request.type === 'performAction' && request.actionType === 'enter-building')) || (request.type === 'actionSelected' &&
-      ['world:wait', 'world:rest', 'world:sleep'].includes(request.actionId));
+      ['world:wait', 'world:rest'].includes(request.actionId));
     const sanityCause = request.type === 'rollCompleted' && request.actionId === 'alley:sanity'
       ? 'Minor Phobia (spectral)' : acquiredPhobia(previous?.scenes?.[previous.currentLocationId]?.melee?.fighters.enemy ??
         sceneAdversary(previous?.scenes?.[previous.currentLocationId]?.encounter));

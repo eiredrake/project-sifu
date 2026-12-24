@@ -20,11 +20,11 @@ function interior(itemId: string) {
   } satisfies NeighborhoodWatchState };
 }
 
-test.each(['bedroll', 'sleeping-bag'])('%s enables sleep with the same time and healing', (item) => {
+test.each(['bedroll', 'sleeping-bag'])('%s enables Rest in an abandoned interior with the same time and healing', (item) => {
   const state = interior(item);
   const opened = restoreSession({ state, events: [] }, module);
-  expect(opened.events).toContainEqual(expect.objectContaining({ actionId: 'world:sleep' }));
-  const slept = selectAction(opened.state, 'world:sleep', module);
+  expect(opened.events).toContainEqual(expect.objectContaining({ actionId: 'world:rest' }));
+  const slept = selectAction(opened.state, 'world:rest', module);
   expect(slept.state.moduleState).toMatchObject({ survival: { elapsed: 4 },
     character: { fields: { health: 7 } }, inventory: [{ itemId: item, quantity: 1 }],
   });
@@ -91,4 +91,17 @@ test('Major Phobia starts the normal flee check and applies −2 to attacks if e
   const pending = (attack.state.moduleState as NeighborhoodWatchState).scenes?.AA?.melee;
   expect(pending?.phase).toBe('attack');
   expect(rollBonus(pending!)).toBe(5);
+});
+
+test('a safehouse offers one Rest action even when the player carries a sleeping bag', () => {
+  const state = interior('sleeping-bag');
+  const { moduleState } = state;
+  const place = moduleState.world.locations['AA-i']!;
+  const opened = restoreSession({ events: [], state: { ...state, moduleState: { ...moduleState,
+    world: { ...moduleState.world, locations: { 'AA-i': { ...place, safehouse: 'open' } } },
+  } } }, module);
+  expect(opened.events.filter((event) => event.type === 'actionOffered' &&
+    ['Rest', 'Sleep'].includes(event.label))).toEqual([expect.objectContaining({
+    actionId: 'world:rest', label: 'Rest',
+  })]);
 });
