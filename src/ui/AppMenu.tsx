@@ -303,7 +303,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
       {showMissions && active && <MissionJournal
         missions={library.opened?.gameModule.missions?.(active.snapshot.state) ?? []}
         disabled={library.isBusy || isRolling} notice={library.notice}
-        onAction={(id) => { void library.selectViewAction(active, id); }}
+        onAction={(id, notify) => { void library.selectViewAction(active, id, undefined, notify); }}
         onClose={() => setShowMissions(false)} />}
       {showGameLog && active && <GameLog key={active.id}
         entries={library.opened?.gameModule.gameLog?.(active.snapshot.state) ?? []}

@@ -6,6 +6,7 @@ import type { CarriedStack, NeighborhoodWatchState } from './state';
 import { sceneHistory } from './sceneHistory';
 import { storeFoodStock } from './store';
 import { currentOccupant, populateOccupants, startingSafehouse, type Occupant } from './occupants';
+import { findGear } from './gear';
 import { requireSpace } from './capacity';
 
 type Condition = 'active' | 'abandoned' | 'ruined';
@@ -322,8 +323,11 @@ export function changeMission(session: NeighborhoodWatchState, action: string): 
       throw new Error('You need Homeowner’s Tools to finish construction.');
     }
   }
-  if (session.inventory.reduce((sum, stack) => sum + (stack.itemId === job.item ? stack.quantity : 0), 0) < job.quantity) {
-    throw new Error(kind === 'claim' ? constructionRequirements + '.' : 'You do not have the required supplies.');
+  const available = session.inventory.reduce((sum, stack) => sum + (stack.itemId === job.item ? stack.quantity : 0), 0);
+  if (available < job.quantity) {
+    const name = findGear(job.item)?.name ?? job.item;
+    throw new Error(kind === 'claim' ? constructionRequirements + '.'
+      : 'You need ' + job.quantity + ' ' + name + ' to complete this quest. You have ' + available + '.');
   }
   const mechanical = (session.character.fields.skills ?? []).some((skill) =>
     typeof skill !== 'string' && skill.id === 'mechanical' && skill.rating >= 1);

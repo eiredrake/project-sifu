@@ -1,3 +1,6 @@
+import { useCallback, useRef, useState } from 'react';
+import { ToastViewport, type ActiveToast } from '../engine/controls/toast/ToastViewport';
+import type { ToastMessage } from '../engine/controls/toast/toast';
 import { faHandshake } from '@fortawesome/free-solid-svg-icons/faHandshake';
 import { MenuIcon } from './MenuIcon';
 import './questLog.css';
@@ -7,8 +10,20 @@ import { ImageDialog } from '../engine/controls/imagePicker/ImagePickerView';
 /** Displays module missions and remote offers without applying their rules. */
 export function MissionJournal({ missions, disabled, notice, onAction, onClose }: {
   missions: readonly Mission[]; disabled: boolean; notice: string;
-  onAction: (id: string) => void; onClose: () => void;
+  onAction: (id: string, notify: (toast: ToastMessage) => void) => void; onClose: () => void;
 }) {
+  const sequence = useRef(0);
+  const [toasts, setToasts] = useState<readonly ActiveToast[]>([]);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  /** Shows action feedback inside the modal so it remains visible above gameplay. */
+  function notify(toast: ToastMessage): void {
+    const active = { ...toast, id: ++sequence.current, presentation: undefined };
+    setToasts((current) => [...current, active].slice(-5));
+  }
+
   const groups = [
     { heading: 'Active quests', entries: missions.filter(({ status }) => status === 'accepted') },
     { heading: 'Quest offers', entries: missions.filter(({ status }) => status === 'offered' || status === 'deferred') },
@@ -34,9 +49,10 @@ export function MissionJournal({ missions, disabled, notice, onAction, onClose }
               {objective.alternativeGroup && ' (alternative)'}
             </li>)}</ul>
             <div className="roll-controls">{mission.actions?.map(({ id, label }) =>
-              <button key={id} type="button" disabled={disabled} onClick={() => onAction(id)}>{label}</button>)}</div>
+              <button key={id} type="button" disabled={disabled} onClick={() => onAction(id, notify)}>{label}</button>)}</div>
           </article>)}
         </section>)}
     </div>
+    <ToastViewport toasts={toasts} onDismiss={dismissToast} />
   </ImageDialog>;
 }

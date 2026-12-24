@@ -250,6 +250,13 @@ export function ModuleGame({
     setIsManual(false);
   }
 
+  /** Shows a transient error after a rejected gameplay action. */
+  function showActionError(error: unknown, fallback: string): void {
+    const notification = { id: ++toastSequence.current, kind: 'error' as const,
+      message: error instanceof Error ? error.message : fallback };
+    setToasts((current) => [...current, notification]);
+  }
+
   /**
    * Passes a module-authored action ID back through the engine.
    * @param actionId - The selected action ID.
@@ -272,7 +279,7 @@ export function ModuleGame({
         startAttackRoll.current = result.state.pendingRoll;
       }
     } catch (error) {
-      setPlayError(error instanceof Error ? error.message : 'Could not complete that action.');
+      showActionError(error, 'Could not complete that action.');
     }
   }
 
@@ -449,7 +456,7 @@ export function ModuleGame({
       }
       setPromptRevision((revision) => revision + 1);
     } catch (error) {
-      setPlayError(error instanceof Error ? error.message : 'Could not use that item.');
+      showActionError(error, 'Could not use that item.');
     }
   }
 

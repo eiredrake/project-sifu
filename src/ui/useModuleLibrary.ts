@@ -139,9 +139,10 @@ export function useModuleLibrary() {
   /**
    * Runs an operation with a busy state and a player-facing error.
    * @param operation - The library work to perform.
+   * @param onFailure - Optional notification handler for a gameplay action.
    * @returns Whether the operation succeeded.
    */
-  async function run(operation: () => Promise<void>): Promise<boolean> {
+  async function run(operation: () => Promise<void>, onFailure?: (message: string) => void): Promise<boolean> {
     if (isBusy) return false;
     setIsBusy(true);
     setNotice('');
@@ -149,7 +150,9 @@ export function useModuleLibrary() {
       await operation();
       return true;
     } catch (error) {
-      setNotice(describeError(error));
+      const message = describeError(error);
+      if (onFailure) onFailure(message);
+      else setNotice(message);
       return false;
     } finally {
       setIsBusy(false);
@@ -409,7 +412,7 @@ export function useModuleLibrary() {
       });
       queueNarration(game.moduleId, liveEvents);
       if (opened?.gameId === game.id) queueRuntime(game.id, liveEvents);
-    });
+    }, onToast && ((message) => onToast({ kind: 'error', message })));
   }
 
   /** Submits a view prompt against the latest saved state for the selected game. */

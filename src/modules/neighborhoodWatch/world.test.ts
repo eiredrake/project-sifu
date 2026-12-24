@@ -289,3 +289,15 @@ test('exploration milestone unlocks after the tenth distinct reveal away from Ho
     vi.restoreAllMocks();
   }
 });
+
+
+test('an incomplete delivery says how much Food is required and leaves the mission accepted', () => {
+  const home = establishHome(createInitialState('Barry'));
+  const accepted = changeMission({ ...home, inventory: [{ itemId: 'food', quantity: 1 }] },
+    'mission:accept:food:AA');
+  expect(() => changeMission(accepted, 'mission:complete:food:AA')).toThrow(
+    'You need 2 Food to complete this quest. You have 1.',
+  );
+  expect(accepted.world?.missions['food:AA'].status).toBe('accepted');
+  expect(accepted.inventory).toEqual([{ itemId: 'food', quantity: 1 }]);
+});
