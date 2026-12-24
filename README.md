@@ -22,7 +22,15 @@ browser online. Wait for the service worker to activate and cache the shell.
 Switch the browser to offline mode and reload the page. The service worker is
 enabled in the built app.
 
-## Android PWA testing
+## Install Project Sifu
+
+On the deployed HTTPS site, open **Menu → Install App**. If the browser
+offers installation, select **Install Sifu**. On iPhone or iPad, open Safari
+and choose **Share → Add to Home Screen**, enable **Open as Web App** if
+shown, and tap **Add**. Wait for **Ready for offline use** before opening
+the app offline for the first time.
+
+## DEV PWA testing
 
 With Docker Desktop running, choose **Tentacles: Deploy DEV** in VS Code
 or run the same task from the repository root:

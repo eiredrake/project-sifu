@@ -1,3 +1,4 @@
+import { InstallDialog, useInstallApp } from './InstallDialog';
 import type { AudioSettingsApi } from './audioSettings';
 import { characterSheetIcon, inventoryIcon, mapIcon, questLogIcon } from './gameViewIcons';
 import { UpdateDialog } from './UpdateDialog';
@@ -51,6 +52,8 @@ export function AppMenu(props: AppMenuProps): ReactElement {
   const { startup } = library;
   const missingStartup = startup.startsWith('module:') &&
     !library.modules.some((module) => startup === 'module:' + module.id);
+  const install = useInstallApp();
+  const [showInstall, setShowInstall] = useState(false);
   const [showUpdates, setShowUpdates] = useState(false);
   const [showMissions, setShowMissions] = useState(false);
   const [showGameLog, setShowGameLog] = useState(false);
@@ -127,6 +130,8 @@ export function AppMenu(props: AppMenuProps): ReactElement {
       <div ref={panel} className="menu-panel" id="sifu-menu" hidden={view === null}>
         {view === 'menu' && (
           <nav aria-label="Project Sifu menu">
+            {!install.installed && <button type="button" className="menu-entry" aria-haspopup="dialog"
+              onClick={() => runAction(() => setShowInstall(true))}>Install App</button>}
             <button type="button" className="menu-entry" aria-haspopup="dialog"
               onClick={() => runAction(() => setShowUpdates(true))}>Check for Updates</button>
             {entries.map((entry) => (
@@ -303,6 +308,7 @@ export function AppMenu(props: AppMenuProps): ReactElement {
       {showGameLog && active && <GameLog key={active.id}
         entries={library.opened?.gameModule.gameLog?.(active.snapshot.state) ?? []}
         onClose={() => setShowGameLog(false)} />}
+      {showInstall && <InstallDialog install={install} onClose={() => setShowInstall(false)} />}
       {showUpdates && <UpdateDialog gameplayBusy={isRolling || library.isBusy} moduleNames={library.modules}
         onClose={() => setShowUpdates(false)} />}
     </header>
