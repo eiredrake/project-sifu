@@ -5,23 +5,7 @@ type InstallPrompt = Event & {
   prompt: () => Promise<unknown>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
-type RelatedApp = { platform?: string; id?: string; url?: string };
-type InstallNavigator = Navigator & {
-  standalone?: boolean;
-  getInstalledRelatedApps?: () => Promise<RelatedApp[]>;
-};
-
-/** Matches the app identity declared in this origin's install manifest. */
-function isSifuApp(app: RelatedApp): boolean {
-  if (app.platform !== 'webapp') return false;
-  try {
-    return app.id ? new URL(app.id, location.origin).href === new URL('/', location.origin).href
-      : Boolean(app.url && new URL(app.url, location.origin).href ===
-        new URL('/manifest.webmanifest', location.origin).href);
-  } catch {
-    return false;
-  }
-}
+type InstallNavigator = Navigator & { standalone?: boolean };
 
 /** Detects standalone launch, including Safari's home-screen flag. */
 function runningInstalledApp(): boolean {
@@ -40,23 +24,17 @@ export function useInstallApp() {
   const prompting = useRef(false);
 
   useEffect(() => {
-    let active = true;
     const mode = matchMedia('(display-mode: standalone)');
     const worker = navigator.serviceWorker;
-    /** Checks related apps where the browser makes installation status available. */
-    async function checkInstalled(): Promise<void> {
-      const browser = navigator as InstallNavigator;
-      let related: RelatedApp[] = [];
-      try {
-        related = await browser.getInstalledRelatedApps?.() ?? [];
-      } catch {
-        // The native event and standalone display mode are still available.
-      }
-      if (active) setInstalled(runningInstalledApp() || confirmed.current || related.some(isSifuApp));
+    /** Keeps install guidance available in tabs unless this page observed a Sifu installation. */
+    function updateInstalledMode(): void {
+      setInstalled(runningInstalledApp() || confirmed.current);
     }
     /** Saves the one-use browser offer until the player chooses to install. */
     function capture(event: Event): void {
       event.preventDefault();
+      confirmed.current = false;
+      updateInstalledMode();
       setOffer(event as InstallPrompt);
       setMessage('');
     }
@@ -71,19 +49,16 @@ export function useInstallApp() {
     function controlled(): void {
       setReady(Boolean(worker?.controller));
     }
-    void checkInstalled();
+    updateInstalledMode();
     controlled();
     window.addEventListener('beforeinstallprompt', capture);
     window.addEventListener('appinstalled', installedApp);
-    document.addEventListener('visibilitychange', checkInstalled);
-    mode.addEventListener('change', checkInstalled);
+    mode.addEventListener('change', updateInstalledMode);
     worker?.addEventListener('controllerchange', controlled);
     return () => {
-      active = false;
       window.removeEventListener('beforeinstallprompt', capture);
       window.removeEventListener('appinstalled', installedApp);
-      document.removeEventListener('visibilitychange', checkInstalled);
-      mode.removeEventListener('change', checkInstalled);
+      mode.removeEventListener('change', updateInstalledMode);
       worker?.removeEventListener('controllerchange', controlled);
     };
   }, []);
