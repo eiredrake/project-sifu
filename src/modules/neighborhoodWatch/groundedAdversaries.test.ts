@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks());
 
 /** Generates a location using exact ordinary dice faces. */
 function scene(type: 'Road' | 'Park', ...faces: number[]) {
-  return generateScene('AA', type, () => ((faces.shift() ?? 1) - 0.5) / 10);
+  return generateScene('AA', type, () => ((faces.shift() ?? 1) - 0.5) / 10, 'Escalation');
 }
 
 test('grounded discovery uses the correct human templates, specific profiles, and animal table', () => {
@@ -58,11 +58,16 @@ function reload(result: EngineResult) {
   return restoreSession(saved, module);
 }
 
-/** Discovers a Bear at a newly entered Park, then wins initiative. */
+/** Starts an existing Bear encounter to verify compatibility with earlier saves. */
 function startBear(entered: EngineResult) {
-  vi.mocked(Math.random).mockReturnValueOnce(0.65).mockReturnValueOnce(0.75);
   const park = submitRoll(entered.state, [74], module);
-  const fight = selectAction(park.state, 'melee:start', module);
+  const saved = data(park);
+  const id = saved.currentLocationId;
+  const bear = scene('Park', 7, 8).encounter;
+  const restored = reload({ ...park, state: { ...park.state, moduleState: {
+    ...saved, scenes: { ...saved.scenes, [id]: { ...saved.scenes![id]!, encounter: bear } },
+  } } });
+  const fight = selectAction(restored.state, 'melee:start', module);
   return submitRoll(submitRoll(fight.state, [8], module).state, [1], module);
 }
 

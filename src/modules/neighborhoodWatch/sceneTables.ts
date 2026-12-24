@@ -4,6 +4,7 @@ import { percentileDice, percentileTable, rollPercentile } from './percentileTab
 import { sceneAdversary } from './melee';
 import { createSceneCover } from './cover';
 import { resolveRollTable, type RollTable, type RollTableOutcome, type RollTableResult } from '../../engine/linkedRollTables';
+import type { StoryStage } from './story';
 import type { GearInstance } from './gear';
 import type { LocationType } from './locationTypes';
 import { underground, type LocationId } from './map';
@@ -186,6 +187,10 @@ export const regionalTables = [
   table('holy-place-loot', [result('holy-place-loot', 'A small aid station sits beside the door.', { gear: 'bandages' }, 'loot')]),
   table('lot-loot', [result('lot-loot', 'An open trunk faces the payment kiosk.', { gear: 'flashlight' }, 'loot')]),
 ];
+const escalationRoadTable = table('road-monster', [
+  ...linked.find(({ id }) => id === 'road-monster')!.rows.map(({ outcome }, index) =>
+    index === 1 ? encounter('scarecrow', 'A pumpkin-headed figure steps into the road, sickle in hand.', 'monster') : outcome),
+]);
 const regionalIds = new Set(regionalTables.map(({ id }) => id));
 
 /** Routes the shared Contents ranges to the location's existing destination tables. */
@@ -202,10 +207,11 @@ const indoorTypes: readonly LocationType[] = ['House', 'Store', 'Garage', 'Holy 
 const maxEncounterAttempts = 5;
 
 /** Retries unsupported encounters within the original Contents branch. */
-function resolveDiscovery(type: LocationType, random: () => number): {
+function resolveDiscovery(type: LocationType, random: () => number, stage: StoryStage): {
   found: RollTableResult; encounter?: NeighborhoodWatchScene['encounter'];
 } {
-  const tables = [contentsTable(type), ...regionalTables];
+  const tables = [contentsTable(type), ...regionalTables.map((regional) =>
+    stage === 'Escalation' && regional.id === escalationRoadTable.id ? escalationRoadTable : regional)];
   const contentsFace = rollPercentile(random);
   for (let attempt = 0; attempt < maxEncounterAttempts; attempt += 1) {
     let first = true;
@@ -217,7 +223,7 @@ function resolveDiscovery(type: LocationType, random: () => number): {
     if (found.kind !== 'npc' && found.kind !== 'monster') return { found };
     const content = found.data as SceneContent;
     const statBlockId = content.statBlockId;
-    if (!statBlockId) continue;
+    if (!statBlockId || (statBlockId === 'bear' && stage !== 'Escalation')) continue;
     const variant = rollGroundedVariant(statBlockId, random);
     const loadout = statBlockId === 'military-checkpoint' || statBlockId === 'militia-patrol'
       ? militaryLoadoutTable.roll(random) : undefined;
@@ -233,9 +239,9 @@ function resolveDiscovery(type: LocationType, random: () => number): {
 
 /** Generates the discoverable contents to persist on the first visit. */
 export function generateScene(
-  id: LocationId, type: LocationType, random = Math.random,
+  id: LocationId, type: LocationType, random = Math.random, stage: StoryStage = 'Initial Crisis',
 ): NeighborhoodWatchScene {
-  const { found, encounter } = resolveDiscovery(type, random);
+  const { found, encounter } = resolveDiscovery(type, random, stage);
   const alleyEvent = found.kind === 'alley-event' ? found.id as AlleyEventId : undefined;
   const roadEvent = found.kind === 'road-event' ? found.id as RoadEvent['id'] : undefined;
   const content: SceneContent = alleyEvent || roadEvent

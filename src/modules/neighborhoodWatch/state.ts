@@ -1,3 +1,4 @@
+import { emptyStory, type StoryState } from './story';
 import { modernHumanName } from './humanNames';
 import type { Trauma } from './traumas';
 import type { CoverObject } from './cover';
@@ -123,6 +124,7 @@ export type CarriedStack = CharacterInventory[number] & { readonly instanceId?: 
 export type NeighborhoodWatchState = {
   readonly defaultDefense?: Defense;
   readonly time?: NeighborhoodTime;
+  readonly story?: StoryState;
   readonly currentLocationId: LocationId;
   readonly world?: NeighborhoodWorld;
   readonly blocksTraveled?: number;
@@ -177,6 +179,7 @@ const startingCustomizationPoints = 50;
 /** Creates a fresh character draft and starter supplies. */
 export function createInitialState(name = modernHumanName()): NeighborhoodWatchState {
   return {
+    story: emptyStory,
     currentLocationId: 'AA',
     world: { locations: {}, missions: {} },
     character: {

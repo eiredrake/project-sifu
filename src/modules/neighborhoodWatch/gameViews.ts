@@ -1,3 +1,4 @@
+import { isStoryState } from './story';
 import { hasEntrance, inDarkness, stumbleAction } from './underground';
 import { validTraumas } from './traumas';
 import { activeConditions } from './conditions';
@@ -206,6 +207,7 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.arrivalLog !== undefined && (!Array.isArray(session.arrivalLog) ||
         !session.arrivalLog.every(isSceneLogEntry))) ||
       !isStarterKitSelection(session.starterKitId, session.starterKitCost) ||
+      (session.story !== undefined && !isStoryState(session.story)) ||
       (session.world !== undefined && !isNeighborhoodWorld(session.world)) ||
       !isExtraStartingGear(session.extraStartingGear, session.extraStartingGearPrices) ||
       (session.equippedWeaponId !== undefined && typeof session.equippedWeaponId !== 'string') ||

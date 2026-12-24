@@ -1,3 +1,4 @@
+import { availableClue } from './story';
 import { modernHumanName } from './humanNames';
 import type { ActionableItem } from '../../engine/actionableItems';
 import { interiorId, isInterior, type LocationId } from './map';
@@ -32,9 +33,11 @@ export function occupantItem(session: NeighborhoodWatchState, canShop: boolean):
   const occupant = currentOccupant(session);
   if (!occupant) return undefined;
   const { person, profile } = occupant;
-  return { id: person.id, phrase: person.name, actions: canShop && profile.role === 'shopkeeper'
-    ? ['talk-to', 'buy-supplies', ...searchOffer(session, person)]
-    : ['talk-to', ...searchOffer(session, person)] };
+  return { id: person.id, phrase: person.name, actions: ['talk-to',
+    ...(canShop && profile.role === 'shopkeeper' ? ['buy-supplies'] as const : []),
+    ...searchOffer(session, person),
+    ...(availableClue(session, 'npc') ? ['ask-about-crisis'] as const : []),
+  ] };
 }
 
 /** Offers approved access once a resident trusts the player. */

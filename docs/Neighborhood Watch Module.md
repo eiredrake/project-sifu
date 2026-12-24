@@ -865,3 +865,16 @@ can authorize Search in a specified area. Shops can still sell to strangers.
 Established safehouses offer Rest before repairs are complete. After repairs,
 returning to a safehouse with both types of rations in stock withdraws one of
 each when they fit. Safehouse supply deliveries replenish that stock.
+
+
+### Story progression
+
+The Quest Log tracks evidence about the barrier. Clue sources rotate among
+NPC conversations, Search, and street evidence. Street evidence catches up
+at 15%, 25%, 35%, and 45% revealed. Once the map is fully revealed, even a
+single accessible street block can surface all remaining clues.
+
+The fourth clue reveals the cause. Surveying up to six distinct surface
+blocks during Discovery grants two XP per block. Escalation begins after
+50% of the surface is revealed and 12 XP has been spent on upgrades.
+Bears and the Possessed Scarecrow are reserved for Escalation generation.
