@@ -1,3 +1,4 @@
+import { locationIds } from './map';
 import { activeTraumas, traumaDefinition, traumaFields, traumaRestricts } from './traumas';
 import type { ConditionStripModel } from '../../engine/controls/conditionStrip/conditionModel';
 import { readGameLog, sceneHistory } from './sceneHistory';
@@ -212,8 +213,11 @@ export function travelTo(session: NeighborhoodWatchState, destination: LocationI
   if (advanced.session.fatalTrauma) return [
     { type: 'replaceModuleState', moduleState: logSurvival(advanced.session, advanced.entries) },
   ];
+  const surfaceRevisit = locationIds.some((id) => id === destination) &&
+    locationIds.some((id) => id === session.currentLocationId) && session.discoveredLocations[destination];
   return [
     { type: 'replaceModuleState', moduleState: { ...advanced.session, currentLocationId: destination,
+      ...(surfaceRevisit ? { surfaceRevisits: Math.min(3, (session.surfaceRevisits ?? 0) + 1) } : {}),
       previousLocationId: session.currentLocationId, blocksTraveled: (session.blocksTraveled ?? 0) + 1,
       earlierVisits: session.arrivalLog?.length ? { ...advanced.session.earlierVisits,
         [session.currentLocationId]: [...(advanced.session.earlierVisits?.[session.currentLocationId] ?? []),

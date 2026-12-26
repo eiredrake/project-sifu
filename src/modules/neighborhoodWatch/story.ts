@@ -26,6 +26,7 @@ export type StoryState = {
   readonly stage: StoryStage;
   readonly found: Readonly<Partial<Record<ClueId, SurfaceId>>>;
   readonly reports: readonly SurfaceId[];
+  readonly tunnelsExplored?: readonly SurfaceId[];
 };
 
 export const emptyStory: StoryState = { stage: 'Initial Crisis', found: {}, reports: [] };
@@ -41,7 +42,10 @@ export function isStoryState(value: unknown): value is StoryState {
     Object.entries(story.found).every(([id, block]) =>
       clues.some((clue) => clue.id === id) && locationIds.includes(block)) &&
     Array.isArray(story.reports) && story.reports.every((block) => locationIds.includes(block)) &&
-    new Set(story.reports).size === story.reports.length);
+    new Set(story.reports).size === story.reports.length &&
+    (story.tunnelsExplored === undefined || (Array.isArray(story.tunnelsExplored) &&
+      story.tunnelsExplored.every((block) => locationIds.includes(block)) &&
+      new Set(story.tunnelsExplored).size === story.tunnelsExplored.length)));
 }
 
 /** Measures exploration against the playable street grid. */
@@ -93,16 +97,17 @@ export function recoverClue(session: NeighborhoodWatchState, source: ClueSource)
 export function canFileReport(session: NeighborhoodWatchState): boolean {
   const story = session.story ?? emptyStory;
   const id = session.currentLocationId;
-  return story.stage === 'Discovery' && !isInterior(id) && !underground(id) &&
-    Boolean(session.discoveredLocations[id]) && !story.reports.includes(streetId(id)) &&
-    story.reports.length < Math.ceil(storyBalance.escalationXpSpent / storyBalance.reportXp);
+  const tunnels = story.tunnelsExplored ?? [];
+  return story.stage === 'Discovery' && underground(id) &&
+    Boolean(session.discoveredLocations[id]) && !tunnels.includes(streetId(id)) &&
+    tunnels.length + story.reports.length < Math.ceil(storyBalance.escalationXpSpent / storyBalance.reportXp);
 }
 
-/** Awards investigation XP once for surveying a revealed surface block. */
+/** Awards investigation XP once for exploring a revealed underground block. */
 export function fileReport(session: NeighborhoodWatchState): NeighborhoodWatchState {
   if (!canFileReport(session)) return session;
   const story = session.story ?? emptyStory;
-  return { ...session, story: { ...story, reports: [...story.reports, streetId(session.currentLocationId)] },
+  return { ...session, story: { ...story, tunnelsExplored: [...(story.tunnelsExplored ?? []), streetId(session.currentLocationId)] },
     character: { ...session.character, fields: { ...session.character.fields,
       xp: (session.character.fields.xp ?? 0) + storyBalance.reportXp,
     } } };
@@ -116,7 +121,7 @@ export function storyJournal(session: NeighborhoodWatchState): readonly Mission[
     ({ id, label: name + ' (' + story.found[id] + '): ' + text, complete: true }));
   return [{ id: 'story:crisis', title: 'The Neighborhood Crisis · ' + story.stage,
     description: story.stage === 'Discovery'
-      ? 'Survey distinct street blocks to earn investigation XP. Spend ' + storyBalance.escalationXpSpent +
+      ? 'Explore tunnels, help neighbors, or face encounters to earn XP. Spend ' + storyBalance.escalationXpSpent +
         ' XP on upgrades and reveal half the surface to prepare for Escalation.'
       : 'Investigate local accounts and evidence as you explore the surface.',
     status: story.stage === 'Escalation' ? 'complete' : 'accepted',

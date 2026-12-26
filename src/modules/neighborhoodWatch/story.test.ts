@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { restoreSession, selectAction } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import type { GameState } from '../../engine/gameState';
@@ -41,7 +41,16 @@ test('four distinct blocks deliver the clues by 45% with a noncombat path to Esc
   expect(session(state).character.fields.xp).toBe(0);
   for (let index = 0; index < 6; index += 1) {
     const onBlock = exploration(50, session(state), index);
-    const reported = selectAction(onBlock, reportAction, module);
+    expect(selectAction(onBlock, reportAction, module).state).toEqual(onBlock);
+    const block = locationIds[index];
+    const tunnel = `${block}-u` as const;
+    const base = session(onBlock);
+    const below: GameState = { ...onBlock, currentRoomId: tunnel, moduleState: {
+      ...base, currentLocationId: tunnel,
+      discoveredLocations: { ...base.discoveredLocations, [tunnel]: 'Maintenance Room' },
+      scenes: { ...base.scenes, [tunnel]: generateScene(tunnel, 'Maintenance Room', () => 0) },
+    } };
+    const reported = selectAction(below, reportAction, module);
     state = reported.state;
     expect(selectAction(state, reportAction, module).state).toEqual(state);
   }
@@ -99,4 +108,39 @@ test('a failed Search spends the local attempt without consuming its story clue'
   const other = exploration(16, session(missed.state), 15);
   const recovered = selectAction(other, clueAction, module);
   expect(session(recovered.state).story?.found).toEqual({ 'boundary-sketch': locationIds[15] });
+});
+
+
+test('every third surface revisit can add an encounter and reload preserves its identity', () => {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  try {
+    const initial = exploration(2, createInitialState('Tester'), 0);
+    const street = session(initial);
+    const scene = { ...generateScene('BA', 'Road', () => 0),
+      searched: true, visibleGear: [{ id: 'old-food', gearId: 'food' as const }] };
+    const ready = { ...initial, moduleState: { ...street,
+      scenes: { ...street.scenes, BA: scene }, exits: { 'AA:BA': null },
+    } };
+    const first = selectAction(ready, 'travel:BA', module);
+    expect(session(first.state).surfaceRevisits).toBe(1);
+    const second = selectAction(first.state, 'travel:AA', module);
+    expect(session(second.state).surfaceRevisits).toBe(2);
+    const saved = restoreSession(JSON.parse(JSON.stringify(second)), module);
+    random.mockReturnValueOnce(.45).mockReturnValueOnce(.35);
+    const third = selectAction(saved.state, 'travel:BA', module);
+    expect(session(third.state).surfaceRevisits).toBe(0);
+    expect(session(third.state).scenes?.BA).toMatchObject({ searched: true, spawnSequence: 1,
+      encounter: { id: 'mugger' }, visibleGear: [{ id: 'old-food', gearId: 'food' }],
+    });
+    const loaded = restoreSession(JSON.parse(JSON.stringify(third)), module);
+    expect(session(loaded.state).scenes?.BA?.encounter).toEqual(session(third.state).scenes?.BA?.encounter);
+    const waiting = { ...second.state, moduleState: { ...session(second.state),
+      scenes: session(third.state).scenes,
+    } };
+    const returned = selectAction(waiting, 'travel:BA', module);
+    expect(session(returned.state).scenes?.BA?.spawnSequence).toBe(1);
+    expect(session(returned.state).surfaceRevisits).toBe(3);
+  } finally {
+    random.mockRestore();
+  }
 });

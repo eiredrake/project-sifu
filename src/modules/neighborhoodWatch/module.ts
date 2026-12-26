@@ -689,8 +689,8 @@ function locationRequests(session: NeighborhoodWatchState, restoreLog = true): r
     ...(!dark ? worldControls(session) : []),
     ...(!dark && availableClue(session, 'scene') ? [{ type: 'offerAction' as const,
       actionId: clueAction, label: 'Investigate Evidence', dashboardIcon: '⌕' }] : []),
-    ...(canFileReport(session) ? [{ type: 'offerAction' as const, actionId: reportAction,
-      label: 'Survey Block', dashboardIcon: '⌕' }] : []),
+    ...(!dark && canFileReport(session) ? [{ type: 'offerAction' as const, actionId: reportAction,
+      label: 'Explore Tunnels', dashboardIcon: '⌕' }] : []),
     ...(scene && activeTraumas(session.character.fields).length ? [{ type: 'offerAction' as const,
       actionId: 'world:trauma', label: 'Treat Trauma', dashboardIcon: '⚕' }] : []),
     ...(scene || session.discoveredLocations[location] ? [{ type: 'offerAction' as const, actionId: 'world:wait',
@@ -785,6 +785,40 @@ function prepareRoad(session: NeighborhoodWatchState, scene: NeighborhoodWatchSc
     ...(event.id === 'road-fire' ? { requiredTool: 'extinguisher' as const } : {}),
   } } : session.exits;
   return { ...session, time, exits, scenes: { ...session.scenes, [id]: updated } };
+}
+
+/** Seeds a cleared outdoor surface block when three repeat visits have accrued. */
+function seedRevisit(session: NeighborhoodWatchState): NeighborhoodWatchState {
+  const id = session.currentLocationId;
+  const scene = session.scenes?.[id];
+  const place = session.world?.locations[id];
+  if ((session.surfaceRevisits ?? 0) < 3 || !scene || !locationIds.some((block) => block === id) ||
+      !locationIds.some((block) => block === session.previousLocationId) ||
+      scene.indoors || buildingExterior(session) || place?.safehouse || place?.danger ||
+      inMelee(scene) || !scene.dodgeResolved || scene.fleeAttempt || scene.openingStealth ||
+      (scene.encounter && !isDefeated(scene) && !['left', 'custody', 'rescued'].includes(scene.interaction ?? '')) ||
+      (scene.roadEvent && !scene.roadEvent.resolved) || (scene.alleyEvent && !scene.alleyEvent.resolved)) return session;
+
+  const next = { ...session, surfaceRevisits: 0 };
+  const rolled = generateScene(id, scene.locationType, Math.random, session.story?.stage);
+  if (!rolled.encounter && (!rolled.roadEvent || rolled.roadEvent.id === 'no-event') &&
+      (!rolled.alleyEvent || rolled.alleyEvent.id === 'no-event')) return next;
+  const fresh = { ...scene, encounter: rolled.encounter, encounterNotice: rolled.encounterNotice,
+    melee: undefined, interaction: undefined, surrendered: undefined, hiddenFromEncounter: undefined,
+    roadEvent: rolled.roadEvent, alleyEvent: rolled.alleyEvent,
+    dodgeDice: undefined, dodgeOutcome: undefined,
+    spawnSequence: (scene.spawnSequence ?? 0) + 1, log: rolled.log };
+
+  const prepared = rolled.roadEvent ? prepareRoad(next, fresh)
+    : rolled.alleyEvent ? prepareAlley(next, fresh)
+      : { ...next, scenes: { ...next.scenes, [id]: fresh } };
+  const result = prepared.scenes![id]!;
+  const oldGear = visibleGear(scene);
+  const gear = [...oldGear, ...visibleGear(result).filter(({ id: itemId }) =>
+    !oldGear.some((item) => item.id === itemId))];
+  return { ...prepared, scenes: { ...prepared.scenes, [id]: { ...result, visibleGear: gear,
+    log: [...sceneHistory(scene), ...sceneHistory(result)],
+  } } };
 }
 
 /** Presents a resolved location check in the Scene Prompt without persisting a notification. */
@@ -1217,7 +1251,7 @@ const moduleDefinition = {
       }
       const reported = fileReport(combatSession);
       return reported !== combatSession
-        ? storyResult(reported, 'You document the block and gain ' + storyBalance.reportXp + ' XP.') : [];
+        ? storyResult(reported, 'You explore the tunnels and gain ' + storyBalance.reportXp + ' XP.') : [];
     }
     const buildingAction = request.type === 'actionSelected' ? request.actionId
       : request.type === 'performAction' && request.actionType === 'enter-building' &&
@@ -2020,13 +2054,15 @@ const moduleDefinition = {
         const scene = session.scenes?.[id];
         const fresh = scene ? { ...scene, hiddenFromEncounter: undefined } : undefined;
         const opening = inDarkness(session) || buildingExterior(session) ? undefined : openingAnnouncement(fresh);
-        const updated = maybeStumble(visitWorld({ ...session,
+        const visited = maybeStumble(visitWorld({ ...session,
           earlierVisits: { ...session.earlierVisits, [id]: [
             ...(session.earlierVisits?.[id] ?? []), scene ? sceneHistory(scene) : [],
           ] },
           ...(fresh ? { arrivalLog: undefined, scenes: { ...session.scenes,
             [id]: { ...fresh, log: [...(session.arrivalLog ?? []), ...(opening ? [opening] : [])] } } } : {}),
         }));
+        const seeded = seedRevisit(visited);
+        const updated = seeded === visited ? visited : populateOccupants(seeded);
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updated),
           ...communicationNotices(session, updated)];
       }

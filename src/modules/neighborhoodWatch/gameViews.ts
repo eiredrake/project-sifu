@@ -199,6 +199,8 @@ function readState(state: GameState): NeighborhoodWatchState {
       (session.missedRations !== undefined && (!Array.isArray(session.missedRations) ||
         !session.missedRations.every((id) => id === 'food' || id === 'water') ||
         new Set(session.missedRations).size !== session.missedRations.length)) ||
+      (session.surfaceRevisits !== undefined && (!Number.isSafeInteger(session.surfaceRevisits) ||
+        Number(session.surfaceRevisits) < 0 || Number(session.surfaceRevisits) > 3)) ||
       (session.blocksTraveled !== undefined && (typeof session.blocksTraveled !== 'number' ||
         !Number.isSafeInteger(session.blocksTraveled) || session.blocksTraveled < 0)) ||
       (session.logOrder !== undefined && (!Array.isArray(session.logOrder) ||
