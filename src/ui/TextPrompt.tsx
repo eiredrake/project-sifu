@@ -27,8 +27,11 @@ export function TextPrompt({ form, disabled, onCancel, onSave, onChoice, error }
           ? <button key={field.id} type="button" disabled={disabled || field.action.disabled}
             onClick={() => onChoice(field.action.id)}>{field.action.label}</button>
           : field.kind === 'text' &&
-        <label key={field.id}>{field.label}<input name={field.id} defaultValue={field.value}
-          required={!field.optional} autoFocus={form.fields[0] === field} /></label>)}
+        <label key={field.id}>{field.label}{field.multiline
+          ? <textarea name={field.id} defaultValue={field.value} rows={5}
+              required={!field.optional} autoFocus={form.fields[0] === field} />
+          : <input name={field.id} defaultValue={field.value} required={!field.optional}
+              autoFocus={form.fields[0] === field} />}</label>)}
       {form.image && <button type="button" onClick={() => setViewing(true)}>View Image</button>}
       {error && <p role="alert">{error}</p>}
       {form.submitLabel && <div className="module-form-actions">

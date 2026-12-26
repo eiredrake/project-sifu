@@ -1,11 +1,11 @@
 import { expect, test, vi } from 'vitest';
-import { performAction, restoreSession, selectAction } from '../../engine/session';
+import { performAction, restoreSession, selectAction, submitForm } from '../../engine/session';
 import { submitRoll } from '../../engine/submitRoll';
 import { neighborhoodWatchModule as module } from './module';
 import { generateScene } from './sceneTables';
 import { createInitialState, type NeighborhoodWatchState } from './state';
 import { establishHome } from './world';
-import { validateSnapshot } from '../../ui/gameSaves';
+import { exportGame, importGame, validateSnapshot } from '../../ui/gameSaves';
 
 test('an occupied house has a separate interior and a mission unlocks approved Search', () => {
   const initial = createInitialState('Barry');
@@ -83,4 +83,38 @@ test('arrival rubble never closes the north exit just used to enter', () => {
   } finally {
     random.mockRestore();
   }
+});
+
+
+test('a multiline safehouse description follows Home indoors and survives reload until cleared', () => {
+  const home = establishHome({ ...createInitialState('Barry'), isCharacterCreated: true });
+  const starting = { currentRoomId: 'AA', pendingRoll: null, moduleState: home };
+  const editor = performAction(starting, 'AA', 'edit', module);
+  expect(editor.events).toContainEqual(expect.objectContaining({ type: 'formRequested',
+    form: expect.objectContaining({ fields: expect.arrayContaining([
+      expect.objectContaining({ id: 'name', value: 'Home' }),
+      expect.objectContaining({ id: 'description', multiline: true, value: 'Your home is quiet.' }),
+    ]) }),
+  }));
+  const saved = submitForm(starting, 'rename-location:AA', {
+    name: 'Lee Fun Dojo', description: 'Training mats line the floor.\nWeapon racks stand against the wall.',
+  }, module);
+  const inside = selectAction(saved.state, 'building:enter', module);
+  const outside = selectAction(inside.state, 'building:exit', module);
+  const returned = selectAction(outside.state, 'building:enter', module);
+  const exported = exportGame({ id: 'dojo', moduleId: 'neighborhood-watch', title: 'Dojo',
+    useCharacterTitle: false, snapshot: returned });
+  const imported = importGame(JSON.parse(JSON.stringify(exported)), 'neighborhood-watch', module, [], 'imported-dojo');
+  const reloaded = restoreSession(imported.snapshot, module);
+  expect(reloaded.events).toContainEqual(expect.objectContaining({ target: 'locationDescription',
+    text: expect.stringContaining('Training mats line the floor.\nWeapon racks stand against the wall.'),
+  }));
+  expect(reloaded.events).toContainEqual(expect.objectContaining({ actionId: 'world:rest' }));
+  expect(reloaded.state.moduleState).toMatchObject({ locationNames: { AA: 'Lee Fun Dojo', 'AA-i': 'Lee Fun Dojo' },
+    discoveredLocations: { 'AA-i': 'House' }, world: { locations: { 'AA-i': { safehouse: 'open' } } },
+  });
+  const cleared = submitForm(reloaded.state, 'rename-location:AA-i', { name: 'Lee Fun Dojo', description: '' }, module);
+  expect(restoreSession(cleared, module).events).toContainEqual(expect.objectContaining({
+    target: 'locationDescription', text: expect.stringContaining('Your home is quiet.'),
+  }));
 });

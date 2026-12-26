@@ -904,3 +904,5 @@ Experience | 2
 During Discovery, Explore Tunnels grants two XP per distinct underground block, up to six awards.
 
 After three revisits to revealed street blocks, the next eligible outdoor scene rolls for fresh activity. Unresolved encounters and existing loot stay in place.
+
+At an established player safehouse, the location pencil edits its name and multiline description. Clear the description to restore the default room text.

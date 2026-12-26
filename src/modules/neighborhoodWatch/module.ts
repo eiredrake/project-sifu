@@ -290,6 +290,19 @@ function maybeStumble(session: NeighborhoodWatchState): NeighborhoodWatchState {
     log: [...sceneHistory(scene), stumbleWarning] } } };
 }
 
+/** Gets the owned rooms for a location pencil, including a home's exterior. */
+function ownedSafehouse(session: NeighborhoodWatchState, id: LocationId): LocationId | undefined {
+  if (underground(id)) return undefined;
+  const interior = interiorId(id);
+  if (session.world?.locations[interior]?.safehouse === 'open') return interior;
+  return session.world?.locations[id]?.safehouse === 'open' ? id : undefined;
+}
+
+/** Reads the editable paragraph separately from live safehouse information. */
+function defaultSafehouseDescription(scene: NeighborhoodWatchScene): string {
+  return encounterDescription(scene).replace(/ The entrance (could use repairs|has been secured)\./, '');
+}
+
 function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences, name: string,
   session: NeighborhoodWatchState): ModuleRequest {
   if (inDarkness(session)) return darkBrief(scene.locationId, session.time);
@@ -308,9 +321,13 @@ function sceneText(scene: NeighborhoodWatchScene, preferences: ModulePreferences
       : condition === 'ruined' ? 'Fire has gutted the store. Charred shelving lies across the floor.'
         : 'The store is abandoned. A display has collapsed beside the checkout.';
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
-    text: [sceneDescription(scene, preferences, name, session.time, storeDescription),
+    text: [sceneDescription(scene, preferences, name, session.time, place?.safehouse === 'open'
+      ? session.safehouseDescriptions?.[streetId(scene.locationId)] ?? defaultSafehouseDescription(scene)
+      : storeDescription),
       place?.safehouse === 'open' ? 'Established safehouse. ' + safehouseCount(session)
         : place?.safehouse === 'claimed' ? 'Safehouse construction is underway.' : undefined,
+      place?.safehouse === 'open'
+        ? (place.repaired ? 'The entrance has been secured.' : 'The entrance could use repairs.') : undefined,
       isHardwareStore(session) && condition !== 'ruined' ? 'This hardware store carries tools and building supplies.' : undefined,
       ...visibleHazards(scene, session),
       session.world?.locations[scene.locationId]?.survivors?.length
@@ -630,11 +647,12 @@ function exteriorBrief(session: NeighborhoodWatchState): ModuleRequest {
   const name = locationName(session, id);
   const time = session.time ?? startTime();
   const active = place.condition === 'active';
+  const custom = ownedSafehouse(session, id) ? session.safehouseDescriptions?.[streetId(id)] : undefined;
   return { type: 'showText', target: 'locationDescription', format: 'plain', display: 'replace',
     text: ['Current Location: ' + name + ' Rename location', clockText(time),
       'Temperature: ' + time.weather.fahrenheit + ' °F',
       'Weather: ' + time.weather.label, 'Status: ' + (active ? 'Active' : 'Abandoned'),
-      active ? 'The building appears occupied.' : 'The building appears abandoned.'].join('\n'),
+      custom ? '\n' + custom : active ? 'The building appears occupied.' : 'The building appears abandoned.'].join('\n'),
     actionableItems: [{ id: 'building:' + id, phrase: name, actions: ['enter-building'] }, locationEdit(id)] };
 }
 
@@ -1512,9 +1530,16 @@ const moduleDefinition = {
       const session = request.state.moduleState as NeighborhoodWatchState;
       const id = allLocationIds.find((id) => id === request.itemId);
       if (!id || !session?.discoveredLocations[id]) throw new Error('Discover this location first.');
+      const safehouse = ownedSafehouse(session, id);
+      const scene = safehouse && session.scenes?.[safehouse];
       return [{ type: 'requestForm', form: {
-        id: `rename-location:${id}`, presentation: 'prompt', title: 'Rename Location', submitLabel: 'Save',
-        fields: [{ id: 'name', kind: 'text', label: 'Location name', value: locationName(session, id) }],
+        id: `rename-location:${id}`, presentation: 'prompt',
+        title: safehouse ? 'Edit Safehouse' : 'Rename Location', submitLabel: 'Save',
+        fields: [{ id: 'name', kind: 'text', label: 'Location name', value: locationName(session, id) },
+          ...(safehouse ? [{ id: 'description', kind: 'text' as const, label: 'Description',
+            multiline: true, optional: true, value: session.safehouseDescriptions?.[streetId(id)] ??
+              (scene ? defaultSafehouseDescription(scene) : ''),
+          }] : [])],
       } }];
     }
     if (request.type === 'formSubmitted' && request.formId.startsWith('rename-location:')) {
@@ -1528,7 +1553,19 @@ const moduleDefinition = {
       const linked = isInterior(id) ? streetId(id) : interiorId(id);
       const locationNames = { ...session.locationNames, [id]: name,
         ...(session.discoveredLocations[linked] ? { [linked]: name } : {}) };
-      return [{ type: 'replaceModuleState', moduleState: { ...session, locationNames } }];
+      const description = request.values.description?.trim().replace(/\r\n?/g, '\n');
+      if (description !== undefined && !ownedSafehouse(session, id)) {
+        throw new Error('You can only edit the description of an established safehouse you own.');
+      }
+      if ((description?.length ?? 0) > 2000) throw new Error('Keep the description within 2,000 characters.');
+      const updated = { ...session, locationNames };
+      if (description !== undefined) {
+        const safehouseDescriptions = { ...session.safehouseDescriptions };
+        if (description) safehouseDescriptions[streetId(id)] = description;
+        else delete safehouseDescriptions[streetId(id)];
+        return [{ type: 'replaceModuleState', moduleState: { ...updated, safehouseDescriptions } }];
+      }
+      return [{ type: 'replaceModuleState', moduleState: updated }];
     }
     if (request.type === 'performAction' &&
         ['help', 'rescue', 'arrest', 'restrain', 'leave'].includes(request.actionType)) {

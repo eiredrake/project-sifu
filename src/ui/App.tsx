@@ -23,6 +23,7 @@ export function App(): ReactElement {
   const { opened, reader } = library;
   const audio = useAudioSettings(opened?.gameId);
   const active = library.saved.games.find(({ id }) => id === opened?.gameId);
+  const gameplay = Boolean(opened && active && active.snapshot.state.currentRoomId !== null);
   const viewGame = library.saved.games.find(({ id }) => id === view?.id);
   const openView = (id: string, kind: 'sheet' | 'inventory' | 'map' = 'sheet') => setView({ id, kind });
 
@@ -40,9 +41,12 @@ export function App(): ReactElement {
         onOpenGameView={openView}
       />
       <main>
-        <p className="eyebrow">Solo tabletop RPG Engine</p>
-        <h1>Project Sifu</h1>
-        <p className="description">A modular roleplaying game for a table of one.</p>
+        <div className={gameplay ? 'gameplay-header' : undefined}>
+          <p className="eyebrow">Solo tabletop RPG Engine</p>
+          <h1>Project Sifu</h1>
+          <p className="description">A modular roleplaying game for a table of one{gameplay ? '' : '.'}</p>
+          {gameplay && opened && <h2 className="gameplay-module-name">{opened.manifest.name}</h2>}
+        </div>
         {active && library.notice && <p role="status">{library.notice}</p>}
         {opened && active ? (
           <ModuleGame

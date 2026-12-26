@@ -162,6 +162,7 @@ export type NeighborhoodWatchState = {
   /** The location type rolled for each discovered square. */
   readonly discoveredLocations: Readonly<Partial<Record<LocationId, LocationType>>>;
   readonly scenes?: Readonly<Partial<Record<LocationId, NeighborhoodWatchScene>>>;
+  readonly safehouseDescriptions?: Readonly<Partial<Record<LocationId, string>>>;
   readonly locationNames?: Readonly<Partial<Record<LocationId, string>>>;
   readonly earlierVisits?: Readonly<Partial<Record<LocationId, readonly (readonly SceneLogEntry[])[]>>>;
   readonly exits?: Readonly<Record<string, TravelObstruction | null>>;

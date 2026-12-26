@@ -49,7 +49,7 @@ export type ModuleForm = {
   readonly title: string;
   readonly submitLabel: string;
   readonly fields: readonly (
-    | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string; readonly optional?: boolean; readonly replaceDraft?: boolean }
+    | { readonly id: string; readonly label: string; readonly kind: 'text'; readonly value: string; readonly optional?: boolean; readonly multiline?: boolean; readonly replaceDraft?: boolean }
     | { readonly id: string; readonly label: string; readonly kind: 'file'; readonly accept?: string }
     | { readonly id: string; readonly label: string; readonly kind: 'inventory-list';
         readonly rows: readonly InventoryRow[];

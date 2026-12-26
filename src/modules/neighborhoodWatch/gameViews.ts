@@ -242,6 +242,10 @@ function readState(state: GameState): NeighborhoodWatchState {
       !isRecord(session.discoveredLocations) ||
       !Object.entries(session.discoveredLocations).every(([room, type]) =>
         rooms.includes(room) && allowedTypes.includes(type)) ||
+      (session.safehouseDescriptions !== undefined && (!isRecord(session.safehouseDescriptions) ||
+        !Object.entries(session.safehouseDescriptions).every(([id, description]) =>
+          /^[A-J]{2}$/.test(id) && typeof description === 'string' && description.trim() === description &&
+          description.length > 0 && description.length <= 2000))) ||
       (session.locationNames !== undefined && (!isRecord(session.locationNames) ||
         !Object.entries(session.locationNames).every(([id, name]) =>
           rooms.includes(id) && typeof name === 'string' && name.trim() === name &&
