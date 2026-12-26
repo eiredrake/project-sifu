@@ -33,7 +33,11 @@ test('four distinct blocks deliver the clues by 45% with a noncombat path to Esc
     const found = selectAction(state, clueAction, module);
     const sameSpot = selectAction(found.state, clueAction, module);
     expect(sameSpot.state).toEqual(found.state);
-    expect(found.events.some(({ type }) => type === 'toastRequested')).toBe(true);
+    expect(found.events).toContainEqual(expect.objectContaining({
+      type: 'toastRequested', toast: expect.objectContaining({
+        message: 'Clue Discovered', icon: 'magnifying-glass', sound: 'chime', detail: expect.stringContaining('\n'),
+      }),
+    }));
     state = restoreSession(JSON.parse(JSON.stringify(found)), module).state;
   }
   expect(session(state).story?.stage).toBe('Discovery');

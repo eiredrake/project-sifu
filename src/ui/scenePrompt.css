@@ -87,3 +87,6 @@
 .scene-prompt:has(.scene-action-row) .roll-controls > label {
   order: 1;
 }
+
+.scene-prompt-detail { white-space: pre-line; }
+.scene-prompt h2 svg { inline-size: 1em; block-size: 1em; fill: currentColor; }

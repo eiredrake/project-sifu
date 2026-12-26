@@ -1,5 +1,6 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react';
 import type { ActiveToast } from '../engine/controls/toast/ToastViewport';
+import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons/faMagnifyingGlass';
 import { faPhone } from '@fortawesome/free-solid-svg-icons/faPhone';
 import { faWalkieTalkie } from '@fortawesome/free-solid-svg-icons/faWalkieTalkie';
 import { MenuIcon } from './MenuIcon';
@@ -50,8 +51,9 @@ export function ScenePrompt({ title, detail, facts, result, durationSeconds, onD
       <div aria-live="polite" aria-atomic="true">
         {result?.channel && <p className="scene-prompt-channel"><MenuIcon definition={result.channel === 'radio' ? faWalkieTalkie : faPhone} />{' '}
           {result.channel === 'radio' ? 'Radio transmission' : 'Cellphone call'}</p>}
-        <h2>{result?.message ?? title}</h2>
-        {(result ? result.detail : detail) && <p>{result ? result.detail : detail}</p>}
+        <h2>{result?.icon === 'magnifying-glass' && <><MenuIcon definition={faMagnifyingGlass} />{' '}</>}
+          {result?.message ?? title}</h2>
+        {(result ? result.detail : detail) && <p className="scene-prompt-detail">{result ? result.detail : detail}</p>}
       </div>
       {!result && facts?.length ? <div className="scene-prompt-facts">
         {facts.map((fact) => <div key={fact}>{fact}</div>)}

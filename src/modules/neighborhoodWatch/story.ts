@@ -90,7 +90,7 @@ export function recoverClue(session: NeighborhoodWatchState, source: ClueSource)
   const story = session.story ?? emptyStory;
   return { session: { ...session, story: { ...story,
     found: { ...story.found, [clue.id]: streetId(session.currentLocationId) },
-  } }, message: clue.name + '. ' + clue.text };
+  } }, name: clue.name, text: clue.text, message: clue.name + '. ' + clue.text };
 }
 
 /** Gives the player a finite, noncombat route to fund the required upgrades. */

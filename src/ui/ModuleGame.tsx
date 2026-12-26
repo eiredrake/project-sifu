@@ -1,3 +1,5 @@
+import chime from '../engine/audio/achievement-chime.wav';
+import { playSound } from '../engine/audio/audioRequests';
 import { characterSheetIcon, inventoryIcon, mapIcon, questLogIcon } from './gameViewIcons';
 import { useCallback } from 'react';
 import { getDiceShape } from '../engine/diceExpression';
@@ -154,6 +156,7 @@ export function ModuleGame({
   const sceneResult = toasts.find(({ presentation }) => presentation === 'scene-result');
   const gameplayNotice = toasts.find(({ presentation }) => presentation === 'gameplay');
   const toastSequence = useRef(0);
+  const lastChimedResult = useRef<number | undefined>(undefined);
   const dismissToast = useCallback((id: number): void => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
@@ -410,6 +413,13 @@ export function ModuleGame({
   const choiceDismissed = waitsForSceneChoice && dismissedChoice === promptRevision;
   const showSceneDialog = !hideRollingPrompt && Boolean(sceneResult ||
     (!choiceDismissed && (waitsForSceneChoice || gameplayNotice)));
+
+  useEffect(() => {
+    if (!audio || !showSceneDialog || sceneResult?.sound !== 'chime' ||
+        sceneResult.id === lastChimedResult.current) return;
+    lastChimedResult.current = sceneResult.id;
+    audio.dispatch(playSound({ asset: chime, track: 'Effects', mode: 'once' }));
+  }, [audio, sceneResult, showSceneDialog]);
 
   const { formControls } = gameModule;
   const promptText = pending ? [...preferenceResult.events].reverse().find((event) =>

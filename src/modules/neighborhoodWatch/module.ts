@@ -1265,7 +1265,7 @@ const moduleDefinition = {
             entry.type === 'offerAction' && entry.actionId === request.actionId)) return [];
       if (request.actionId === clueAction) {
         const found = recoverClue(combatSession, 'scene');
-        return found ? storyResult(found.session, found.message) : [];
+        return found ? storyResult(found.session, found.message, clueNotification(found)) : [];
       }
       const reported = fileReport(combatSession);
       return reported !== combatSession
@@ -1299,7 +1299,8 @@ const moduleDefinition = {
           return [eventResult('You can’t talk. Seek medical attention at a hospital.', false)];
         }
         const found = recoverClue(combatSession, 'npc');
-        return found ? storyResult(found.session, occupant.person.name + ' shares a clue. ' + found.message) : [];
+        return found ? storyResult(found.session, occupant.person.name + ' shares a clue. ' + found.message,
+          clueNotification(found, occupant.person.name + ' shares a clue.')) : [];
       }
       if (request.actionType === 'authorize-search') {
         const world = combatSession.world!;
@@ -2036,16 +2037,16 @@ const moduleDefinition = {
           'You find ' + (loot.quantity > 1 ? loot.quantity + ' × ' : '') + gearTable[loot.gearId].name +
             (authorized ? ' in ' + authorized : '') + '.',
           ...collected.messages,
-          clue?.message,
           ...(!authorized ? [scene.hiddenLoot, scene.hiddenThreat].filter(Boolean) : []),
         ].filter(Boolean).join(' ') : 'You don’t find anything.';
         const nextScene = { ...scene, searched: true, revealed: Boolean(loot),
           visibleGear: [...visibleGear(scene), ...collected.remaining],
-          log: [...sceneHistory(scene), message] };
+          log: [...sceneHistory(scene), message, ...(clue ? [clue.message] : [])] };
         const updated = { ...(clue?.session ?? collected.session), scenes: { ...collected.session.scenes, [locationId]: nextScene } };
         return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updateStory(updated), false),
-          { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
-          ...(scene.log ? [logText(message)] : showSceneLog(nextScene))];
+          clue ? clueNotification(clue, message)
+            : { type: 'showToast', toast: { kind: 'info', presentation: 'scene-result', message } },
+          ...(scene.log ? [logText(message), ...(clue ? [logText(clue.message)] : [])] : showSceneLog(nextScene))];
       }
       if (request.actionId === 'dodge-car' && !scene.dodgeResolved) {
         const fields = characterFields(session.character.fields);
@@ -2181,11 +2182,20 @@ function reportNewConditions(previous: NeighborhoodWatchState, responses: readon
   return updated;
 }
 
+/** Presents a clue distinctly from any loot or conversation that revealed it. */
+function clueNotification(clue: { name: string; text: string }, context?: string): ModuleRequest {
+  return { type: 'showToast', toast: {
+    kind: 'success', presentation: 'scene-result', message: 'Clue Discovered', icon: 'magnifying-glass', sound: 'chime',
+    detail: [clue.name + '\n' + clue.text, context].filter(Boolean).join('\n\n'),
+  } };
+}
+
 /** Saves and displays an investigation result through the shared scene feedback. */
-function storyResult(session: NeighborhoodWatchState, message: string): readonly ModuleRequest[] {
+function storyResult(session: NeighborhoodWatchState, message: string,
+  notification = eventResult(message, true)): readonly ModuleRequest[] {
   const updated = logSurvival(session, [message]);
   return [{ type: 'replaceModuleState', moduleState: updated }, ...locationRequests(updateStory(updated), false),
-    logText(message), eventResult(message, true)];
+    logText(message), notification];
 }
 
 /** Creates a module instance with an authored catalog. The bundled catalog is empty. */
